@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, help_tip, empty_state %}
+{% block title %}AR's Avulsos{% endblock %}
+{% block content %}
+<div class="fm-page-head no-print">
+  <h1 class="fm-page-title">📑 AR's Avulsos</h1>
+  {% if itens %}<button type="button" class="btn btn-dark" onclick="window.print()">🖨️ Imprimir ARs ({{ itens|length }})</button>{% endif %}
+</div>
+
+{{ guide_card(
+  'rel_ars_avulsos',
+  "AR's Avulsos",
+  'Gere ARs rapidamente para uma lista específica de códigos de barras, códigos de entrega ou chaves — sem precisar configurar filtros de movimento.',
+  [
+    'Cole os códigos ou chaves separados por quebra de linha, vírgula ou ponto e vírgula.',
+    'O sistema normaliza espaços e remove duplicados automaticamente (veja o contador em tempo real).',
+    'Escolha o Modelo do AR e clique em Visualiza.'
+  ]
+) }}
+
+<div class="fm-card no-print">
+  <form method="post" class="fm-grid">
+    <div class="fm-field">
+      <label>Códigos de Barras / Chaves {{ help_tip('AR Avulso', 'Aceita múltiplos códigos separados por Enter, vírgula (,) ou ponto e vírgula (;). Duplicados são removidos automaticamente.') }}
+        <span id="dupBadge" class="badge badge-info" style="margin-left:8px;">0 código(s) único(s)</span>
+      </label>
+      <textarea name="codigos" id="avulsoCodes" rows="5" class="fm-textarea fm-input-barcode" placeholder="FM000100001BR&#10;CHV-UNIAO-002, FM000100003BR; FM000100001BR" data-autofocus required>{{ raw_codes }}</textarea>
+    </div>
+    <div class="fm-grid fm-cols-3" style="align-items:end;">
+      <div class="fm-field">
+        <label>Modelo do AR</label>
+        <select name="modelo_ar" class="fm-select">
+          {% for m in ['AR Padrão', 'AR Compacto', 'AR Personalizado'] %}
+          <option value="{{ m }}" {% if modelo==m %}selected{% endif %}>{{ m }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <button type="submit" class="btn btn-primary btn-lg">👁️ Visualiza</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+{% if resultado %}
+<div class="fm-flash fm-flash-info no-print">
+  <span>
+    Total informado: <strong>{{ resultado.total_raw }}</strong> •
+    Únicos processados: <strong>{{ resultado.total_unique }}</strong> •
+    Duplicados removidos: <strong>{{ resultado.duplicates_removed }}</strong> •
+    Encontrados: <strong>{{ itens|length }}</strong>
+    {% if resultado.not_found %}<br>⚠️ Não encontrados na base: <code>{{ resultado.not_found|join(', ') }}</code>{% endif %}
+  </span>
+</div>
+  {% if itens %}
+  <div class="ar-grid">
+    {% for it in itens %}
+    <div class="ar-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #cbd5e1;padding-bottom:6px;margin-bottom:8px;">
+        <strong>FAST MAIL — {{ modelo }} (Avulso)</strong>
+        <span class="badge badge-dark">#{{ it.protocolo }}</span>
+      </div>
+      <div style="font-size:12.5px;">
+        <div><strong>Destinatário:</strong> {{ it.entrega.destinatario_nome }}</div>
+        <div><strong>Endereço:</strong> {{ it.entrega.endereco }} {{ it.entrega.numero }} — {{ it.entrega.cidade }}/{{ it.entrega.estado }}</div>
+        <div><strong>CEP:</strong> {{ it.entrega.cep }} • <strong>Chave:</strong> {{ it.entrega.chave or '-' }}</div>
+      </div>
+      <div style="margin:8px 0;">{{ it.barcode_svg }}</div>
+      <div style="border-top:1px dashed #94a3b8;padding-top:6px;font-size:11.5px;">Assinatura: ______________________ Data: ___/___/_____</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}{{ empty_state('Nenhuma entrega localizada para os códigos informados', 'Confira se os códigos ou chaves estão corretos (ex.: FM000100001BR, CHV-UNIAO-002).') }}{% endif %}
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+const ta = document.getElementById('avulsoCodes');
+const badge = document.getElementById('dupBadge');
+function updateAvulsoCount() {
+  const parts = (ta.value || '').split(/[\r\n,;]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
+  const uniq = new Set(parts);
+  const dup = parts.length - uniq.size;
+  badge.textContent = `${uniq.size} código(s) único(s)` + (dup > 0 ? ` • ${dup} duplicado(s) será(ão) removido(s)` : '');
+}
+ta?.addEventListener('input', updateAvulsoCount);
+updateAvulsoCount();
+</script>
+{% endblock %}

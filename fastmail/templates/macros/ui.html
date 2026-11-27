@@ -1,0 +1,57 @@
+{% macro guide_card(guide_id, title, goal, steps, shortcut='') %}
+<div class="fm-guide" data-guide-id="{{ guide_id }}">
+  <div class="fm-guide-head" title="Clique para recolher ou expandir este guia">
+    <div class="fm-guide-title">
+      <span>💡</span>
+      <span>Como usar esta tela — {{ title }}</span>
+    </div>
+    <span class="badge badge-orange">Clique para recolher / expandir</span>
+  </div>
+  <div class="fm-guide-body">
+    <div style="font-size:13px;color:#334155;">
+      <strong>Objetivo:</strong> {{ goal }}
+      {% if shortcut %}
+      <span class="badge badge-dark" style="margin-left:8px;">⌨️ Atalho: {{ shortcut }}</span>
+      {% endif %}
+    </div>
+    {% if steps %}
+    <ol class="fm-guide-steps">
+      {% for st in steps %}
+      <li><span class="fm-step-num">{{ loop.index }}</span><span>{{ st }}</span></li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+  </div>
+</div>
+{% endmacro %}
+
+{% macro help_tip(title, text) %}
+<span class="fm-tip">
+  <button type="button" class="fm-tip-btn" aria-label="Ajuda sobre {{ title }}">?</button>
+  <span class="fm-tip-popover">
+    <strong>{{ title }}</strong>
+    {{ text }}
+  </span>
+</span>
+{% endmacro %}
+
+{% macro empty_state(title, description, action_label='', action_url='', secondary_label='', secondary_url='') %}
+<div class="fm-empty">
+  <div style="font-size:28px;margin-bottom:6px;">📭</div>
+  <h4>{{ title }}</h4>
+  <p>{{ description }}</p>
+  <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+    {% if action_label and action_url %}
+    <a href="{{ action_url }}" class="btn btn-primary btn-sm">{{ action_label }}</a>
+    {% endif %}
+    {% if secondary_label and secondary_url %}
+    <a href="{{ secondary_url }}" class="btn btn-outline btn-sm">{{ secondary_label }}</a>
+    {% endif %}
+  </div>
+</div>
+{% endmacro %}
+
+{% macro status_badge(status_codigo, status_label='') %}
+  {% set lbl, variant, _ = get_status_meta(status_codigo) %}
+  <span class="badge badge-{{ variant }}">{{ status_label or lbl }}</span>
+{% endmacro %}

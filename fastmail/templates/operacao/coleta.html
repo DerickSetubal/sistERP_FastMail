@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, help_tip, status_badge %}
+{% block title %}Coleta Individual{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">⚡ Coleta Individual (Leitor de Código de Barras)</h1>
+  <a href="{{ url_for('operacao.listas') }}" class="btn btn-outline">📋 Ir para Listas</a>
+</div>
+
+{{ guide_card(
+  'op_coleta',
+  'Coleta Individual Rápida',
+  'Bipe encomendas continuamente com o leitor de código de barras sem precisar tirar a mão do leitor ou clicar no botão.',
+  [
+    'Selecione o Distribuidor, o Entregador (opcional) e a Data da Coleta.',
+    'Posicione o cursor no campo Código de Barras (já focado automaticamente) e bipe ou digite + Enter.',
+    'Acompanhe o retorno instantâneo e os contadores da sessão em tempo real.'
+  ],
+  shortcut='Enter = Registrar Coleta • F2 = Focar Leitor'
+) }}
+
+<div class="fm-kpis">
+  <div class="fm-kpi success">
+    <div class="label">Coletadas na Sessão</div>
+    <div class="value" id="cntSessao">0</div>
+  </div>
+  <div class="fm-kpi accent">
+    <div class="label">Coletadas Hoje (Geral)</div>
+    <div class="value" id="cntHoje">{{ stats.coletadas_hoje }}</div>
+  </div>
+  <div class="fm-kpi warning">
+    <div class="label">Aguardando Coleta</div>
+    <div class="value" id="cntAguardando">{{ stats.aguardando_coleta }}</div>
+  </div>
+  <div class="fm-kpi info">
+    <div class="label">Em Rota</div>
+    <div class="value" id="cntEmRota">{{ stats.em_rota }}</div>
+  </div>
+</div>
+
+<div class="fm-grid fm-cols-3">
+  <div class="fm-card">
+    <div class="fm-card-title">🔫 Leitura Rápida</div>
+    <form id="coletaForm" class="fm-grid">
+      <div class="fm-field">
+        <label>Distribuidor</label>
+        <select id="colDist" class="fm-select">
+          {% for d in distribuidores %}<option value="{{ d.id }}" {% if active_dist_id==d.id %}selected{% endif %}>{{ d.nome }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="fm-field">
+        <label>Entregador (opcional)</label>
+        <select id="colEnt" class="fm-select">
+          <option value="">Não vincular agora</option>
+          {% for e in entregadores %}<option value="{{ e.id }}">{{ e.nome }} ({{ e.roteiro_padrao or '-' }})</option>{% endfor %}
+        </select>
+      </div>
+      <div class="fm-field">
+        <label>Data da Coleta</label>
+        <input type="date" id="colData" value="{{ hoje }}" class="fm-input">
+      </div>
+      <div class="fm-field">
+        <label>Código de Barras / Chave *</label>
+        <input type="text" id="colBarcode" class="fm-input fm-input-barcode" placeholder="Bipe ou digite e tecle ENTER" data-autofocus autocomplete="off">
+      </div>
+      <div class="fm-field">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" id="colPreNota">
+          <span>Criar <strong>Pré Nota</strong> automática se código não existir {{ help_tip('Pré Nota Automática', 'Se ativado, encomendas bipadas que ainda não estejam no sistema são criadas automaticamente como Pré Nota + Coletada.') }}</span>
+        </label>
+      </div>
+      <div class="fm-field" id="colClienteBox" style="display:none;">
+        <label>Cliente padrão p/ Pré Nota</label>
+        <select id="colCliente" class="fm-select">
+          <option value="">Sem cliente</option>
+          {% for c in clientes %}<option value="{{ c.id }}">{{ c.nome }}</option>{% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg">📥 Registrar Coleta (Enter)</button>
+    </form>
+    <div id="coletaFeedback" style="margin-top:12px;"></div>
+  </div>
+
+  <div class="fm-card" style="grid-column:span 2;">
+    <div class="fm-card-title">📋 Últimas Coletas Registradas</div>
+    <div class="fm-table-wrap">
+      <table class="fm-table" id="coletaTable">
+        <thead><tr><th>Cód. Barras</th><th>Entrega</th><th>Cliente</th><th>Destinatário</th><th>Roteiro</th><th>Situação</th></tr></thead>
+        <tbody>
+          {% for e in ultimas_coletas %}
+          <tr>
+            <td><a href="{{ url_for('consulta.entrega_detalhe', eid=e.id) }}"><strong>{{ e.codigo_barras }}</strong></a></td>
+            <td>{{ e.codigo_entrega }}</td>
+            <td>{{ e.cliente.nome if e.cliente else '-' }}</td>
+            <td>{{ e.destinatario_nome or '-' }}</td>
+            <td><span class="badge badge-secondary">{{ e.roteiro or '-' }}</span></td>
+            <td>{{ status_badge(e.status_codigo, e.status_label) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const form = document.getElementById('coletaForm');
+  const barcode = document.getElementById('colBarcode');
+  const feedback = document.getElementById('coletaFeedback');
+  const tbody = document.querySelector('#coletaTable tbody');
+  const preNotaChk = document.getElementById('colPreNota');
+  const clienteBox = document.getElementById('colClienteBox');
+  let sessaoCount = 0;
+
+  preNotaChk.addEventListener('change', () => {
+    clienteBox.style.display = preNotaChk.checked ? 'flex' : 'none';
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'F2') {
+      e.preventDefault();
+      barcode.focus();
+      barcode.select();
+    }
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const code = barcode.value.trim();
+    if (!code) return;
+
+    const resp = await fetch("{{ url_for('operacao.coleta_bipar') }}", {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        codigo: code,
+        distribuidor_id: document.getElementById('colDist').value,
+        entregador_id: document.getElementById('colEnt').value,
+        data_coleta: document.getElementById('colData').value,
+        criar_prenota: preNotaChk.checked,
+        cliente_id: document.getElementById('colCliente').value,
+      })
+    });
+    const data = await resp.json();
+
+    if (data.ok) {
+      sessaoCount += 1;
+      document.getElementById('cntSessao').textContent = sessaoCount;
+      document.getElementById('cntHoje').textContent = data.stats.coletadas_hoje;
+      document.getElementById('cntAguardando').textContent = data.stats.aguardando_coleta;
+      document.getElementById('cntEmRota').textContent = data.stats.em_rota;
+      feedback.innerHTML = `<div class="fm-flash fm-flash-success">✅ ${data.message}</div>`;
+      const ent = data.entrega;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><a href="/consulta/entregas/${ent.id}"><strong>${ent.codigo_barras}</strong></a></td>
+        <td>${ent.codigo_entrega}</td>
+        <td>${ent.cliente}</td>
+        <td>${ent.destinatario}</td>
+        <td><span class="badge badge-secondary">${ent.roteiro}</span></td>
+        <td><span class="badge badge-indigo">${ent.status_label}</span></td>`;
+      tbody.prepend(tr);
+    } else {
+      feedback.innerHTML = `<div class="fm-flash fm-flash-danger">⚠️ ${data.message}</div>`;
+    }
+    barcode.value = '';
+    barcode.focus();
+  });
+});
+</script>
+{% endblock %}

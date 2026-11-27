@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, help_tip, empty_state %}
+{% block title %}AR's por Movimento{% endblock %}
+{% block content %}
+<div class="fm-page-head no-print">
+  <h1 class="fm-page-title">📮 AR's por Movimento</h1>
+  {% if itens %}<button type="button" class="btn btn-dark" onclick="window.print()">🖨️ Imprimir ARs ({{ itens|length }})</button>{% endif %}
+</div>
+
+{{ guide_card(
+  'rel_ars_mov',
+  "AR's por Movimento",
+  'Gera Avisos de Recebimento (AR) sequenciais a partir dos filtros operacionais.',
+  [
+    'Filtre por Cliente, Produto, Datas ou Lote. Por padrão, Situação inicia em "Arquivo Lógico" e Finalizado em "Aberto" (ajuste para "Todos" para visualizar encomendas em qualquer etapa).',
+    'Defina Protocolo Inicial (padrão 1), Quantidade (padrão 1000) e Ordem (Arquivo, CEP, Roteiro ou Destinatário).',
+    'Clique em Visualiza para gerar os formulários de AR prontos para impressão.'
+  ]
+) }}
+
+<div class="fm-card no-print">
+  <form method="get" class="fm-grid fm-cols-6" style="align-items:end;">
+    <input type="hidden" name="visualizar" value="1">
+    <div class="fm-field"><label>Cliente</label><select name="cliente_id" class="fm-select"><option value="">Todos</option>{% for c in clientes %}<option value="{{ c.id }}" {% if params.get('cliente_id')==c.id|string %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}</select></div>
+    <div class="fm-field"><label>Produto</label><select name="produto_id" class="fm-select"><option value="">Todos</option>{% for p in produtos %}<option value="{{ p.id }}" {% if params.get('produto_id')==p.id|string %}selected{% endif %}>{{ p.nome }}</option>{% endfor %}</select></div>
+    <div class="fm-field"><label>Edição</label><select name="edicao_id" class="fm-select"><option value="">Todas</option>{% for ed in edicoes %}<option value="{{ ed.id }}" {% if params.get('edicao_id')==ed.id|string %}selected{% endif %}>{{ ed.nome }}</option>{% endfor %}</select></div>
+    <div class="fm-field"><label>Dt. Movimento</label><input type="date" name="dt_movimento" value="{{ params.get('dt_movimento','') }}" class="fm-input"></div>
+    <div class="fm-field"><label>Dt. Cadastro</label><input type="date" name="dt_cadastro" value="{{ params.get('dt_cadastro','') }}" class="fm-input"></div>
+    <div class="fm-field"><label>Dt. Coleta</label><input type="date" name="dt_coleta" value="{{ params.get('dt_coleta','') }}" class="fm-input"></div>
+
+    <div class="fm-field"><label>Protocolo Inicial {{ help_tip('Protocolo Inicial', 'Número sequencial inicial impresso no primeiro AR do lote (padrão 1).') }}</label><input type="number" name="protocolo_inicial" value="{{ params.get('protocolo_inicial','1') }}" class="fm-input" min="1"></div>
+    <div class="fm-field"><label>Quantidade</label><input type="number" name="quantidade" value="{{ params.get('quantidade','1000') }}" class="fm-input" min="1" max="10000"></div>
+    <div class="fm-field"><label>Lote</label><select name="lote_id" class="fm-select"><option value="">Todos</option>{% for lt in lotes %}<option value="{{ lt.id }}" {% if params.get('lote_id')==lt.id|string %}selected{% endif %}>{{ lt.codigo }}</option>{% endfor %}</select></div>
+    <div class="fm-field">
+      <label>Ordem</label>
+      <select name="ordem" class="fm-select">
+        {% for o in ['Arquivo', 'CEP', 'Roteiro', 'Destinatário'] %}
+        <option value="{{ o }}" {% if params.get('ordem','Arquivo')==o %}selected{% endif %}>{{ o }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="fm-field"><label>Estado</label><select name="estado" class="fm-select"><option value="">Todos</option>{% for u in ufs %}<option value="{{ u }}" {% if params.get('estado')==u %}selected{% endif %}>{{ u }}</option>{% endfor %}</select></div>
+    <div class="fm-field"><label>Região</label><select name="regiao" class="fm-select"><option value="">Todas</option>{% for r in regioes %}<option value="{{ r }}" {% if params.get('regiao')==r %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+
+    <div class="fm-field">
+      <label>Modelo do AR</label>
+      <select name="modelo_ar" class="fm-select">
+        {% for m in ['AR Padrão', 'AR Compacto', 'AR Personalizado'] %}
+        <option value="{{ m }}" {% if params.get('modelo_ar','AR Padrão')==m %}selected{% endif %}>{{ m }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="fm-field">
+      <label>Finalizado</label>
+      <select name="finalizado" class="fm-select">
+        {% for f in ['Aberto', 'Finalizado', 'Todos'] %}
+        <option value="{{ f }}" {% if params.get('finalizado','Aberto')==f %}selected{% endif %}>{{ f }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="fm-field">
+      <label>Situação {{ help_tip('Arquivo Lógico', 'Situação inicial de encomendas importadas/registradas antes da coleta física ou entrega.') }}</label>
+      <select name="situacao" class="fm-select">
+        {% for s in ['Arquivo Lógico', 'Todos', 'Pré Nota', 'Cadastrada', 'Coletada', 'Em Rota', 'Postada', 'Entregue'] %}
+        <option value="{{ s }}" {% if params.get('situacao','Arquivo Lógico')==s %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="fm-field"><label>Roteiro (de)</label><input type="text" name="roteiro_ini" value="{{ params.get('roteiro_ini','') }}" class="fm-input" placeholder="Ex.: FSA-01"></div>
+    <div class="fm-field"><label>Roteiro (até)</label><input type="text" name="roteiro_fim" value="{{ params.get('roteiro_fim','') }}" class="fm-input" placeholder="Ex.: SSA-99"></div>
+    <div><button type="submit" class="btn btn-primary" style="width:100%;">👁️ Visualiza</button></div>
+  </form>
+</div>
+
+{% if visualizar %}
+  {% if itens %}
+  <div class="ar-grid">
+    {% for it in itens %}
+    <div class="ar-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #cbd5e1;padding-bottom:6px;margin-bottom:8px;">
+        <strong>FAST MAIL — {{ modelo }}</strong>
+        <span class="badge badge-dark">Protocolo #{{ it.protocolo }}</span>
+      </div>
+      <div style="font-size:12.5px;">
+        <div><strong>Destinatário:</strong> {{ it.entrega.destinatario_nome }}</div>
+        <div><strong>Endereço:</strong> {{ it.entrega.endereco }} {{ it.entrega.numero }} {{ it.entrega.complemento }} — {{ it.entrega.bairro }}</div>
+        <div><strong>Cidade/UF:</strong> {{ it.entrega.cidade }}/{{ it.entrega.estado }} • <strong>CEP:</strong> {{ it.entrega.cep }} • <strong>Roteiro:</strong> {{ it.entrega.roteiro }}</div>
+        <div><strong>Cliente/Produto:</strong> {{ it.entrega.cliente.nome if it.entrega.cliente else '-' }} / {{ it.entrega.produto.nome if it.entrega.produto else '-' }}</div>
+      </div>
+      <div style="margin:8px 0;">{{ it.barcode_svg }}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px dashed #94a3b8;padding-top:6px;font-size:11.5px;">
+        <div>Assinatura Recebedor: _____________________</div>
+        <div>Data: ___/___/_____ • Doc: ____________</div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+    {{ empty_state('Nenhum AR encontrado para os filtros informados', 'Dica: Se você procura entregas já coletadas ou em rota, altere o filtro Situação para "Todos" e Finalizado para "Todos".', 'Visualizar com Situação = Todos', url_for('relatorios.ars_movimento', visualizar='1', situacao='Todos', finalizado='Todos')) }}
+  {% endif %}
+{% endif %}
+{% endblock %}

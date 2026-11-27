@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card %}
+{% block title %}Etapas do Ciclo {{ ciclo.nome }}{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">📋 Etapas — {{ ciclo.nome }}</h1>
+  <a href="{{ url_for('cadastro.ciclos_vida') }}" class="btn btn-outline">← Voltar aos Ciclos</a>
+</div>
+{{ guide_card('ciclo_etapas', 'Etapas do Ciclo de Vida', 'Configure os status que compõem este ciclo de vida e indique quais representam finalização, pendência ou devolução.', ['Defina a ordem sequencial, o código interno e o rótulo exibido aos operadores.']) }}
+<div class="fm-grid fm-cols-3">
+  <div class="fm-card">
+    <div class="fm-card-title">➕ Nova Etapa</div>
+    <form method="post" class="fm-grid">
+      <div class="fm-grid fm-cols-2">
+        <div class="fm-field"><label>Ordem</label><input type="number" name="ordem" class="fm-input" value="{{ ciclo.etapas|length + 1 }}"></div>
+        <div class="fm-field"><label>Cor Badge</label><select name="cor" class="fm-select"><option value="secondary">Cinza</option><option value="info">Azul</option><option value="warning">Amarelo</option><option value="orange">Laranja</option><option value="success">Verde</option><option value="danger">Vermelho</option></select></div>
+      </div>
+      <div class="fm-field"><label>Código Status *</label><input type="text" name="codigo_status" class="fm-input" placeholder="Ex.: TENTATIVA_2" required></div>
+      <div class="fm-field"><label>Nome / Rótulo *</label><input type="text" name="nome" class="fm-input" placeholder="Ex.: 2ª Tentativa" required></div>
+      <label><input type="checkbox" name="eh_final_entrega" value="1"> Finaliza como Entregue</label>
+      <label><input type="checkbox" name="eh_pendencia" value="1"> Indica Pendência</label>
+      <label><input type="checkbox" name="eh_devolucao" value="1"> Indica Devolução</label>
+      <button type="submit" class="btn btn-primary">Adicionar Etapa</button>
+    </form>
+  </div>
+  <div class="fm-card" style="grid-column:span 2;">
+    <div class="fm-card-title">Etapas Configuradas</div>
+    <table class="fm-table">
+      <thead><tr><th>Ordem</th><th>Código</th><th>Status</th><th>Comportamento</th></tr></thead>
+      <tbody>
+        {% for e in ciclo.etapas %}
+        <tr>
+          <td><strong>#{{ e.ordem }}</strong></td>
+          <td><code>{{ e.codigo_status }}</code></td>
+          <td><span class="badge badge-{{ e.cor }}">{{ e.nome }}</span></td>
+          <td>
+            {% if e.eh_inicial %}<span class="badge badge-info">Inicial</span>{% endif %}
+            {% if e.eh_final_entrega %}<span class="badge badge-success">Final Entrega</span>{% endif %}
+            {% if e.eh_pendencia %}<span class="badge badge-orange">Pendência</span>{% endif %}
+            {% if e.eh_devolucao %}<span class="badge badge-danger">Devolução</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

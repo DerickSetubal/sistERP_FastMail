@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, empty_state %}
+{% block title %}Distribuidores{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">🏬 Cadastro de Distribuidores</h1>
+  <button type="button" class="btn btn-primary" onclick="openDistModal()">➕ Novo Distribuidor</button>
+</div>
+
+{{ guide_card('cad_distribuidores', 'Distribuidores', 'Unidades operacionais e bases regionais responsáveis por coleta, roteirização e entregas.', ['Filtre por Código, Nome ou Ativo.', 'Use o seletor de Empresa no topo para alternar o distribuidor ativo na sessão.']) }}
+
+<div class="fm-card">
+  <form method="get" class="fm-grid fm-cols-5" style="align-items:end;">
+    <div class="fm-field"><label>Código</label><input type="text" name="codigo" value="{{ filtro.codigo }}" class="fm-input"></div>
+    <div class="fm-field" style="grid-column:span 2;"><label>Distribuidor</label><input type="text" name="distribuidor" value="{{ filtro.distribuidor }}" class="fm-input"></div>
+    <div class="fm-field">
+      <label>Ativo</label>
+      <select name="ativo" class="fm-select">
+        <option value="1" {% if filtro.ativo=='1' %}selected{% endif %}>Ativos</option>
+        <option value="0" {% if filtro.ativo=='0' %}selected{% endif %}>Inativos</option>
+        <option value="todos" {% if filtro.ativo=='todos' %}selected{% endif %}>Todos</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button type="submit" class="btn btn-dark">🔍 Atualizar</button>
+      <a href="{{ url_for('cadastro.distribuidores') }}" class="btn btn-outline">Limpar</a>
+    </div>
+  </form>
+</div>
+
+<div class="fm-card">
+  {% if distribuidores %}
+  <div class="fm-table-wrap">
+    <table class="fm-table">
+      <thead><tr><th>Código</th><th>Distribuidor</th><th>Telefone (1)</th><th>Telefone (2)</th><th>Cidade/UF</th><th>Ativo</th><th style="text-align:right;">Ação</th></tr></thead>
+      <tbody>
+        {% for d in distribuidores %}
+        <tr>
+          <td><strong>{{ d.codigo }}</strong></td>
+          <td><strong>{{ d.nome }}</strong><br><small style="color:var(--fm-muted);">{{ d.responsavel }}</small></td>
+          <td>{{ d.telefone1 or '-' }}</td>
+          <td>{{ d.telefone2 or '-' }}</td>
+          <td>{{ d.cidade }}/{{ d.estado }}</td>
+          <td>{% if d.ativo %}<span class="badge badge-success">Ativo</span>{% else %}<span class="badge badge-secondary">Inativo</span>{% endif %}</td>
+          <td style="text-align:right;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick='openDistModal({{ {"id": d.id, "codigo": d.codigo, "nome": d.nome, "telefone1": d.telefone1, "telefone2": d.telefone2, "cidade": d.cidade, "estado": d.estado, "responsavel": d.responsavel, "email": d.email, "ativo": d.ativo}|tojson }})'>✏️</button>
+            <form method="post" action="{{ url_for('cadastro.distribuidor_excluir', did=d.id) }}" style="display:inline;" onsubmit="return confirm('Inativar distribuidor {{ d.nome }}?');"><button class="btn btn-danger btn-sm">🗑️</button></form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ empty_state('Nenhum distribuidor encontrado', 'Ajuste o filtro ou cadastre um novo distribuidor.', 'Limpar', url_for('cadastro.distribuidores')) }}
+  {% endif %}
+</div>
+
+<div class="fm-modal-backdrop" id="distModal">
+  <div class="fm-modal">
+    <div class="fm-modal-head"><h3 style="margin:0;" id="distTitle">Novo Distribuidor</h3><button type="button" class="btn btn-outline btn-sm" data-modal-close>✕</button></div>
+    <form method="post" class="fm-grid fm-cols-2">
+      <input type="hidden" name="id" id="dist_id">
+      <div class="fm-field"><label>Código</label><input type="text" name="codigo" id="dist_cod" class="fm-input" placeholder="Auto"></div>
+      <div class="fm-field"><label>Ativo</label><select name="ativo" id="dist_ativo" class="fm-select"><option value="1">Ativo</option><option value="0">Inativo</option></select></div>
+      <div class="fm-field" style="grid-column:span 2;"><label>Nome *</label><input type="text" name="nome" id="dist_nome" class="fm-input" required></div>
+      <div class="fm-field"><label>Telefone (1)</label><input type="text" name="telefone1" id="dist_t1" class="fm-input"></div>
+      <div class="fm-field"><label>Telefone (2)</label><input type="text" name="telefone2" id="dist_t2" class="fm-input"></div>
+      <div class="fm-field"><label>Cidade</label><input type="text" name="cidade" id="dist_cid" class="fm-input"></div>
+      <div class="fm-field"><label>UF</label><select name="estado" id="dist_uf" class="fm-select">{% for u in ufs %}<option value="{{ u }}">{{ u }}</option>{% endfor %}</select></div>
+      <div class="fm-field"><label>Responsável</label><input type="text" name="responsavel" id="dist_resp" class="fm-input"></div>
+      <div class="fm-field"><label>E-mail</label><input type="email" name="email" id="dist_email" class="fm-input"></div>
+      <div style="grid-column:span 2;display:flex;justify-content:flex-end;gap:8px;"><button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button><button type="submit" class="btn btn-primary">💾 Salvar</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function openDistModal(d) {
+  document.getElementById('distTitle').textContent = d ? 'Editar Distribuidor' : 'Novo Distribuidor';
+  document.getElementById('dist_id').value = d ? d.id : '';
+  document.getElementById('dist_cod').value = d ? d.codigo : '';
+  document.getElementById('dist_nome').value = d ? d.nome : '';
+  document.getElementById('dist_t1').value = d ? (d.telefone1||'') : '';
+  document.getElementById('dist_t2').value = d ? (d.telefone2||'') : '';
+  document.getElementById('dist_cid').value = d ? (d.cidade||'') : '';
+  document.getElementById('dist_uf').value = d ? (d.estado||'BA') : 'BA';
+  document.getElementById('dist_resp').value = d ? (d.responsavel||'') : '';
+  document.getElementById('dist_email').value = d ? (d.email||'') : '';
+  document.getElementById('dist_ativo').value = (!d || d.ativo) ? '1' : '0';
+  document.getElementById('distModal').classList.add('open');
+}
+</script>
+{% endblock %}

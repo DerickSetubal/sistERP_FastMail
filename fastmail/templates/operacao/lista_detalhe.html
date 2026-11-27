@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, help_tip, status_badge %}
+{% block title %}Lista de Entrega {{ lista.codigo }}{% endblock %}
+{% block content %}
+
+{{ guide_card(
+  'op_lista_det',
+  'Leitura de Documentos / A.Rs do Motorista',
+  'Bipe os códigos de barras das A.Rs deste motorista em sequência contínua, igual ao fluxo do sistema legado.',
+  [
+    'O campo Código de Barras já começa focado: basta bipar (ou digitar) e pressionar Enter.',
+    'Marque "Lote" para colar vários códigos de uma vez; marque "Cadastrar ao Ler" para registrar códigos novos automaticamente.',
+    'Acompanhe em tempo real nos painéis Erros e Sucesso abaixo.'
+  ],
+  shortcut='Enter = Ler A.R • F2 = Focar Código de Barras'
+) }}
+
+<!-- BLOCO 1: LISTAS DE ENTREGA (cabeçalho idêntico ao legado) -->
+<div class="fm-card" style="padding:14px 18px;">
+  <div class="fm-card-title" style="margin-bottom:8px;">
+    <span>Listas de Entrega</span>
+    {% if lista.situacao == 'ABERTA' %}
+    <span class="badge badge-warning">Aberta</span>
+    {% else %}
+    <span class="badge badge-success">Fechada</span>
+    {% endif %}
+  </div>
+  <div class="fm-grid fm-cols-2" style="font-size:13.5px;">
+    <div>
+      <div>Lista de Entrega: <strong>{{ lista.codigo }}</strong></div>
+      <div>Criação: <strong>{{ lista.created_at.strftime('%d/%m/%Y %H:%M') }}</strong></div>
+    </div>
+    <div>
+      <div>Entregador: <strong>{{ lista.entregador.codigo ~ ' - ' ~ lista.entregador.nome if lista.entregador else '-' }}</strong></div>
+      <div>Documentos: <strong id="docCount">{{ lista.itens|length }}</strong></div>
+    </div>
+  </div>
+</div>
+
+<!-- BLOCO 2: LEITURA DE DOCUMENTOS -->
+<div class="fm-card no-print" style="padding:14px 18px;">
+  <div class="fm-card-title" style="margin-bottom:10px;">Leitura de Documentos</div>
+  <form id="leituraForm" style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px;">
+    <div class="fm-field" style="flex:1;min-width:260px;max-width:460px;">
+      <label for="barcodeInput">Código de Barras:</label>
+      <input type="text" id="barcodeInput" class="fm-input fm-input-barcode" placeholder="Bipe o código de barras da A.R + Enter" data-autofocus autocomplete="off" {% if lista.situacao != 'ABERTA' %}disabled{% endif %}>
+      <textarea id="barcodeBatch" rows="4" class="fm-textarea fm-input-barcode" placeholder="Cole vários códigos de A.R (um por linha, vírgula ou ;)..." style="display:none;" {% if lista.situacao != 'ABERTA' %}disabled{% endif %}></textarea>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:14px;padding-bottom:6px;flex-wrap:wrap;">
+      <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-weight:600;font-size:13px;">
+        <input type="checkbox" id="chkLote"> Lote {{ help_tip('Modo Lote', 'Permite colar vários códigos de barras de uma só vez e enviar juntos.') }}
+      </label>
+      <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-weight:600;font-size:13px;">
+        <input type="checkbox" id="chkCadastrar" checked> Cadastrar ao Ler {{ help_tip('Cadastrar ao Ler', 'Se marcado, códigos bipados que ainda não existam no banco são criados automaticamente como A.R deste motorista.') }}
+      </label>
+      <button type="submit" id="btnLer" class="btn btn-primary" {% if lista.situacao != 'ABERTA' %}disabled{% endif %}>📥 Ler</button>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-left:auto;padding-bottom:4px;flex-wrap:wrap;">
+      <button type="button" class="btn btn-outline" onclick="window.print()">🖨️ Imprimir</button>
+      <form method="post" action="{{ url_for('operacao.lista_toggle_status', lid=lista.id) }}" style="display:inline;">
+        {% if lista.situacao == 'ABERTA' %}
+        <button type="submit" class="btn btn-success">✅ Fechar</button>
+        {% else %}
+        <button type="submit" class="btn btn-info">🔄 Reabrir</button>
+        {% endif %}
+      </form>
+      <a href="{{ url_for('operacao.listas') }}" class="btn btn-secondary">↩️ Retornar</a>
+    </div>
+  </form>
+</div>
+
+<!-- BLOCO 3: ERROS -->
+<div class="fm-card no-print" style="padding:12px 18px;border-left:4px solid var(--fm-danger);">
+  <div class="fm-card-title" style="margin-bottom:6px;color:var(--fm-danger);">
+    <span>Erros</span>
+    <small id="errosCount" style="color:var(--fm-muted);font-weight:600;">0 erro(s) na sessão</small>
+  </div>
+  <div id="errosBox" style="font-size:13px;color:#991b1b;">
+    <span style="color:var(--fm-muted);">Nenhum erro de leitura registrado.</span>
+  </div>
+</div>
+
+<!-- BLOCO 4: SUCESSO / DOCUMENTOS LIDOS -->
+<div class="fm-card" style="padding:14px 18px;border-left:4px solid var(--fm-success);">
+  <div class="fm-card-title" style="margin-bottom:8px;color:#166534;">
+    <span>Sucesso — Documentos / A.Rs nesta Lista (<span id="sucessoCount">{{ lista.itens|length }}</span>)</span>
+  </div>
+  <div class="fm-table-wrap">
+    <table class="fm-table" id="sucessoTable">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Código de Barras / A.R</th>
+          <th>Cód. Postagem AR</th>
+          <th>Destinatário</th>
+          <th>Situação</th>
+          <th class="no-print" style="text-align:right;">Ação</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for it in lista.itens|reverse %}
+        <tr>
+          <td>{{ lista.itens|length - loop.index0 }}</td>
+          <td><a href="{{ url_for('consulta.entrega_detalhe', eid=it.entrega_id) }}"><strong>{{ it.entrega.codigo_barras }}</strong></a></td>
+          <td><code>{{ it.entrega.codigo_postagem_ar or '-' }}</code></td>
+          <td>{{ it.entrega.destinatario_nome or '-' }}</td>
+          <td>{{ status_badge(it.entrega.status_codigo, it.entrega.status_label) }}</td>
+          <td class="no-print" style="text-align:right;">
+            {% if lista.situacao == 'ABERTA' %}
+            <form method="post" style="display:inline;">
+              <input type="hidden" name="action" value="remove_item">
+              <input type="hidden" name="item_id" value="{{ it.id }}">
+              <button type="submit" class="btn btn-danger btn-sm">Remover</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if not lista.itens %}
+    <div id="sucessoEmpty" style="padding:14px;text-align:center;color:var(--fm-muted);font-size:13px;">
+      Nenhum documento lido ainda. Bipe o primeiro código de barras no campo acima.
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const form = document.getElementById('leituraForm');
+  const inputSingle = document.getElementById('barcodeInput');
+  const inputBatch = document.getElementById('barcodeBatch');
+  const chkLote = document.getElementById('chkLote');
+  const chkCadastrar = document.getElementById('chkCadastrar');
+  const docCountEl = document.getElementById('docCount');
+  const sucessoCountEl = document.getElementById('sucessoCount');
+  const sucessoTbody = document.querySelector('#sucessoTable tbody');
+  const sucessoEmpty = document.getElementById('sucessoEmpty');
+  const errosBox = document.getElementById('errosBox');
+  const errosCountEl = document.getElementById('errosCount');
+  let erroTotal = 0;
+
+  if (new URLSearchParams(window.location.search).get('print') === '1') {
+    window.print();
+  }
+
+  chkLote?.addEventListener('change', () => {
+    const isLote = chkLote.checked;
+    inputSingle.style.display = isLote ? 'none' : 'block';
+    inputBatch.style.display = isLote ? 'block' : 'none';
+    (isLote ? inputBatch : inputSingle).focus();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'F2') {
+      e.preventDefault();
+      const target = chkLote.checked ? inputBatch : inputSingle;
+      target.focus();
+      target.select();
+    }
+  });
+
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const isLote = chkLote.checked;
+    const raw = (isLote ? inputBatch.value : inputSingle.value).trim();
+    if (!raw) return;
+
+    const resp = await fetch("{{ url_for('operacao.lista_ler_codigo', lid=lista.id) }}", {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        codigo: raw,
+        cadastrar_ao_ler: chkCadastrar.checked,
+      })
+    });
+    const data = await resp.json();
+
+    if (typeof data.total_documentos === 'number') {
+      docCountEl.textContent = data.total_documentos;
+      sucessoCountEl.textContent = data.total_documentos;
+    }
+
+    if (data.errors && data.errors.length > 0) {
+      if (erroTotal === 0) errosBox.innerHTML = '';
+      data.errors.forEach(err => {
+        erroTotal += 1;
+        const div = document.createElement('div');
+        div.style.padding = '3px 0';
+        div.innerHTML = `<strong>[${err.codigo}]</strong> ${err.motivo}`;
+        errosBox.prepend(div);
+      });
+      errosCountEl.textContent = `${erroTotal} erro(s) na sessão`;
+    }
+
+    if (data.added && data.added.length > 0) {
+      if (sucessoEmpty) sucessoEmpty.style.display = 'none';
+      data.added.forEach((item, idx) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${data.total_documentos - (data.added.length - 1 - idx)}</td>
+          <td><a href="/consulta/entregas/${item.entrega_id}"><strong>${item.codigo_barras}</strong></a></td>
+          <td><code>${item.codigo_postagem_ar}</code></td>
+          <td>${item.destinatario}</td>
+          <td><span class="badge badge-warning">${item.status_label}</span></td>
+          <td class="no-print" style="text-align:right;">
+            <form method="post" style="display:inline;">
+              <input type="hidden" name="action" value="remove_item">
+              <input type="hidden" name="item_id" value="${item.item_id}">
+              <button type="submit" class="btn btn-danger btn-sm">Remover</button>
+            </form>
+          </td>`;
+        sucessoTbody.prepend(tr);
+      });
+    }
+
+    if (isLote) {
+      inputBatch.value = '';
+      inputBatch.focus();
+    } else {
+      inputSingle.value = '';
+      inputSingle.focus();
+    }
+  });
+});
+</script>
+{% endblock %}

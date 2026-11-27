@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, status_badge %}
+{% block title %}Baixa de Entregas{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">✅ Baixa de Entregas</h1>
+  <a href="{{ url_for('operacao.lotes') }}" class="btn btn-outline">📚 Processamento de Lotes</a>
+</div>
+
+{{ guide_card('op_baixa', 'Baixa de Entregas', 'Registre o resultado final ou tentativa de entrega (Entregue, Pendente, Devolvida ou Custódia) para um ou vários códigos de barras.', ['Escolha o Status de Baixa e informe Recebedor (se entregue) ou Motivo (se pendente/devolvida).', 'Bipe ou cole os códigos de barras e clique em Processar Baixa.']) }}
+
+{% if resultado %}
+<div class="fm-flash fm-flash-info">
+  <span>Processamento concluído: <strong>{{ resultado.baixadas }}</strong> atualização(ões) para <strong>{{ resultado.status }}</strong>.
+  {% if resultado.nao_encontradas %}Não encontrados: {{ resultado.nao_encontradas|join(', ') }}{% endif %}</span>
+</div>
+{% endif %}
+
+<div class="fm-grid fm-cols-3">
+  <div class="fm-card">
+    <div class="fm-card-title">📝 Registrar Baixa</div>
+    <form method="post" class="fm-grid">
+      <div class="fm-field">
+        <label>Status de Baixa *</label>
+        <select name="novo_status" class="fm-select" required>
+          <option value="ENTREGUE">✅ Entregue</option>
+          <option value="PENDENTE">⏳ Pendente (Nova Tentativa)</option>
+          <option value="DEVOLVIDA">↩️ Devolvida ao Remetente</option>
+          <option value="CUSTODIA">🏛️ Custódia / Aguardando Retirada</option>
+        </select>
+      </div>
+      <div class="fm-grid fm-cols-2">
+        <div class="fm-field"><label>Data da Baixa</label><input type="date" name="data_baixa" value="{{ hoje }}" class="fm-input"></div>
+        <div class="fm-field"><label>Lote de Baixa</label><select name="lote_id" class="fm-select"><option value="">Nenhum</option>{% for lt in lotes %}<option value="{{ lt.id }}">{{ lt.codigo }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="fm-grid fm-cols-2">
+        <div class="fm-field"><label>Recebedor</label><input type="text" name="recebedor_nome" class="fm-input" placeholder="Nome de quem recebeu"></div>
+        <div class="fm-field"><label>Documento</label><input type="text" name="recebedor_doc" class="fm-input" placeholder="RG / CPF"></div>
+      </div>
+      <div class="fm-field">
+        <label>Motivo / Ocorrência (se Pendente/Devolvida)</label>
+        <input type="text" name="motivo_ocorrencia" class="fm-input" placeholder="Ex.: Destinatário ausente, Mudou-se...">
+      </div>
+      <div class="fm-field">
+        <label>Códigos de Barras / Chaves *</label>
+        <textarea name="codigos" rows="5" class="fm-textarea fm-input-barcode" placeholder="FM000100002BR" data-autofocus required></textarea>
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg">✅ Confirmar Baixa</button>
+    </form>
+  </div>
+
+  <div class="fm-card" style="grid-column:span 2;">
+    <div class="fm-card-title">Entregas em Aberto (Clique no código para copiar/usar)</div>
+    <div class="fm-table-wrap">
+      <table class="fm-table">
+        <thead><tr><th>Cód. Barras</th><th>Destinatário</th><th>Roteiro</th><th>Entregador</th><th>Situação</th></tr></thead>
+        <tbody>
+          {% for e in em_aberto %}
+          <tr>
+            <td><a href="{{ url_for('consulta.entrega_detalhe', eid=e.id) }}"><strong>{{ e.codigo_barras }}</strong></a></td>
+            <td>{{ e.destinatario_nome or '-' }}</td>
+            <td><span class="badge badge-secondary">{{ e.roteiro or '-' }}</span></td>
+            <td>{{ e.entregador.nome if e.entregador else '-' }}</td>
+            <td>{{ status_badge(e.status_codigo, e.status_label) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

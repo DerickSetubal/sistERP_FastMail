@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, empty_state %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">🏙️ {{ title }}</h1>
+  <div style="display:flex;gap:8px;" class="no-print">
+    <a href="{{ url_for('relatorios.outros', tipo='lotes_baixa') }}" class="btn btn-sm {% if tipo=='lotes_baixa' %}btn-primary{% else %}btn-outline{% endif %}">Lotes de Baixa</a>
+    <a href="{{ url_for('relatorios.outros', tipo='totalizacao_cidade') }}" class="btn btn-sm {% if tipo=='totalizacao_cidade' %}btn-primary{% else %}btn-outline{% endif %}">Totalização por Cidade</a>
+    <a href="{{ url_for('relatorios.outros', tipo=tipo, export='csv') }}" class="btn btn-outline btn-sm">📊 Exportar CSV</a>
+    <button type="button" class="btn btn-dark btn-sm" onclick="window.print()">🖨️ Imprimir</button>
+  </div>
+</div>
+
+{{ guide_card('rel_outros', 'Outros Relatórios', 'Consulte o resumo de Lotes de Baixa ou a Totalização volumétrica por Cidade/UF.', ['Alterne entre os dois relatórios pelos botões no topo e exporte para CSV quando necessário.']) }}
+
+<div class="fm-card">
+  {% if rows %}
+  <div class="fm-table-wrap">
+    <table class="fm-table">
+      <thead><tr>{% for col in columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>{% for col in columns %}<td>{{ r[col] }}</td>{% endfor %}</tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}{{ empty_state('Nenhum registro encontrado', 'Não há dados disponíveis para este relatório no momento.') }}{% endif %}
+</div>
+{% endblock %}

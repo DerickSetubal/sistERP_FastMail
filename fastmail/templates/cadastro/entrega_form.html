@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, help_tip %}
+{% block title %}Nova Entrega (Formulário Completo){% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">➕ Nova Entrega (Formulário Completo)</h1>
+  <a href="{{ url_for('cadastro.entregas') }}" class="btn btn-outline">← Voltar à Listagem</a>
+</div>
+
+{{ guide_card(
+  'entrega_form',
+  'Cadastro Completo de Entrega',
+  'Siga a ordem dos 3 blocos (Entrega → Endereço → Outras Informações) para registrar uma encomenda completa.',
+  [
+    'Selecione Cliente, Produto e Edição (os dropdowns se filtram automaticamente).',
+    'Informe ou bipe o Código de Barras (se vazio, será gerado automaticamente).',
+    'Digite o CEP para preencher Cidade, Estado e Roteiro automaticamente pelas Faixas de CEP.'
+  ]
+) }}
+
+<form method="post" class="fm-grid">
+  <!-- BLOCO 1: ENTREGA -->
+  <div class="fm-card">
+    <div class="fm-card-title">1️⃣ Entrega</div>
+    <div class="fm-grid fm-cols-4">
+      <div class="fm-field">
+        <label>Cliente</label>
+        <select name="cliente_id" id="selCliente" class="fm-select">
+          <option value="">Selecione...</option>
+          {% for c in clientes %}<option value="{{ c.id }}">{{ c.nome }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="fm-field">
+        <label>Produto</label>
+        <select name="produto_id" id="selProduto" class="fm-select">
+          <option value="">Selecione...</option>
+          {% for p in produtos %}<option value="{{ p.id }}" data-cliente="{{ p.cliente_id or '' }}">{{ p.nome }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="fm-field">
+        <label>Edição {{ help_tip('Edição', 'Ciclo ou tiragem periódica vinculada ao Produto selecionado.') }}</label>
+        <select name="edicao_id" id="selEdicao" class="fm-select">
+          <option value="">Selecione...</option>
+          {% for ed in edicoes %}<option value="{{ ed.id }}" data-produto="{{ ed.produto_id }}">{{ ed.nome }} ({{ ed.codigo }})</option>{% endfor %}
+        </select>
+      </div>
+      <div class="fm-field">
+        <label>Dt. Mov.</label>
+        <input type="date" name="data_movimento" value="{{ hoje }}" class="fm-input" required>
+      </div>
+
+      <div class="fm-field">
+        <label>Identificação</label>
+        <input type="text" name="identificacao" class="fm-input" placeholder="Ref. interna">
+      </div>
+      <div class="fm-field">
+        <label>Cód. Barras</label>
+        <input type="text" name="codigo_barras" class="fm-input" placeholder="Bipe ou deixe vazio p/ auto" data-autofocus>
+      </div>
+      <div class="fm-field" style="grid-column:span 2;">
+        <label>Destinatário * <small style="font-weight:400;">(ou escolha um frequente abaixo)</small></label>
+        <div style="display:flex;gap:6px;">
+          <input type="text" name="destinatario_nome" id="destNome" class="fm-input" placeholder="Nome completo ou razão social" required>
+          <select id="selDestinatario" class="fm-select" style="max-width:200px;" title="Autopreencher destinatário frequente">
+            <option value="">Preencher de catálogo...</option>
+            {% for d in destinatarios %}
+            <option value="{{ d.id }}" data-json='{{ {"nome": d.nome, "cep": d.cep, "endereco": d.endereco, "numero": d.numero, "complemento": d.complemento, "bairro": d.bairro, "cidade": d.cidade, "estado": d.estado, "telefone": d.telefone, "roteiro": d.roteiro}|tojson }}'>{{ d.nome }}</option>
+            {% endfor %}
+          </select>
+          <input type="hidden" name="destinatario_id" id="destId">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BLOCO 2: ENDEREÇO -->
+  <div class="fm-card">
+    <div class="fm-card-title">2️⃣ Endereço <span id="cepLookupBadge" class="badge badge-info" style="display:none;"></span></div>
+    <div class="fm-grid fm-cols-6">
+      <div class="fm-field">
+        <label>CEP</label>
+        <input type="text" name="cep" id="endCep" class="fm-input" placeholder="44000-000">
+      </div>
+      <div class="fm-field" style="grid-column:span 3;">
+        <label>Endereço</label>
+        <input type="text" name="endereco" id="endLogradouro" class="fm-input" placeholder="Rua, Avenida...">
+      </div>
+      <div class="fm-field">
+        <label>Número</label>
+        <input type="text" name="numero" id="endNumero" class="fm-input">
+      </div>
+      <div class="fm-field">
+        <label>Complemento</label>
+        <input type="text" name="complemento" id="endComp" class="fm-input">
+      </div>
+
+      <div class="fm-field" style="grid-column:span 2;">
+        <label>Bairro</label>
+        <input type="text" name="bairro" id="endBairro" class="fm-input">
+      </div>
+      <div class="fm-field" style="grid-column:span 2;">
+        <label>Cidade</label>
+        <input type="text" name="cidade" id="endCidade" class="fm-input">
+      </div>
+      <div class="fm-field">
+        <label>Estado</label>
+        <select name="estado" id="endEstado" class="fm-select">
+          {% for u in ufs %}<option value="{{ u }}" {% if u=='BA' %}selected{% endif %}>{{ u }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="fm-field">
+        <label>Roteiro {{ help_tip('Roteiro', 'Código de rota operacional obtido automaticamente da Faixa de CEP.') }}</label>
+        <input type="text" name="roteiro" id="endRoteiro" class="fm-input" placeholder="Auto">
+      </div>
+    </div>
+  </div>
+
+  <!-- BLOCO 3: OUTRAS INFORMAÇÕES -->
+  <div class="fm-card">
+    <div class="fm-card-title">3️⃣ Outras Informações</div>
+    <div class="fm-grid fm-cols-6">
+      <div class="fm-field" style="grid-column:span 2;">
+        <label>Chave {{ help_tip('Chave', 'Identificador único externo fornecido pelo cliente (ex.: número de contrato, matrícula ou boleto) usado em buscas e ARs Avulsos.') }}</label>
+        <input type="text" name="chave" class="fm-input" placeholder="Ex.: CHV-UNIAO-999">
+      </div>
+      <div class="fm-field">
+        <label>Telefone</label>
+        <input type="text" name="telefone" id="endTel" class="fm-input">
+      </div>
+      <div class="fm-field">
+        <label>Lote {{ help_tip('Lote', 'Agrupador lógico de processamento ou faturamento.') }}</label>
+        <select name="lote_id" class="fm-select">
+          <option value="">Sem Lote</option>
+          {% for lt in lotes %}<option value="{{ lt.id }}">{{ lt.codigo }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="fm-field">
+        <label>Peso (kg)</label>
+        <input type="text" name="peso" class="fm-input" value="0.20">
+      </div>
+      <div class="fm-field">
+        <label>Qtd</label>
+        <input type="number" name="quantidade" class="fm-input" value="1" min="1">
+      </div>
+
+      <div class="fm-field">
+        <label>NF</label>
+        <input type="text" name="nf_numero" class="fm-input">
+      </div>
+      <div class="fm-field">
+        <label>Valor NF (R$)</label>
+        <input type="text" name="nf_valor" class="fm-input" value="0.00">
+      </div>
+      <div class="fm-field" style="grid-column:span 2;justify-content:center;">
+        <label style="display:flex;align-items:center;gap:8px;margin-top:14px;cursor:pointer;">
+          <input type="checkbox" name="pre_nota" value="1">
+          <span>Registrar como <strong>Pré Nota</strong> {{ help_tip('Pré Nota', 'Status preliminar antes da conferência física definitiva ou emissão de arquivo lógico.') }}</span>
+        </label>
+      </div>
+      <div class="fm-field" style="grid-column:span 6;">
+        <label>Observações</label>
+        <textarea name="observacoes" rows="2" class="fm-textarea"></textarea>
+      </div>
+    </div>
+
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px;">
+      <a href="{{ url_for('cadastro.entregas') }}" class="btn btn-secondary">Cancelar</a>
+      <button type="submit" class="btn btn-primary btn-lg">💾 Salvar Entrega</button>
+    </div>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  // Autopreencher destinatário frequente
+  const selDest = document.getElementById('selDestinatario');
+  selDest?.addEventListener('change', () => {
+    const opt = selDest.selectedOptions[0];
+    if (!opt || !opt.dataset.json) return;
+    const d = JSON.parse(opt.dataset.json);
+    document.getElementById('destId').value = opt.value;
+    document.getElementById('destNome').value = d.nome || '';
+    document.getElementById('endCep').value = d.cep || '';
+    document.getElementById('endLogradouro').value = d.endereco || '';
+    document.getElementById('endNumero').value = d.numero || '';
+    document.getElementById('endComp').value = d.complemento || '';
+    document.getElementById('endBairro').value = d.bairro || '';
+    document.getElementById('endCidade').value = d.cidade || '';
+    if (d.estado) document.getElementById('endEstado').value = d.estado;
+    document.getElementById('endTel').value = d.telefone || '';
+    document.getElementById('endRoteiro').value = d.roteiro || '';
+  });
+
+  // Lookup automático de CEP via API interna
+  const cepInput = document.getElementById('endCep');
+  const badge = document.getElementById('cepLookupBadge');
+  cepInput?.addEventListener('blur', async () => {
+    const digits = cepInput.value.replace(/\D/g, '');
+    if (digits.length !== 8) return;
+    const resp = await fetch(`/cadastro/api/cep/${digits}`);
+    const data = await resp.json();
+    if (data.found) {
+      if (!document.getElementById('endCidade').value) document.getElementById('endCidade').value = data.cidade || '';
+      if (data.estado) document.getElementById('endEstado').value = data.estado;
+      if (!document.getElementById('endRoteiro').value) document.getElementById('endRoteiro').value = data.roteiro || '';
+      badge.textContent = `Cobertura: ${data.faixa_nome} • Roteiro ${data.roteiro} (${data.prazo_dias}d)`;
+      badge.style.display = 'inline-flex';
+    } else {
+      badge.textContent = 'CEP fora das faixas cadastradas';
+      badge.style.display = 'inline-flex';
+    }
+  });
+
+  // Filtro dinâmico Cliente -> Produto -> Edição
+  const selCli = document.getElementById('selCliente');
+  const selProd = document.getElementById('selProduto');
+  const selEd = document.getElementById('selEdicao');
+  selCli?.addEventListener('change', async () => {
+    const resp = await fetch(`/cadastro/api/produtos-edicoes?cliente_id=${selCli.value}`);
+    const data = await resp.json();
+    selProd.innerHTML = '<option value="">Selecione...</option>';
+    data.produtos.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = p.nome;
+      selProd.appendChild(opt);
+    });
+  });
+  selProd?.addEventListener('change', async () => {
+    const resp = await fetch(`/cadastro/api/produtos-edicoes?produto_id=${selProd.value}`);
+    const data = await resp.json();
+    selEd.innerHTML = '<option value="">Selecione...</option>';
+    data.edicoes.forEach(e => {
+      const opt = document.createElement('option');
+      opt.value = e.id;
+      opt.textContent = `${e.nome} (${e.codigo})`;
+      selEd.appendChild(opt);
+    });
+  });
+});
+</script>
+{% endblock %}

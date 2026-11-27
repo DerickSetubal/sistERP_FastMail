@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Fast Mail ERP{% endblock %} — Fast Mail</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  {% if current_user.is_authenticated %}
+  <header class="fm-header">
+    <div class="fm-topbar">
+      <a href="{{ url_for('main.dashboard') }}" class="fm-brand">
+        <!-- Logo SVG inspirada no emblema Fast Mail (setas laranja e grafite) -->
+        <svg width="36" height="30" viewBox="0 0 64 52" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M8 32C16 14 34 8 52 10L45 4L60 12L46 21L50 15C35 14 20 20 14 35L8 32Z" fill="#e86f1f"/>
+          <path d="M16 42C22 28 35 23 50 24L45 19L58 26L46 34L49 28C37 28 26 32 21 44L16 42Z" fill="#475569"/>
+        </svg>
+        <span>FAST <span class="accent">MAIL</span></span>
+      </a>
+
+      <!-- Atalhos rápidos inspirados na barra de ícones da tela inicial -->
+      <div class="fm-shortcuts">
+        <a href="{{ url_for('main.dashboard') }}" class="fm-shortcut-btn" title="Painel Inicial">🖥️ Painel</a>
+        <a href="{{ url_for('operacao.coleta_individual') }}" class="fm-shortcut-btn" title="Coleta Rápida por Código de Barras">📦 Coleta</a>
+        <a href="{{ url_for('consulta.entregas') }}" class="fm-shortcut-btn" title="Consulta Rápida de Entregas">🔎 Consulta</a>
+        <a href="{{ url_for('operacao.prestacao_contas') }}" class="fm-shortcut-btn" title="Prestação de Contas">💰 Contas</a>
+        <a href="{{ url_for('main.backup_export') }}" class="fm-shortcut-btn" title="Backup / Exportar JSON">💾 Backup</a>
+      </div>
+
+      <div class="fm-userbox">
+        <div class="fm-user-meta">
+          <div>
+            <strong>Usuário:</strong>
+            <span class="user-name">{{ current_user.username }}</span>
+            <a href="{{ url_for('auth.change_password') }}" title="Alterar minha senha" style="margin-left:4px;">🔑</a>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;margin-top:2px;">
+            <strong>Empresa:</strong>
+            <form method="post" action="{{ url_for('auth.switch_scope') }}" style="display:inline;">
+              <select name="distribuidor_id" class="fm-scope-select" onchange="this.form.submit()" title="Trocar distribuidor/escopo ativo">
+                {% if distribuidores_nav %}
+                  {% for d in distribuidores_nav %}
+                  <option value="{{ d.id }}" {% if active_distribuidor and d.id == active_distribuidor.id %}selected{% endif %}>
+                    {{ d.nome }}
+                  </option>
+                  {% endfor %}
+                {% else %}
+                  <option value="">Fast Mail</option>
+                {% endif %}
+              </select>
+            </form>
+          </div>
+        </div>
+        <a href="{{ url_for('auth.logout') }}" class="btn btn-outline btn-sm" title="Sair do Sistema">🚪 Sair</a>
+      </div>
+    </div>
+
+    <nav class="fm-nav" aria-label="Navegação Principal">
+      <button type="button" class="fm-nav-toggle" id="fmNavToggle">☰ Menu</button>
+      <ul class="fm-menu" id="fmNavMenu">
+        <!-- CADASTRO -->
+        <li>
+          <a href="{{ url_for('cadastro.clientes') }}" class="{% if request.blueprint == 'cadastro' %}active{% endif %}">Cadastro ▾</a>
+          <div class="fm-dropdown">
+            <div class="fm-dropdown-header">Básico</div>
+            <a href="{{ url_for('cadastro.clientes') }}">Clientes</a>
+            <a href="{{ url_for('cadastro.produtos') }}">Produtos &amp; Edições</a>
+            <a href="{{ url_for('cadastro.destinatarios') }}">Destinatários</a>
+            <div class="fm-dropdown-divider"></div>
+            <div class="fm-dropdown-header">Operacional</div>
+            <a href="{{ url_for('cadastro.distribuidores') }}">Distribuidores</a>
+            <a href="{{ url_for('cadastro.entregadores') }}">Entregadores</a>
+            <div class="fm-dropdown-divider"></div>
+            <div class="fm-dropdown-header">Outros</div>
+            <a href="{{ url_for('cadastro.modalidades') }}">Modalidades</a>
+            <a href="{{ url_for('cadastro.ciclos_vida') }}">Ciclos de Vida / Status</a>
+            <a href="{{ url_for('cadastro.estrutura_relacionamento') }}">💡 Guia: Cliente → Produto → Edição → Faixa</a>
+          </div>
+        </li>
+
+        <!-- OPERAÇÃO -->
+        <li>
+          <a href="{{ url_for('operacao.coleta_individual') }}" class="{% if request.blueprint == 'operacao' %}active{% endif %}">Operação ▾</a>
+          <div class="fm-dropdown">
+            <a href="{{ url_for('operacao.coleta_individual') }}">⚡ Coleta Individual (Leitor)</a>
+            <div class="fm-dropdown-divider"></div>
+            <div class="fm-dropdown-header">Listas</div>
+            <a href="{{ url_for('operacao.listas') }}">📋 Lista de Entregues</a>
+            <div class="fm-dropdown-divider"></div>
+            <div class="fm-dropdown-header">Lotes e Baixas</div>
+            <a href="{{ url_for('operacao.baixa') }}">✅ Baixa de Entregas</a>
+            <a href="{{ url_for('operacao.lotes') }}">📚 Processamento de Lotes</a>
+            <a href="{{ url_for('operacao.prestacao_contas') }}">💰 Prestação de Contas</a>
+          </div>
+        </li>
+
+        <!-- CONSULTA -->
+        <li>
+          <a href="{{ url_for('consulta.entregas') }}" class="{% if request.blueprint == 'consulta' %}active{% endif %}">Consulta</a>
+        </li>
+
+        <!-- RELATÓRIOS -->
+        <li>
+          <a href="{{ url_for('relatorios.index') }}" class="{% if request.blueprint == 'relatorios' %}active{% endif %}">Relatórios ▾</a>
+          <div class="fm-dropdown">
+            <a href="{{ url_for('relatorios.index') }}">📊 Central de Relatórios</a>
+            <a href="{{ url_for('relatorios.relatorio_listas') }}">📄 Listas</a>
+            <a href="{{ url_for('relatorios.performance', tipo='situacao') }}">📈 Performance (6 visões)</a>
+            <a href="{{ url_for('relatorios.entregadores', tipo='pendencias') }}">🏍️ Entregadores (Pendências)</a>
+            <a href="{{ url_for('relatorios.movimentos', tipo='por_data') }}">🔄 Movimentos (Tabular &amp; Gráfico)</a>
+            <a href="{{ url_for('relatorios.relatorio_sac') }}">🎧 SAC (Ocorrências)</a>
+            <a href="{{ url_for('relatorios.outros', tipo='totalizacao_cidade') }}">🏙️ Outros (Lotes / Cidades)</a>
+            <div class="fm-dropdown-divider"></div>
+            <div class="fm-dropdown-header">AR's e Etiquetas</div>
+            <a href="{{ url_for('relatorios.ars_movimento') }}">📮 AR's por Movimento</a>
+            <a href="{{ url_for('relatorios.ars_avulsos') }}">📑 AR's Avulsos</a>
+            <a href="{{ url_for('relatorios.etiquetas') }}">🏷️ Etiquetas</a>
+            <a href="{{ url_for('relatorios.etiqueta_expedicao') }}">📦 Etiqueta Expedição</a>
+          </div>
+        </li>
+
+        <!-- SAC -->
+        <li>
+          <a href="{{ url_for('main.sac_index') }}" class="{% if request.endpoint == 'main.sac_index' %}active{% endif %}">Sac</a>
+        </li>
+
+        <!-- SEGURANÇA E ADMINISTRAÇÃO -->
+        {% if current_user.has_role('Administrador') %}
+        <li>
+          <a href="{{ url_for('seguranca.usuarios') }}" class="{% if request.blueprint == 'seguranca' %}active{% endif %}">Segurança ▾</a>
+          <div class="fm-dropdown">
+            <a href="{{ url_for('seguranca.usuarios') }}">👤 Usuários</a>
+            <a href="{{ url_for('seguranca.perfis') }}">🛡️ Perfis de Acesso</a>
+            <a href="{{ url_for('seguranca.auditoria') }}">📜 Trilha de Auditoria</a>
+          </div>
+        </li>
+        {% endif %}
+      </ul>
+    </nav>
+  </header>
+  {% endif %}
+
+  <main class="fm-main">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, msg in messages %}
+          <div class="fm-flash fm-flash-{{ category }} no-print">
+            <span>{{ msg }}</span>
+            <button type="button" onclick="this.parentElement.remove()" style="background:none;border:none;cursor:pointer;font-weight:700;color:inherit;">✕</button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="fm-footer">
+    © 2002-{{ 2026 }} Fast Mail — Sistema Web de Gestão Logística e Encomendas (Arquitetura Moderna &amp; Autodidática)
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

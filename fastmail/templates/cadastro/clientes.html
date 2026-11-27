@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, help_tip, empty_state %}
+{% block title %}Cadastro de Clientes{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">🏢 Cadastro de Clientes</h1>
+  <div style="display:flex;gap:8px;">
+    <a href="{{ url_for('cadastro.estrutura_relacionamento') }}" class="btn btn-outline">🧭 Entender Relacionamentos</a>
+    <button type="button" class="btn btn-primary" onclick="openClienteModal()">➕ Novo Cliente</button>
+  </div>
+</div>
+
+{{ guide_card(
+  'cad_clientes',
+  'Cadastro de Clientes',
+  'Gerencie os clientes contratantes. Cada cliente pode possuir seus próprios Produtos e Edições.',
+  [
+    'Use os filtros Código, Cliente ou Ativo e clique em Atualizar.',
+    'Clique em Novo Cliente para cadastrar um novo contratante.',
+    'Na coluna Ação, edite os dados ou inative/exclua com registro automático em auditoria.'
+  ]
+) }}
+
+<div class="fm-card">
+  <form method="get" class="fm-grid fm-cols-5" style="align-items:end;">
+    <div class="fm-field">
+      <label>Código</label>
+      <input type="text" name="codigo" value="{{ filtro.codigo }}" class="fm-input" placeholder="Ex.: 70">
+    </div>
+    <div class="fm-field" style="grid-column:span 2;">
+      <label>Cliente</label>
+      <input type="text" name="cliente" value="{{ filtro.cliente }}" class="fm-input" placeholder="Nome ou razão social...">
+    </div>
+    <div class="fm-field">
+      <label>Situação {{ help_tip('Filtro Ativo', 'Escolha Ativos para operação diária, Inativos para histórico ou Todos.') }}</label>
+      <select name="ativo" class="fm-select">
+        <option value="1" {% if filtro.ativo=='1' %}selected{% endif %}>Ativos</option>
+        <option value="0" {% if filtro.ativo=='0' %}selected{% endif %}>Inativos</option>
+        <option value="todos" {% if filtro.ativo=='todos' %}selected{% endif %}>Todos</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button type="submit" class="btn btn-dark">🔍 Atualizar</button>
+      <a href="{{ url_for('cadastro.clientes') }}" class="btn btn-outline">Limpar</a>
+    </div>
+  </form>
+</div>
+
+<div class="fm-card">
+  {% if clientes %}
+  <div class="fm-table-wrap">
+    <table class="fm-table">
+      <thead>
+        <tr>
+          <th>Código</th>
+          <th>Cliente</th>
+          <th>CNPJ / CPF</th>
+          <th>Contato / Telefone</th>
+          <th>Ativo</th>
+          <th style="text-align:right;">Ação</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in clientes %}
+        <tr>
+          <td><strong>{{ c.codigo }}</strong></td>
+          <td>
+            <strong>{{ c.nome }}</strong>
+            {% if c.email %}<br><small style="color:var(--fm-muted);">{{ c.email }}</small>{% endif %}
+          </td>
+          <td>{{ c.cnpj_cpf or '-' }}</td>
+          <td>{{ c.contato or '-' }} {% if c.telefone %}<small>({{ c.telefone }})</small>{% endif %}</td>
+          <td>
+            {% if c.ativo %}<span class="badge badge-success">Ativo</span>{% else %}<span class="badge badge-secondary">Inativo</span>{% endif %}
+          </td>
+          <td style="text-align:right;white-space:nowrap;">
+            <a href="{{ url_for('cadastro.produtos', cliente_id=c.id) }}" class="btn btn-outline btn-sm" title="Ver produtos deste cliente">📦 Produtos</a>
+            <button type="button" class="btn btn-secondary btn-sm"
+              onclick='openClienteModal({{ {"id": c.id, "codigo": c.codigo, "nome": c.nome, "cnpj_cpf": c.cnpj_cpf, "telefone": c.telefone, "email": c.email, "contato": c.contato, "observacoes": c.observacoes, "ativo": c.ativo}|tojson }})'>✏️ Editar</button>
+            <form method="post" action="{{ url_for('cadastro.cliente_excluir', cid=c.id) }}" style="display:inline;" onsubmit="return confirm('Confirma excluir/inativar o cliente {{ c.nome }}? Esta ação será registrada na auditoria.');">
+              <button type="submit" class="btn btn-danger btn-sm">🗑️</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ empty_state('Nenhum cliente encontrado', 'Nenhum cliente corresponde aos filtros atuais. Tente limpar os filtros ou cadastrar um novo cliente.', 'Limpar Filtros', url_for('cadastro.clientes')) }}
+  {% endif %}
+</div>
+
+<div class="fm-modal-backdrop" id="clienteModal">
+  <div class="fm-modal">
+    <div class="fm-modal-head">
+      <h3 style="margin:0;" id="clienteModalTitle">Novo Cliente</h3>
+      <button type="button" class="btn btn-outline btn-sm" data-modal-close>✕</button>
+    </div>
+    <form method="post" action="{{ url_for('cadastro.cliente_salvar') }}" class="fm-grid fm-cols-2">
+      <input type="hidden" name="id" id="cli_id">
+      <div class="fm-field">
+        <label>Código (deixe vazio p/ automático)</label>
+        <input type="text" name="codigo" id="cli_codigo" class="fm-input">
+      </div>
+      <div class="fm-field">
+        <label>Situação</label>
+        <select name="ativo" id="cli_ativo" class="fm-select">
+          <option value="1">Ativo</option>
+          <option value="0">Inativo</option>
+        </select>
+      </div>
+      <div class="fm-field" style="grid-column:span 2;">
+        <label>Nome / Razão Social *</label>
+        <input type="text" name="nome" id="cli_nome" class="fm-input" required>
+      </div>
+      <div class="fm-field">
+        <label>CNPJ / CPF</label>
+        <input type="text" name="cnpj_cpf" id="cli_cnpj" class="fm-input">
+      </div>
+      <div class="fm-field">
+        <label>Telefone</label>
+        <input type="text" name="telefone" id="cli_tel" class="fm-input">
+      </div>
+      <div class="fm-field">
+        <label>Pessoa de Contato</label>
+        <input type="text" name="contato" id="cli_contato" class="fm-input">
+      </div>
+      <div class="fm-field">
+        <label>E-mail</label>
+        <input type="email" name="email" id="cli_email" class="fm-input">
+      </div>
+      <div class="fm-field" style="grid-column:span 2;">
+        <label>Observações</label>
+        <textarea name="observacoes" id="cli_obs" rows="2" class="fm-textarea"></textarea>
+      </div>
+      <div style="grid-column:span 2;display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+        <button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button>
+        <button type="submit" class="btn btn-primary">💾 Salvar Cliente</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function openClienteModal(data) {
+  document.getElementById('clienteModalTitle').textContent = data ? 'Editar Cliente' : 'Novo Cliente';
+  document.getElementById('cli_id').value = data ? data.id : '';
+  document.getElementById('cli_codigo').value = data ? data.codigo : '';
+  document.getElementById('cli_nome').value = data ? data.nome : '';
+  document.getElementById('cli_cnpj').value = data ? (data.cnpj_cpf || '') : '';
+  document.getElementById('cli_tel').value = data ? (data.telefone || '') : '';
+  document.getElementById('cli_contato').value = data ? (data.contato || '') : '';
+  document.getElementById('cli_email').value = data ? (data.email || '') : '';
+  document.getElementById('cli_obs').value = data ? (data.observacoes || '') : '';
+  document.getElementById('cli_ativo').value = (!data || data.ativo) ? '1' : '0';
+  document.getElementById('clienteModal').classList.add('open');
+}
+</script>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, help_tip, empty_state %}
+{% block title %}Edições do Produto{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <div>
+    <h1 class="fm-page-title">📅 Edições — {{ produto.nome }}</h1>
+    <div class="fm-breadcrumb">Código: {{ produto.codigo }} • Cliente: {{ produto.cliente.nome if produto.cliente else 'Modelo de Produto' }}</div>
+  </div>
+  <a href="{{ url_for('cadastro.produtos') }}" class="btn btn-outline">← Voltar para Produtos</a>
+</div>
+
+{{ guide_card('edicoes', 'Edições do Produto', 'Cada Edição representa um ciclo/tiragem de envio (ex.: Boletos 11/2026) permitindo filtrar entregas e relatórios por tiragem.', ['Crie uma nova edição informando código, nome, data de movimento e vencimento.', 'Todas as entregas lançadas para essa edição herdarão o vínculo automaticamente.']) }}
+
+<div class="fm-grid fm-cols-3">
+  <div class="fm-card">
+    <div class="fm-card-title">➕ Nova Edição</div>
+    <form method="post" class="fm-grid">
+      <div class="fm-field">
+        <label>Código da Edição *</label>
+        <input type="text" name="codigo" class="fm-input" placeholder="Ex.: ED-202612" required>
+      </div>
+      <div class="fm-field">
+        <label>Nome / Descrição *</label>
+        <input type="text" name="nome" class="fm-input" placeholder="Ex.: Edição 12/2026" required>
+      </div>
+      <div class="fm-field">
+        <label>Data de Movimento</label>
+        <input type="date" name="data_movimento" class="fm-input" required>
+      </div>
+      <div class="fm-field">
+        <label>Data de Vencimento (SLA)</label>
+        <input type="date" name="data_vencimento" class="fm-input">
+      </div>
+      <button type="submit" class="btn btn-primary">Adicionar Edição</button>
+    </form>
+  </div>
+
+  <div class="fm-card" style="grid-column:span 2;">
+    <div class="fm-card-title">Edições Cadastradas ({{ produto.edicoes|length }})</div>
+    {% if produto.edicoes %}
+    <div class="fm-table-wrap">
+      <table class="fm-table">
+        <thead>
+          <tr><th>Código</th><th>Nome</th><th>Dt. Movimento</th><th>Dt. Vencimento</th><th>Situação</th></tr>
+        </thead>
+        <tbody>
+          {% for ed in produto.edicoes %}
+          <tr>
+            <td><strong>{{ ed.codigo }}</strong></td>
+            <td>{{ ed.nome }}</td>
+            <td>{{ ed.data_movimento.strftime('%d/%m/%Y') }}</td>
+            <td>{{ ed.data_vencimento.strftime('%d/%m/%Y') if ed.data_vencimento else '-' }}</td>
+            <td>{% if ed.ativa %}<span class="badge badge-success">Ativa</span>{% else %}<span class="badge badge-secondary">Encerrada</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      {{ empty_state('Nenhuma edição cadastrada', 'Cadastre a primeira edição no formulário ao lado.') }}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

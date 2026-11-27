@@ -1,0 +1,7 @@
+Flask>=3.1.0
+Flask-SQLAlchemy>=3.1.1
+Flask-Login>=0.6.3
+SQLAlchemy>=2.0.0
+Werkzeug>=3.1.0
+# Para produção com PostgreSQL, descomente:
+# psycopg[binary]>=3.2.0

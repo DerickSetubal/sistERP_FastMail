@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, empty_state %}
+{% block title %}Prestação de Contas{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">💰 Prestação de Contas</h1>
+</div>
+
+{{ guide_card('op_prestacao', 'Prestação de Contas', 'Apure automaticamente entregas realizadas, pendentes e devolvidas por Distribuidor/Entregador em um período e calcule o repasse.', ['Selecione o Distribuidor, o Entregador (opcional) e o período.', 'Informe o valor de repasse por entrega concluída e clique em Gerar Prestação.']) }}
+
+<div class="fm-grid fm-cols-3">
+  <div class="fm-card">
+    <div class="fm-card-title">➕ Gerar Prestação de Contas</div>
+    <form method="post" class="fm-grid">
+      <input type="hidden" name="action" value="create">
+      <div class="fm-field"><label>Distribuidor *</label><select name="distribuidor_id" class="fm-select">{% for d in distribuidores %}<option value="{{ d.id }}">{{ d.nome }}</option>{% endfor %}</select></div>
+      <div class="fm-field"><label>Entregador (opcional)</label><select name="entregador_id" class="fm-select"><option value="">Todos do Distribuidor</option>{% for e in entregadores %}<option value="{{ e.id }}">{{ e.nome }}</option>{% endfor %}</select></div>
+      <div class="fm-grid fm-cols-2">
+        <div class="fm-field"><label>Período Inicial</label><input type="date" name="periodo_inicio" value="{{ hoje }}" class="fm-input"></div>
+        <div class="fm-field"><label>Período Final</label><input type="date" name="periodo_fim" value="{{ hoje }}" class="fm-input"></div>
+      </div>
+      <div class="fm-field"><label>Valor Repasse p/ Entrega (R$)</label><input type="text" name="valor_por_entrega" value="4.25" class="fm-input"></div>
+      <div class="fm-field"><label>Observação</label><input type="text" name="observacao" class="fm-input"></div>
+      <button type="submit" class="btn btn-primary">Apurar e Gerar Prestação</button>
+    </form>
+  </div>
+
+  <div class="fm-card" style="grid-column:span 2;">
+    <div class="fm-card-title">Prestações Geradas ({{ prestacoes|length }})</div>
+    {% if prestacoes %}
+    <div class="fm-table-wrap">
+      <table class="fm-table">
+        <thead><tr><th>Código</th><th>Distribuidor / Entregador</th><th>Período</th><th>Resumo</th><th>Repasse</th><th>Situação</th><th></th></tr></thead>
+        <tbody>
+          {% for p in prestacoes %}
+          <tr>
+            <td><strong>{{ p.codigo }}</strong></td>
+            <td>{{ p.distribuidor.nome if p.distribuidor else '-' }}<br><small>{{ p.entregador.nome if p.entregador else 'Geral' }}</small></td>
+            <td>{{ p.periodo_inicio.strftime('%d/%m') }} a {{ p.periodo_fim.strftime('%d/%m/%Y') }}</td>
+            <td>
+              Total: <strong>{{ p.total_entregas }}</strong> •
+              Entregues: <strong style="color:var(--fm-success);">{{ p.total_entregues }}</strong> •
+              Pend.: {{ p.total_pendentes }} • Dev.: {{ p.total_devolvidas }}
+            </td>
+            <td><strong>R$ {{ "%.2f"|format(p.valor_repasse) }}</strong></td>
+            <td><span class="badge {% if p.situacao=='APROVADA' %}badge-success{% elif p.situacao=='CONFERIDA' %}badge-info{% else %}badge-warning{% endif %}">{{ p.situacao }}</span></td>
+            <td>
+              {% if p.situacao != 'APROVADA' %}
+              <form method="post">
+                <input type="hidden" name="action" value="aprovar">
+                <input type="hidden" name="pc_id" value="{{ p.id }}">
+                <button type="submit" class="btn btn-success btn-sm">✔ Aprovar</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}{{ empty_state('Nenhuma prestação gerada', 'Preencha o período ao lado para apurar o repasse.') }}{% endif %}
+  </div>
+</div>
+{% endblock %}

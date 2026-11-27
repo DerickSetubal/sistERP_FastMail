@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, empty_state %}
+{% block title %}Ciclos de Vida / Status{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">🔄 Ciclos de Vida / Status</h1>
+  <button type="button" class="btn btn-primary" onclick="openCicloModal()">➕ Novo Ciclo</button>
+</div>
+{{ guide_card('cad_ciclos', 'Ciclos de Vida e Status', 'Define a sequência de etapas pelas quais uma entrega passa até sua conclusão ou devolução.', ['Clique em "Etapas / Status" para configurar os status permitidos de cada ciclo.']) }}
+<div class="fm-card">
+  <form method="get" class="fm-grid fm-cols-4" style="align-items:end;">
+    <div class="fm-field"><label>Código</label><input type="text" name="codigo" value="{{ filtro.codigo }}" class="fm-input"></div>
+    <div class="fm-field" style="grid-column:span 2;"><label>Ciclo de Vida</label><input type="text" name="ciclo" value="{{ filtro.ciclo }}" class="fm-input"></div>
+    <div style="display:flex;gap:8px;"><button type="submit" class="btn btn-dark">🔍 Atualizar</button><a href="{{ url_for('cadastro.ciclos_vida') }}" class="btn btn-outline">Limpar</a></div>
+  </form>
+</div>
+<div class="fm-card">
+  {% if ciclos %}
+  <div class="fm-table-wrap">
+    <table class="fm-table">
+      <thead><tr><th>Código</th><th>Ciclo de Vida</th><th>Etapas</th><th style="text-align:right;">Ação</th></tr></thead>
+      <tbody>
+        {% for c in ciclos %}
+        <tr>
+          <td><strong>{{ c.codigo }}</strong></td>
+          <td><strong>{{ c.nome }}</strong><br><small style="color:var(--fm-muted);">{{ c.descricao }}</small></td>
+          <td><span class="badge badge-info">{{ c.etapas|length }} etapa(s)</span></td>
+          <td style="text-align:right;">
+            <a href="{{ url_for('cadastro.ciclo_vida_etapas', cid=c.id) }}" class="btn btn-primary btn-sm">📋 Etapas / Status</a>
+            <button type="button" class="btn btn-secondary btn-sm" onclick='openCicloModal({{ {"id": c.id, "codigo": c.codigo, "nome": c.nome, "descricao": c.descricao}|tojson }})'>✏️</button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}{{ empty_state('Nenhum ciclo encontrado', 'Cadastre um novo Ciclo de Vida.') }}{% endif %}
+</div>
+<div class="fm-modal-backdrop" id="cicloModal">
+  <div class="fm-modal">
+    <div class="fm-modal-head"><h3 style="margin:0;" id="cvTitle">Novo Ciclo de Vida</h3><button type="button" class="btn btn-outline btn-sm" data-modal-close>✕</button></div>
+    <form method="post" class="fm-grid fm-cols-2">
+      <input type="hidden" name="id" id="cv_id">
+      <div class="fm-field"><label>Código</label><input type="text" name="codigo" id="cv_cod" class="fm-input" placeholder="Auto"></div>
+      <div class="fm-field"><label>Nome *</label><input type="text" name="nome" id="cv_nome" class="fm-input" required></div>
+      <div class="fm-field" style="grid-column:span 2;"><label>Descrição</label><input type="text" name="descricao" id="cv_desc" class="fm-input"></div>
+      <div style="grid-column:span 2;display:flex;justify-content:flex-end;gap:8px;"><button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button><button type="submit" class="btn btn-primary">💾 Salvar</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function openCicloModal(c) {
+  document.getElementById('cvTitle').textContent = c ? 'Editar Ciclo' : 'Novo Ciclo de Vida';
+  document.getElementById('cv_id').value = c ? c.id : '';
+  document.getElementById('cv_cod').value = c ? c.codigo : '';
+  document.getElementById('cv_nome').value = c ? c.nome : '';
+  document.getElementById('cv_desc').value = c ? (c.descricao||'') : '';
+  document.getElementById('cicloModal').classList.add('open');
+}
+</script>
+{% endblock %}

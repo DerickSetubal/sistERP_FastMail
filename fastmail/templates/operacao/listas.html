@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, help_tip, empty_state %}
+{% block title %}Lista de Entregues{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">📋 Lista de Entregues</h1>
+  <a href="{{ url_for('cadastro.entregadores') }}" class="btn btn-outline">🏍️ Cadastrar Motorista / Entregador</a>
+</div>
+
+{{ guide_card(
+  'op_listas',
+  'Lista de Entregues (por Motorista / Entregador)',
+  'Escolha o motorista (Entregador), clique em Nova Lista e bipe ou digite os respectivos A.Rs dessa rota.',
+  [
+    'Selecione o Entregador no campo abaixo.',
+    'Clique em Nova Lista para gerar o número da lista e abrir a tela de lançamento de A.Rs.',
+    'Na tabela abaixo, acompanhe quantidade de A.Rs, status e ações rápidas (abrir, fechar/reabrir, imprimir ou excluir).'
+  ]
+) }}
+
+<div class="fm-card">
+  <div class="fm-card-title">Listas de Entrega {{ help_tip('Nova Lista', 'Selecione o motorista/entregador e clique em Nova Lista para começar a bipar os A.Rs dele.') }}</div>
+  {% if entregadores %}
+  <div class="fm-grid fm-cols-3" style="align-items:end;">
+    <form method="post" style="display:contents;">
+      <div class="fm-field">
+        <label for="entregadorSelect">Entregador (Motorista):</label>
+        <select name="entregador_id" id="entregadorSelect" class="fm-select" required>
+          <option value="">Selecione o motorista...</option>
+          {% for e in entregadores %}
+          <option value="{{ e.id }}" {% if entregador_f==e.id %}selected{% endif %}>
+            {{ e.codigo }} - {{ e.nome }}{% if e.roteiro_padrao %} ({{ e.roteiro_padrao }}){% endif %}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="submit" class="btn btn-primary">➕ Nova Lista</button>
+        <button type="button" class="btn btn-outline" onclick="filtrarPorEntregador()">🔍 Filtrar Lista</button>
+        {% if entregador_f or situacao_f %}
+        <a href="{{ url_for('operacao.listas') }}" class="btn btn-secondary">Limpar</a>
+        {% endif %}
+      </div>
+    </form>
+
+    <form method="get" style="display:flex;gap:8px;justify-content:flex-end;align-items:end;">
+      {% if entregador_f %}<input type="hidden" name="entregador_id" value="{{ entregador_f }}">{% endif %}
+      <div class="fm-field" style="min-width:140px;">
+        <label>Situação</label>
+        <select name="situacao" class="fm-select" onchange="this.form.submit()">
+          <option value="">Todas</option>
+          <option value="ABERTA" {% if situacao_f=='ABERTA' %}selected{% endif %}>Abertas</option>
+          <option value="FECHADA" {% if situacao_f=='FECHADA' %}selected{% endif %}>Fechadas</option>
+        </select>
+      </div>
+    </form>
+  </div>
+  {% else %}
+    {{ empty_state('Nenhum motorista/entregador cadastrado ainda', 'Para criar uma Lista de Entregues, cadastre primeiro um Entregador (e um Distribuidor).', 'Cadastrar Entregador', url_for('cadastro.entregadores'), 'Cadastrar Distribuidor', url_for('cadastro.distribuidores')) }}
+  {% endif %}
+</div>
+
+<div class="fm-card">
+  {% if listas %}
+  <div class="fm-table-wrap">
+    <table class="fm-table">
+      <thead>
+        <tr>
+          <th>Lista</th>
+          <th>Usuário</th>
+          <th>Entregador</th>
+          <th>Quantidade</th>
+          <th>Data</th>
+          <th>Situação</th>
+          <th style="text-align:right;">Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for l in listas %}
+        <tr>
+          <td>
+            <a href="{{ url_for('operacao.lista_detalhe', lid=l.id) }}"><strong>{{ l.codigo }}</strong></a>
+          </td>
+          <td>{{ l.criada_por }}</td>
+          <td>
+            {% if l.entregador %}
+            <a href="{{ url_for('operacao.lista_detalhe', lid=l.id) }}" title="Abrir leitura de A.Rs para {{ l.entregador.nome }}">
+              <strong>{{ l.entregador.codigo }} - {{ l.entregador.nome }}</strong>
+            </a>
+            {% else %}-{% endif %}
+          </td>
+          <td><strong>{{ l.itens|length }}</strong></td>
+          <td>{{ l.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+          <td>
+            {% if l.situacao=='ABERTA' %}
+            <span class="badge badge-warning">Aberta</span>
+            {% else %}
+            <span class="badge badge-success">Fechada</span>
+            {% endif %}
+          </td>
+          <td style="text-align:right;white-space:nowrap;">
+            <a href="{{ url_for('operacao.lista_detalhe', lid=l.id) }}" class="btn btn-primary btn-sm" title="Abrir lista e inserir A.Rs">📋 A.Rs</a>
+            <form method="post" action="{{ url_for('operacao.lista_toggle_status', lid=l.id) }}" style="display:inline;">
+              {% if l.situacao=='ABERTA' %}
+              <button type="submit" class="btn btn-success btn-sm" title="Fechar Lista">✔</button>
+              {% else %}
+              <button type="submit" class="btn btn-outline btn-sm" title="Reabrir Lista">🔄</button>
+              {% endif %}
+            </form>
+            <a href="{{ url_for('operacao.lista_detalhe', lid=l.id, print='1') }}" class="btn btn-outline btn-sm" title="Imprimir Lista">🖨️</a>
+            <form method="post" action="{{ url_for('operacao.lista_excluir', lid=l.id) }}" style="display:inline;" onsubmit="return confirm('Confirma excluir a lista {{ l.codigo }}?');">
+              <button type="submit" class="btn btn-danger btn-sm" title="Excluir Lista">🗑️</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ empty_state('Nenhuma Lista de Entregues criada', 'Escolha o Entregador acima e clique em "Nova Lista" para começar a lançar os A.Rs.') }}
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function filtrarPorEntregador() {
+  const entId = document.getElementById('entregadorSelect')?.value || '';
+  const url = new URL(window.location.href);
+  if (entId) {
+    url.searchParams.set('entregador_id', entId);
+  } else {
+    url.searchParams.delete('entregador_id');
+  }
+  window.location.href = url.toString();
+}
+</script>
+{% endblock %}

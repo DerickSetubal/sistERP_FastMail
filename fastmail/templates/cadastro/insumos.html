@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, empty_state %}
+{% block title %}Cadastro e Estoque de Insumos{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">📦 Insumos (Materiais Operacionais)</h1>
+  <a href="{{ url_for('cadastro.entrega_insumos') }}" class="btn btn-primary">🚚 Lançar Entrega de Insumo</a>
+</div>
+
+{{ guide_card('cad_insumos', 'Gestão de Insumos', 'Controle o estoque de envelopes, etiquetas, lacres e materiais utilizados na operação.', ['Cadastre um novo insumo ou lance entradas/saídas de estoque.']) }}
+
+<div class="fm-grid fm-cols-3">
+  <div class="fm-card">
+    <div class="fm-card-title">➕ Novo Insumo</div>
+    <form method="post" class="fm-grid">
+      <input type="hidden" name="action" value="save">
+      <div class="fm-field"><label>Código</label><input type="text" name="codigo" class="fm-input" placeholder="Ex.: INS-04"></div>
+      <div class="fm-field"><label>Nome do Insumo *</label><input type="text" name="nome" class="fm-input" required></div>
+      <div class="fm-grid fm-cols-3">
+        <div class="fm-field"><label>Unidade</label><input type="text" name="unidade" class="fm-input" value="UN"></div>
+        <div class="fm-field"><label>Est. Atual</label><input type="number" name="estoque_atual" class="fm-input" value="0"></div>
+        <div class="fm-field"><label>Est. Mínimo</label><input type="number" name="estoque_minimo" class="fm-input" value="10"></div>
+      </div>
+      <button type="submit" class="btn btn-primary">Salvar Insumo</button>
+    </form>
+
+    <hr style="border:none;border-top:1px solid var(--fm-border);margin:16px 0;">
+    <div class="fm-card-title">🔄 Movimentar Estoque</div>
+    <form method="post" class="fm-grid">
+      <input type="hidden" name="action" value="movimento">
+      <div class="fm-field">
+        <label>Insumo</label>
+        <select name="insumo_id" class="fm-select">
+          {% for i in insumos %}<option value="{{ i.id }}">{{ i.nome }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="fm-grid fm-cols-2">
+        <div class="fm-field">
+          <label>Tipo</label>
+          <select name="tipo" class="fm-select"><option value="ENTRADA">Entrada (+)</option><option value="SAIDA">Saída (-)</option></select>
+        </div>
+        <div class="fm-field"><label>Quantidade</label><input type="number" name="quantidade" class="fm-input" value="50" min="1"></div>
+      </div>
+      <div class="fm-field"><label>Observação</label><input type="text" name="observacao" class="fm-input" placeholder="NF compra / ajuste"></div>
+      <button type="submit" class="btn btn-dark">Registrar Movimento</button>
+    </form>
+  </div>
+
+  <div class="fm-card" style="grid-column:span 2;">
+    <div class="fm-card-title">Saldo Atual de Insumos</div>
+    {% if insumos %}
+    <div class="fm-table-wrap">
+      <table class="fm-table">
+        <thead><tr><th>Código</th><th>Insumo</th><th>Unidade</th><th>Estoque Atual</th><th>Mínimo</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for i in insumos %}
+          <tr>
+            <td><strong>{{ i.codigo }}</strong></td>
+            <td>{{ i.nome }}</td>
+            <td>{{ i.unidade }}</td>
+            <td><strong>{{ i.estoque_atual }}</strong></td>
+            <td>{{ i.estoque_minimo }}</td>
+            <td>
+              {% if i.estoque_atual <= i.estoque_minimo %}
+              <span class="badge badge-danger">Estoque Baixo</span>
+              {% else %}
+              <span class="badge badge-success">Normal</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      {{ empty_state('Nenhum insumo cadastrado', 'Cadastre o primeiro insumo no formulário ao lado.') }}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

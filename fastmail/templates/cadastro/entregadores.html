@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, empty_state %}
+{% block title %}Entregadores{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">🏍️ Cadastro de Entregadores</h1>
+  <button type="button" class="btn btn-primary" onclick="openEntModal()">➕ Novo Entregador</button>
+</div>
+
+{{ guide_card('cad_entregadores', 'Entregadores', 'Vincule entregadores a um Distribuidor e defina o roteiro padrão para agilizar Listas de Entrega e Prestação de Contas.', ['Filtre por Distribuidor, Nome ou Ativo.', 'Cadastre celular, veículo e roteiro padrão.']) }}
+
+<div class="fm-card">
+  <form method="get" class="fm-grid fm-cols-5" style="align-items:end;">
+    <div class="fm-field">
+      <label>Distribuidor</label>
+      <select name="distribuidor_id" class="fm-select">
+        <option value="">Todos</option>
+        {% for d in distribuidores %}<option value="{{ d.id }}" {% if filtro.distribuidor_id==d.id %}selected{% endif %}>{{ d.nome }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="fm-field" style="grid-column:span 2;"><label>Entregador</label><input type="text" name="entregador" value="{{ filtro.entregador }}" class="fm-input"></div>
+    <div class="fm-field">
+      <label>Ativo</label>
+      <select name="ativo" class="fm-select">
+        <option value="1" {% if filtro.ativo=='1' %}selected{% endif %}>Ativos</option>
+        <option value="0" {% if filtro.ativo=='0' %}selected{% endif %}>Inativos</option>
+        <option value="todos" {% if filtro.ativo=='todos' %}selected{% endif %}>Todos</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:8px;"><button type="submit" class="btn btn-dark">🔍 Atualizar</button><a href="{{ url_for('cadastro.entregadores') }}" class="btn btn-outline">Limpar</a></div>
+  </form>
+</div>
+
+<div class="fm-card">
+  {% if entregadores %}
+  <div class="fm-table-wrap">
+    <table class="fm-table">
+      <thead><tr><th>Código</th><th>Entregador</th><th>Distribuidor</th><th>Celular</th><th>Telefone</th><th>Roteiro</th><th>Ativo</th><th style="text-align:right;">Ação</th></tr></thead>
+      <tbody>
+        {% for e in entregadores %}
+        <tr>
+          <td><strong>{{ e.codigo }}</strong></td>
+          <td><strong>{{ e.nome }}</strong><br><small style="color:var(--fm-muted);">{{ e.veiculo }}</small></td>
+          <td>{{ e.distribuidor.nome if e.distribuidor else '-' }}</td>
+          <td>{{ e.celular or '-' }}</td>
+          <td>{{ e.telefone or '-' }}</td>
+          <td><span class="badge badge-secondary">{{ e.roteiro_padrao or '-' }}</span></td>
+          <td>{% if e.ativo %}<span class="badge badge-success">Ativo</span>{% else %}<span class="badge badge-secondary">Inativo</span>{% endif %}</td>
+          <td style="text-align:right;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick='openEntModal({{ {"id": e.id, "codigo": e.codigo, "distribuidor_id": e.distribuidor_id, "nome": e.nome, "celular": e.celular, "telefone": e.telefone, "cpf": e.cpf, "veiculo": e.veiculo, "roteiro_padrao": e.roteiro_padrao, "ativo": e.ativo}|tojson }})'>✏️</button>
+            <form method="post" action="{{ url_for('cadastro.entregador_excluir', eid=e.id) }}" style="display:inline;" onsubmit="return confirm('Inativar entregador {{ e.nome }}?');"><button class="btn btn-danger btn-sm">🗑️</button></form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ empty_state('Nenhum entregador encontrado', 'Tente outro distribuidor ou cadastre um novo entregador.', 'Limpar', url_for('cadastro.entregadores')) }}
+  {% endif %}
+</div>
+
+<div class="fm-modal-backdrop" id="entModal">
+  <div class="fm-modal">
+    <div class="fm-modal-head"><h3 style="margin:0;" id="entTitle">Novo Entregador</h3><button type="button" class="btn btn-outline btn-sm" data-modal-close>✕</button></div>
+    <form method="post" class="fm-grid fm-cols-2">
+      <input type="hidden" name="id" id="e_id">
+      <div class="fm-field"><label>Código</label><input type="text" name="codigo" id="e_cod" class="fm-input" placeholder="Auto"></div>
+      <div class="fm-field"><label>Distribuidor *</label><select name="distribuidor_id" id="e_dist" class="fm-select">{% for d in distribuidores %}<option value="{{ d.id }}">{{ d.nome }}</option>{% endfor %}</select></div>
+      <div class="fm-field" style="grid-column:span 2;"><label>Nome *</label><input type="text" name="nome" id="e_nome" class="fm-input" required></div>
+      <div class="fm-field"><label>Celular</label><input type="text" name="celular" id="e_cel" class="fm-input"></div>
+      <div class="fm-field"><label>Telefone</label><input type="text" name="telefone" id="e_tel" class="fm-input"></div>
+      <div class="fm-field"><label>Veículo</label><input type="text" name="veiculo" id="e_veic" class="fm-input" placeholder="Moto / Carro"></div>
+      <div class="fm-field"><label>Roteiro Padrão</label><input type="text" name="roteiro_padrao" id="e_rot" class="fm-input" placeholder="Ex.: FSA-01"></div>
+      <div class="fm-field"><label>CPF</label><input type="text" name="cpf" id="e_cpf" class="fm-input"></div>
+      <div class="fm-field"><label>Ativo</label><select name="ativo" id="e_ativo" class="fm-select"><option value="1">Ativo</option><option value="0">Inativo</option></select></div>
+      <div style="grid-column:span 2;display:flex;justify-content:flex-end;gap:8px;"><button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button><button type="submit" class="btn btn-primary">💾 Salvar</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function openEntModal(e) {
+  document.getElementById('entTitle').textContent = e ? 'Editar Entregador' : 'Novo Entregador';
+  document.getElementById('e_id').value = e ? e.id : '';
+  document.getElementById('e_cod').value = e ? e.codigo : '';
+  if (e) document.getElementById('e_dist').value = e.distribuidor_id;
+  document.getElementById('e_nome').value = e ? e.nome : '';
+  document.getElementById('e_cel').value = e ? (e.celular||'') : '';
+  document.getElementById('e_tel').value = e ? (e.telefone||'') : '';
+  document.getElementById('e_veic').value = e ? (e.veiculo||'') : '';
+  document.getElementById('e_rot').value = e ? (e.roteiro_padrao||'') : '';
+  document.getElementById('e_cpf').value = e ? (e.cpf||'') : '';
+  document.getElementById('e_ativo').value = (!e || e.ativo) ? '1' : '0';
+  document.getElementById('entModal').classList.add('open');
+}
+</script>
+{% endblock %}

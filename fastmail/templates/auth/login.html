@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Entrar no Sistema{% endblock %}
+{% block content %}
+<div style="max-width:440px;margin:40px auto;">
+  <div class="fm-card" style="padding:28px;">
+    <div style="text-align:center;margin-bottom:20px;">
+      <svg width="56" height="46" viewBox="0 0 64 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M8 32C16 14 34 8 52 10L45 4L60 12L46 21L50 15C35 14 20 20 14 35L8 32Z" fill="#e86f1f"/>
+        <path d="M16 42C22 28 35 23 50 24L45 19L58 26L46 34L49 28C37 28 26 32 21 44L16 42Z" fill="#475569"/>
+      </svg>
+      <h2 style="margin:8px 0 4px;">FAST <span style="color:var(--fm-orange);">MAIL</span></h2>
+      <div style="font-size:13px;color:var(--fm-muted);">Gestão Logística e Encomendas</div>
+    </div>
+
+    <form method="post" class="fm-grid">
+      <div class="fm-field">
+        <label for="username">Usuário</label>
+        <input type="text" id="username" name="username" class="fm-input" placeholder="Ex.: ANA.SETUBAL" data-autofocus required>
+      </div>
+      <div class="fm-field">
+        <label for="password">Senha</label>
+        <input type="password" id="password" name="password" class="fm-input" placeholder="••••••" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg" style="width:100%;margin-top:6px;">Entrar no Sistema</button>
+    </form>
+
+    <div style="margin-top:18px;padding:12px;background:#fffaf5;border:1px solid #fed7aa;border-radius:8px;font-size:12px;">
+      <strong>💡 Acesso Inicial (Administrador):</strong><br>
+      Usuário: <code>ANA.SETUBAL</code> • Senha: <code>fastmail123</code>
+    </div>
+  </div>
+</div>
+{% endblock %}

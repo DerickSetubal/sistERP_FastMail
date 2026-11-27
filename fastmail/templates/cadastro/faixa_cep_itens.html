@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, empty_state %}
+{% block title %}Intervalos da Faixa {{ faixa.nome }}{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <div>
+    <h1 class="fm-page-title">📍 Intervalos de CEP — {{ faixa.nome }}</h1>
+    <div class="fm-breadcrumb">Código {{ faixa.codigo }} • {{ faixa.descricao }}</div>
+  </div>
+  <div style="display:flex;gap:8px;">
+    <a href="{{ url_for('cadastro.faixa_cep_exportar', fid=faixa.id) }}" class="btn btn-outline">📊 Exportar CSV</a>
+    <a href="{{ url_for('cadastro.faixas_cep') }}" class="btn btn-secondary">← Voltar às Faixas</a>
+  </div>
+</div>
+
+{{ guide_card('faixa_itens', 'Intervalos de CEP e Roteiros', 'Cadastre intervalos contínuos de CEP (8 dígitos) para automatizar o roteiro, distribuidor e prazo nas entregas e na Análise de Cobertura.', ['Informe CEP Inicial e CEP Final (ex.: 44000000 até 44099999).', 'Defina o Roteiro (ex.: FSA-01), Cidade, UF e Prazo em dias.']) }}
+
+<div class="fm-grid fm-cols-3">
+  <div class="fm-card">
+    <div class="fm-card-title">➕ Adicionar Intervalo</div>
+    <form method="post" class="fm-grid">
+      <div class="fm-grid fm-cols-2">
+        <div class="fm-field"><label>CEP Inicial *</label><input type="text" name="cep_inicial" class="fm-input" placeholder="44000000" required></div>
+        <div class="fm-field"><label>CEP Final *</label><input type="text" name="cep_final" class="fm-input" placeholder="44099999" required></div>
+      </div>
+      <div class="fm-grid fm-cols-2">
+        <div class="fm-field"><label>Roteiro *</label><input type="text" name="roteiro" class="fm-input" placeholder="FSA-01" required></div>
+        <div class="fm-field"><label>Prazo (dias)</label><input type="number" name="prazo_dias" class="fm-input" value="3" min="1"></div>
+      </div>
+      <div class="fm-grid fm-cols-2">
+        <div class="fm-field"><label>Cidade</label><input type="text" name="cidade" class="fm-input" placeholder="Feira de Santana"></div>
+        <div class="fm-field"><label>UF</label><select name="estado" class="fm-select">{% for u in ufs %}<option value="{{ u }}" {% if u=='BA' %}selected{% endif %}>{{ u }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="fm-field"><label>Região</label><select name="regiao" class="fm-select">{% for r in regioes %}<option value="{{ r }}" {% if r=='Nordeste' %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+      <div class="fm-field"><label>Distribuidor Sugerido</label><select name="distribuidor_id" class="fm-select"><option value="">Nenhum</option>{% for d in distribuidores %}<option value="{{ d.id }}">{{ d.nome }}</option>{% endfor %}</select></div>
+      <button type="submit" class="btn btn-primary">Adicionar Intervalo</button>
+    </form>
+  </div>
+
+  <div class="fm-card" style="grid-column:span 2;">
+    <div class="fm-card-title">Intervalos Cadastrados ({{ faixa.itens|length }})</div>
+    {% if faixa.itens %}
+    <div class="fm-table-wrap">
+      <table class="fm-table">
+        <thead><tr><th>CEP Inicial</th><th>CEP Final</th><th>Roteiro</th><th>Cidade / UF</th><th>Região</th><th>Prazo</th><th>Distribuidor</th><th></th></tr></thead>
+        <tbody>
+          {% for i in faixa.itens %}
+          <tr>
+            <td><code>{{ i.cep_inicial }}</code></td>
+            <td><code>{{ i.cep_final }}</code></td>
+            <td><span class="badge badge-orange">{{ i.roteiro }}</span></td>
+            <td>{{ i.cidade }}/{{ i.estado }}</td>
+            <td>{{ i.regiao }}</td>
+            <td>{{ i.prazo_dias }}d</td>
+            <td>{{ i.distribuidor.nome if i.distribuidor else '-' }}</td>
+            <td>
+              <form method="post" action="{{ url_for('cadastro.faixa_cep_item_excluir', fid=faixa.id, iid=i.id) }}" onsubmit="return confirm('Remover intervalo?');"><button class="btn btn-danger btn-sm">🗑️</button></form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      {{ empty_state('Faixa sem intervalos', 'Adicione o primeiro intervalo de CEP no formulário ao lado.') }}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,905 @@
+from __future__ import annotations
+
+from collections import defaultdict
+from datetime import date, datetime
+
+from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
+from flask_login import current_user, login_required
+
+from fastmail.blueprints import get_active_distribuidor, next_numeric_code
+from fastmail.extensions import db
+from fastmail.models import (
+    Cliente,
+    Distribuidor,
+    Entrega,
+    EntregaEvento,
+    Entregador,
+    FaixaCep,
+    Lista,
+    ListaItem,
+    Lote,
+    PrestacaoContas,
+    Produto,
+    Transportadora,
+    now_local,
+)
+from fastmail.services.audit import get_status_meta, log_audit, parse_date, parse_float, parse_int
+from fastmail.services.barcode import parse_bulk_codes
+from fastmail.services.coverage import clean_cep, format_cep, lookup_cep_coverage
+
+operacao_bp = Blueprint("operacao", __name__, url_prefix="/operacao")
+
+LISTA_TIPOS = [
+    ("REMESSA", "Remessa"),
+    ("ENTREGA", "Entrega"),
+    ("POSTAGEM", "Postagem"),
+    ("DEVOLUCAO", "Devolução"),
+    ("CUSTODIA", "Custódia"),
+    ("TELEMARKETING", "Telemarketing"),
+    ("ARS", "ARs"),
+    ("AUTOMATICA", "Listas Automáticas"),
+]
+
+STATUS_LISTA_MAP = {
+    "REMESSA": "EM_ROTA",
+    "ENTREGA": "EM_ROTA",
+    "POSTAGEM": "POSTADA",
+    "DEVOLUCAO": "DEVOLVIDA",
+    "CUSTODIA": "CUSTODIA",
+    "TELEMARKETING": "PENDENTE",
+    "ARS": "POSTADA",
+    "AUTOMATICA": "EM_ROTA",
+}
+
+
+# =====================================================================
+# COLETA INDIVIDUAL (OTIMIZADA PARA LEITOR DE CÓDIGO DE BARRAS)
+# =====================================================================
+@operacao_bp.route("/coleta")
+@login_required
+def coleta_individual():
+    today = date.today()
+    ativos = Entrega.query.filter(Entrega.arquivada_historico.is_(False))
+    stats = {
+        "coletadas_hoje": ativos.filter(Entrega.data_coleta == today).count(),
+        "aguardando_coleta": ativos.filter(Entrega.status_codigo.in_(["ARQUIVO_LOGICO", "PRE_NOTA", "CADASTRADA"])).count(),
+        "em_rota": ativos.filter(Entrega.status_codigo == "EM_ROTA").count(),
+    }
+    ultimas_coletas = (
+        ativos.filter(Entrega.data_coleta.isnot(None))
+        .order_by(Entrega.updated_at.desc(), Entrega.id.desc())
+        .limit(12)
+        .all()
+    )
+    active_dist = get_active_distribuidor()
+    return render_template(
+        "operacao/coleta.html",
+        stats=stats,
+        ultimas_coletas=ultimas_coletas,
+        distribuidores=Distribuidor.query.filter_by(ativo=True).order_by(Distribuidor.nome.asc()).all(),
+        entregadores=Entregador.query.filter_by(ativo=True).order_by(Entregador.nome.asc()).all(),
+        clientes=Cliente.query.filter_by(ativo=True).order_by(Cliente.nome.asc()).all(),
+        active_dist_id=active_dist.id if active_dist else None,
+        hoje=today.isoformat(),
+    )
+
+
+@operacao_bp.route("/coleta/bipar", methods=["POST"])
+@login_required
+def coleta_bipar():
+    payload = request.get_json(silent=True) or request.form
+    codigo = (payload.get("codigo") or "").strip().upper()
+    distribuidor_id = parse_int(payload.get("distribuidor_id"))
+    entregador_id = parse_int(payload.get("entregador_id"))
+    dt_coleta = parse_date(payload.get("data_coleta"), date.today()) or date.today()
+    criar_prenota = str(payload.get("criar_prenota", "0")) in ("1", "true", "True")
+    cliente_id = parse_int(payload.get("cliente_id"))
+
+    if not codigo:
+        return jsonify({"ok": False, "message": "Informe ou bipe um código de barras."}), 400
+
+    entrega = Entrega.query.filter(
+        (Entrega.codigo_barras == codigo)
+        | (Entrega.codigo_entrega == codigo)
+        | (Entrega.chave == codigo)
+    ).first()
+
+    created_new = False
+    if not entrega:
+        if not criar_prenota:
+            return jsonify({
+                "ok": False,
+                "message": f"Código '{codigo}' não localizado. Ative 'Criar Pré Nota automática' se desejar registrar na hora.",
+            }), 404
+        cod_ent = next_numeric_code(Entrega, "codigo_entrega", 100001)
+        entrega = Entrega(
+            codigo_entrega=cod_ent,
+            codigo_barras=codigo,
+            identificacao=f"COL-{cod_ent}",
+            pre_nota=True,
+            cliente_id=cliente_id,
+            distribuidor_id=distribuidor_id,
+            entregador_id=entregador_id,
+            destinatario_nome="Coleta Rápida (Pré Nota)",
+            status_codigo="COLETADA",
+            status_label="Coletada",
+            data_movimento=dt_coleta,
+            data_cadastro=date.today(),
+            data_coleta=dt_coleta,
+        )
+        db.session.add(entrega)
+        db.session.flush()
+        created_new = True
+    else:
+        if entrega.finalizado:
+            return jsonify({
+                "ok": False,
+                "message": f"Entrega {entrega.codigo_barras} já está finalizada como '{entrega.status_label}'.",
+            }), 409
+        already_today = entrega.status_codigo == "COLETADA" and entrega.data_coleta == dt_coleta
+        if already_today:
+            return jsonify({
+                "ok": False,
+                "message": f"Entrega {entrega.codigo_barras} já foi coletada hoje ({dt_coleta.strftime('%d/%m/%Y')}).",
+            }), 409
+
+        entrega.status_codigo = "COLETADA"
+        entrega.status_label = "Coletada"
+        entrega.data_coleta = dt_coleta
+        if distribuidor_id:
+            entrega.distribuidor_id = distribuidor_id
+        if entregador_id:
+            entrega.entregador_id = entregador_id
+
+    db.session.add(
+        EntregaEvento(
+            entrega_id=entrega.id,
+            status_codigo="COLETADA",
+            status_label="Coletada",
+            descricao="Coleta individual registrada via leitor" + (" (Pré Nota automática)" if created_new else ""),
+            local=entrega.distribuidor.nome if entrega.distribuidor else "Fast Mail",
+            usuario_nome=current_user.username,
+        )
+    )
+    log_audit("COLETA_INDIVIDUAL", "Entrega", f"Coleta registrada: {entrega.codigo_barras}", entrega.id)
+    db.session.commit()
+
+    today = date.today()
+    ativos = Entrega.query.filter(Entrega.arquivada_historico.is_(False))
+    return jsonify({
+        "ok": True,
+        "message": f"Coleta registrada: {entrega.codigo_barras}" + (" (Pré Nota criada)" if created_new else ""),
+        "entrega": {
+            "id": entrega.id,
+            "codigo_entrega": entrega.codigo_entrega,
+            "codigo_barras": entrega.codigo_barras,
+            "destinatario": entrega.destinatario_nome or "-",
+            "cliente": entrega.cliente.nome if entrega.cliente else "-",
+            "roteiro": entrega.roteiro or "-",
+            "status_label": entrega.status_label,
+        },
+        "stats": {
+            "coletadas_hoje": ativos.filter(Entrega.data_coleta == today).count(),
+            "aguardando_coleta": ativos.filter(Entrega.status_codigo.in_(["ARQUIVO_LOGICO", "PRE_NOTA", "CADASTRADA"])).count(),
+            "em_rota": ativos.filter(Entrega.status_codigo == "EM_ROTA").count(),
+        },
+    })
+
+
+# =====================================================================
+# LISTA DE ENTREGUES (MOTORISTA / ENTREGADOR + A.Rs)
+# =====================================================================
+@operacao_bp.route("/listas", methods=["GET", "POST"])
+@login_required
+def listas():
+    if request.method == "POST":
+        entregador_id = parse_int(request.form.get("entregador_id"))
+        if not entregador_id:
+            flash("Selecione um Entregador (motorista) para criar a Lista de Entregues.", "warning")
+            return redirect(url_for("operacao.listas"))
+
+        entregador = db.session.get(Entregador, entregador_id)
+        if not entregador:
+            flash("Entregador selecionado não encontrado.", "danger")
+            return redirect(url_for("operacao.listas"))
+
+        codigo = next_numeric_code(Lista, "codigo", start=1)
+        while Lista.query.filter_by(codigo=codigo).first():
+            codigo = str(int(codigo) + 1)
+
+        lst = Lista(
+            codigo=codigo,
+            tipo="ENTREGA",
+            distribuidor_id=entregador.distribuidor_id,
+            entregador_id=entregador.id,
+            situacao="ABERTA",
+            observacao=(request.form.get("observacao") or "").strip(),
+            criada_por=current_user.username,
+        )
+        db.session.add(lst)
+        db.session.flush()
+        log_audit("LISTA_CRIAR", "Lista", f"Lista de Entregues {lst.codigo} criada para {entregador.nome}", lst.id)
+        db.session.commit()
+        flash(f"Lista {lst.codigo} criada para {entregador.nome}! Agora informe os A.Rs abaixo.", "success")
+        return redirect(url_for("operacao.lista_detalhe", lid=lst.id))
+
+    entregador_f = parse_int(request.args.get("entregador_id"))
+    situacao_f = (request.args.get("situacao") or "").strip().upper()
+
+    query = Lista.query
+    if entregador_f:
+        query = query.filter(Lista.entregador_id == entregador_f)
+    if situacao_f:
+        query = query.filter(Lista.situacao == situacao_f)
+
+    return render_template(
+        "operacao/listas.html",
+        listas=query.order_by(Lista.created_at.desc(), Lista.id.desc()).all(),
+        entregador_f=entregador_f,
+        situacao_f=situacao_f,
+        entregadores=Entregador.query.filter_by(ativo=True).order_by(Entregador.nome.asc()).all(),
+    )
+
+
+@operacao_bp.route("/listas/<int:lid>/status", methods=["POST"])
+@login_required
+def lista_toggle_status(lid: int):
+    lst = Lista.query.get_or_404(lid)
+    if lst.situacao == "ABERTA":
+        lst.situacao = "FECHADA"
+        lst.fechada_at = now_local()
+        log_audit("LISTA_FECHAR", "Lista", f"Lista {lst.codigo} fechada com {len(lst.itens)} A.R(s)", lst.id)
+        flash(f"Lista {lst.codigo} fechada.", "success")
+    else:
+        lst.situacao = "ABERTA"
+        lst.fechada_at = None
+        log_audit("LISTA_REABRIR", "Lista", f"Lista {lst.codigo} reaberta", lst.id)
+        flash(f"Lista {lst.codigo} reaberta.", "info")
+    db.session.commit()
+    return redirect(request.referrer or url_for("operacao.listas"))
+
+
+@operacao_bp.route("/listas/<int:lid>/excluir", methods=["POST"])
+@login_required
+def lista_excluir(lid: int):
+    lst = Lista.query.get_or_404(lid)
+    cod = lst.codigo
+    for e in Entrega.query.filter_by(lista_atual_id=lst.id).all():
+        e.lista_atual_id = None
+    db.session.delete(lst)
+    log_audit("LISTA_EXCLUIR", "Lista", f"Lista {cod} excluída", lid)
+    db.session.commit()
+    flash(f"Lista {cod} excluída com registro na auditoria.", "info")
+    return redirect(url_for("operacao.listas"))
+
+
+@operacao_bp.route("/listas/<int:lid>/ler", methods=["POST"])
+@login_required
+def lista_ler_codigo(lid: int):
+    lst = Lista.query.get_or_404(lid)
+    if lst.situacao != "ABERTA":
+        return jsonify({
+            "ok": False,
+            "added": [],
+            "errors": [{"codigo": "-", "motivo": f"A lista {lst.codigo} está FECHADA. Reabra para continuar lendo."}],
+            "total_documentos": len(lst.itens),
+        }), 409
+
+    payload = request.get_json(silent=True) or request.form
+    raw = payload.get("codigo") or ""
+    cadastrar_ao_ler = str(payload.get("cadastrar_ao_ler", "1")) in ("1", "true", "True", "on")
+
+    parsed = parse_bulk_codes(raw)
+    codes: list[str] = parsed["codes"]  # type: ignore[assignment]
+    if not codes:
+        return jsonify({
+            "ok": False,
+            "added": [],
+            "errors": [{"codigo": "-", "motivo": "Informe ou bipe um código de barras."}],
+            "total_documentos": len(lst.itens),
+        }), 400
+
+    target_status = STATUS_LISTA_MAP.get(lst.tipo, "EM_ROTA")
+    st_lbl, _, st_fin = get_status_meta(target_status)
+
+    added_items: list[dict[str, object]] = []
+    errors: list[dict[str, str]] = []
+
+    for code in codes:
+        ent = Entrega.query.filter(
+            (Entrega.codigo_barras == code)
+            | (Entrega.codigo_entrega == code)
+            | (Entrega.chave == code)
+            | (Entrega.codigo_postagem_ar == code)
+        ).first()
+
+        if not ent:
+            if not cadastrar_ao_ler:
+                errors.append({"codigo": code, "motivo": "Código não cadastrado (marque 'Cadastrar ao Ler' para criar automaticamente)."})
+                continue
+            cod_ent = next_numeric_code(Entrega, "codigo_entrega", 100001)
+            ent = Entrega(
+                codigo_entrega=cod_ent,
+                codigo_barras=code,
+                codigo_postagem_ar=code,
+                identificacao=f"AR-{cod_ent}",
+                pre_nota=True,
+                distribuidor_id=lst.distribuidor_id,
+                entregador_id=lst.entregador_id,
+                destinatario_nome="A.R cadastrado na leitura",
+                status_codigo=target_status,
+                status_label=st_lbl,
+                data_movimento=date.today(),
+                data_cadastro=date.today(),
+            )
+            db.session.add(ent)
+            db.session.flush()
+
+        exists = ListaItem.query.filter_by(lista_id=lst.id, entrega_id=ent.id).first()
+        if exists:
+            errors.append({"codigo": code, "motivo": f"A.R {code} já está incluído nesta lista."})
+            continue
+
+        item = ListaItem(
+            lista_id=lst.id,
+            entrega_id=ent.id,
+            ordem=len(lst.itens) + len(added_items) + 1,
+            adicionado_por=current_user.username,
+        )
+        db.session.add(item)
+        db.session.flush()
+
+        ent.lista_atual_id = lst.id
+        if lst.entregador_id:
+            ent.entregador_id = lst.entregador_id
+        if lst.distribuidor_id:
+            ent.distribuidor_id = lst.distribuidor_id
+        if lst.transportadora_id:
+            ent.transportadora_id = lst.transportadora_id
+        if not ent.finalizado:
+            ent.status_codigo = target_status
+            ent.status_label = st_lbl
+            ent.finalizado = st_fin
+
+        db.session.add(
+            EntregaEvento(
+                entrega_id=ent.id,
+                status_codigo=ent.status_codigo,
+                status_label=ent.status_label,
+                descricao=f"Leitura de documento na Lista {lst.codigo}" + (f" ({lst.entregador.nome})" if lst.entregador else ""),
+                lista_id=lst.id,
+                usuario_nome=current_user.username,
+            )
+        )
+        added_items.append({
+            "item_id": item.id,
+            "entrega_id": ent.id,
+            "codigo_barras": ent.codigo_barras,
+            "codigo_postagem_ar": ent.codigo_postagem_ar or "-",
+            "destinatario": ent.destinatario_nome or "-",
+            "status_label": ent.status_label,
+            "hora": now_local().strftime("%H:%M:%S"),
+        })
+
+    if added_items:
+        log_audit("LISTA_LER_AR", "Lista", f"{len(added_items)} A.R(s) lido(s) na lista {lst.codigo}", lst.id)
+    db.session.commit()
+
+    return jsonify({
+        "ok": len(added_items) > 0,
+        "added": added_items,
+        "errors": errors,
+        "total_documentos": ListaItem.query.filter_by(lista_id=lst.id).count(),
+    })
+
+
+@operacao_bp.route("/listas/<int:lid>", methods=["GET", "POST"])
+@login_required
+def lista_detalhe(lid: int):
+    lst = Lista.query.get_or_404(lid)
+
+    if request.method == "POST":
+        action = request.form.get("action") or "add_code"
+        if action == "add_code":
+            raw = request.form.get("codigo") or ""
+            criar_auto = request.form.get("criar_auto") == "1"
+            parsed = parse_bulk_codes(raw)
+            codes: list[str] = parsed["codes"]  # type: ignore[assignment]
+            added = 0
+            created_auto = 0
+            not_found: list[str] = []
+            target_status = STATUS_LISTA_MAP.get(lst.tipo, "EM_ROTA")
+            st_lbl, st_var, st_fin = get_status_meta(target_status)
+
+            for code in codes:
+                ent = Entrega.query.filter(
+                    (Entrega.codigo_barras == code)
+                    | (Entrega.codigo_entrega == code)
+                    | (Entrega.chave == code)
+                    | (Entrega.codigo_postagem_ar == code)
+                ).first()
+                if not ent:
+                    if not criar_auto:
+                        not_found.append(code)
+                        continue
+                    cod_ent = next_numeric_code(Entrega, "codigo_entrega", 100001)
+                    ent = Entrega(
+                        codigo_entrega=cod_ent,
+                        codigo_barras=code,
+                        codigo_postagem_ar=code,
+                        identificacao=f"AR-{cod_ent}",
+                        pre_nota=True,
+                        distribuidor_id=lst.distribuidor_id,
+                        entregador_id=lst.entregador_id,
+                        destinatario_nome="A.R lançado na Lista de Entregues",
+                        status_codigo=target_status,
+                        status_label=st_lbl,
+                        data_movimento=date.today(),
+                        data_cadastro=date.today(),
+                    )
+                    db.session.add(ent)
+                    db.session.flush()
+                    created_auto += 1
+
+                exists = ListaItem.query.filter_by(lista_id=lst.id, entrega_id=ent.id).first()
+                if not exists:
+                    db.session.add(
+                        ListaItem(
+                            lista_id=lst.id,
+                            entrega_id=ent.id,
+                            ordem=len(lst.itens) + added + 1,
+                            adicionado_por=current_user.username,
+                        )
+                    )
+                    ent.lista_atual_id = lst.id
+                    if lst.entregador_id:
+                        ent.entregador_id = lst.entregador_id
+                    if lst.distribuidor_id:
+                        ent.distribuidor_id = lst.distribuidor_id
+                    if lst.transportadora_id:
+                        ent.transportadora_id = lst.transportadora_id
+                    if not ent.finalizado:
+                        ent.status_codigo = target_status
+                        ent.status_label = st_lbl
+                        ent.finalizado = st_fin
+                    db.session.add(
+                        EntregaEvento(
+                            entrega_id=ent.id,
+                            status_codigo=ent.status_codigo,
+                            status_label=ent.status_label,
+                            descricao=f"Incluído na Lista de Entregues {lst.codigo}" + (f" ({lst.entregador.nome})" if lst.entregador else ""),
+                            lista_id=lst.id,
+                            usuario_nome=current_user.username,
+                        )
+                    )
+                    added += 1
+
+            log_audit("LISTA_ADD_ITENS", "Lista", f"{added} A.R(s) adicionado(s) na lista {lst.codigo}", lst.id)
+            db.session.commit()
+            if added:
+                msg = f"{added} A.R(s) adicionado(s) à lista {lst.codigo}!"
+                if created_auto:
+                    msg += f" ({created_auto} criado(s) automaticamente)"
+                flash(msg, "success")
+            if not_found:
+                flash(f"A.Rs não encontrados: {', '.join(not_found)}", "warning")
+            return redirect(url_for("operacao.lista_detalhe", lid=lst.id))
+
+        elif action == "remove_item":
+            item_id = parse_int(request.form.get("item_id"))
+            item = ListaItem.query.filter_by(id=item_id, lista_id=lst.id).first()
+            if item:
+                db.session.delete(item)
+                log_audit("LISTA_REM_ITEM", "Lista", f"Item removido da lista {lst.codigo}", lst.id)
+                db.session.commit()
+                flash("A.R removido da lista.", "info")
+            return redirect(url_for("operacao.lista_detalhe", lid=lst.id))
+
+        elif action == "fechar":
+            lst.situacao = "FECHADA"
+            lst.fechada_at = now_local()
+            log_audit("LISTA_FECHAR", "Lista", f"Lista {lst.codigo} fechada com {len(lst.itens)} itens", lst.id)
+            db.session.commit()
+            flash(f"Lista {lst.codigo} fechada com sucesso!", "success")
+            return redirect(url_for("operacao.lista_detalhe", lid=lst.id))
+
+    elegiveis = (
+        Entrega.query.filter(
+            Entrega.arquivada_historico.is_(False),
+            Entrega.finalizado.is_(False),
+        )
+        .order_by(Entrega.id.desc())
+        .limit(20)
+        .all()
+    )
+    return render_template("operacao/lista_detalhe.html", lista=lst, elegiveis=elegiveis)
+
+
+@operacao_bp.route("/listas/automaticas", methods=["GET", "POST"])
+@login_required
+def listas_automaticas():
+    geradas: list[Lista] = []
+    if request.method == "POST":
+        agrupar_por = request.form.get("agrupar_por") or "roteiro"
+        status_origem = request.form.get("status_origem") or "COLETADA"
+        distribuidor_id = parse_int(request.form.get("distribuidor_id"))
+
+        query = Entrega.query.filter(
+            Entrega.arquivada_historico.is_(False),
+            Entrega.finalizado.is_(False),
+            Entrega.status_codigo == status_origem,
+        )
+        if distribuidor_id:
+            query = query.filter(Entrega.distribuidor_id == distribuidor_id)
+
+        entregas = query.all()
+        if not entregas:
+            flash("Nenhuma entrega elegível encontrada com os critérios informados.", "warning")
+            return redirect(url_for("operacao.listas_automaticas"))
+
+        groups: dict[str, list[Entrega]] = defaultdict(list)
+        for e in entregas:
+            if agrupar_por == "produto":
+                key = e.produto.nome if e.produto else "Sem Produto"
+            elif agrupar_por == "distribuidor":
+                key = e.distribuidor.nome if e.distribuidor else "Sem Distribuidor"
+            else:
+                key = e.roteiro or "SEM-ROTEIRO"
+            groups[key].append(e)
+
+        seq = Lista.query.count() + 1
+        for gkey, items in groups.items():
+            codigo = f"LST-AUT-{date.today().strftime('%m%d')}-{seq:03d}"
+            seq += 1
+            lst = Lista(
+                codigo=codigo,
+                tipo="AUTOMATICA",
+                distribuidor_id=items[0].distribuidor_id,
+                situacao="ABERTA",
+                observacao=f"Geração automática ({agrupar_por}: {gkey})",
+                criada_por=current_user.username,
+            )
+            db.session.add(lst)
+            db.session.flush()
+            for idx, ent in enumerate(items, start=1):
+                db.session.add(ListaItem(lista_id=lst.id, entrega_id=ent.id, ordem=idx, adicionado_por=current_user.username))
+                ent.lista_atual_id = lst.id
+                ent.status_codigo = "EM_ROTA"
+                ent.status_label = "Em Rota"
+                db.session.add(
+                    EntregaEvento(
+                        entrega_id=ent.id,
+                        status_codigo="EM_ROTA",
+                        status_label="Em Rota",
+                        descricao=f"Agrupada na Lista Automática {lst.codigo} ({gkey})",
+                        lista_id=lst.id,
+                        usuario_nome=current_user.username,
+                    )
+                )
+            geradas.append(lst)
+
+        log_audit("LISTA_AUTOMATICA", "Lista", f"{len(geradas)} lista(s) automática(s) gerada(s) agrupadas por {agrupar_por}")
+        db.session.commit()
+        flash(f"{len(geradas)} lista(s) automática(s) gerada(s) com sucesso!", "success")
+
+    return render_template(
+        "operacao/listas_automaticas.html",
+        distribuidores=Distribuidor.query.filter_by(ativo=True).order_by(Distribuidor.nome.asc()).all(),
+        geradas=geradas,
+    )
+
+
+# =====================================================================
+# BAIXA DE ENTREGAS, LOTES E PRESTAÇÃO DE CONTAS
+# =====================================================================
+@operacao_bp.route("/baixa", methods=["GET", "POST"])
+@login_required
+def baixa():
+    resultado = None
+    if request.method == "POST":
+        raw = request.form.get("codigos") or ""
+        novo_status = (request.form.get("novo_status") or "ENTREGUE").strip().upper()
+        dt_baixa = parse_date(request.form.get("data_baixa"), date.today()) or date.today()
+        recebedor = (request.form.get("recebedor_nome") or "").strip()
+        recebedor_doc = (request.form.get("recebedor_doc") or "").strip()
+        motivo = (request.form.get("motivo_ocorrencia") or "").strip()
+        lote_id = parse_int(request.form.get("lote_id"))
+
+        st_lbl, _, st_fin = get_status_meta(novo_status)
+        parsed = parse_bulk_codes(raw)
+        codes: list[str] = parsed["codes"]  # type: ignore[assignment]
+
+        baixadas = 0
+        nao_encontradas: list[str] = []
+
+        for code in codes:
+            ent = Entrega.query.filter(
+                (Entrega.codigo_barras == code)
+                | (Entrega.codigo_entrega == code)
+                | (Entrega.chave == code)
+            ).first()
+            if not ent:
+                nao_encontradas.append(code)
+                continue
+
+            ent.status_codigo = novo_status
+            ent.status_label = st_lbl
+            ent.finalizado = st_fin
+            ent.data_baixa = dt_baixa if st_fin else None
+            if recebedor:
+                ent.recebedor_nome = recebedor
+            if recebedor_doc:
+                ent.recebedor_doc = recebedor_doc
+            if motivo:
+                ent.motivo_ocorrencia = motivo
+            if lote_id:
+                ent.lote_id = lote_id
+
+            desc = f"Baixa operacional: {st_lbl}"
+            if recebedor:
+                desc += f" — Recebedor: {recebedor}"
+            if motivo:
+                desc += f" — Motivo: {motivo}"
+
+            db.session.add(
+                EntregaEvento(
+                    entrega_id=ent.id,
+                    status_codigo=novo_status,
+                    status_label=st_lbl,
+                    descricao=desc,
+                    lote_id=lote_id,
+                    usuario_nome=current_user.username,
+                )
+            )
+            baixadas += 1
+
+        log_audit("BAIXA_ENTREGAS", "Entrega", f"Baixa em lote ({st_lbl}): {baixadas} atualizada(s)")
+        db.session.commit()
+        resultado = {"baixadas": baixadas, "nao_encontradas": nao_encontradas, "status": st_lbl}
+        flash(f"{baixadas} entrega(s) atualizada(s) para '{st_lbl}'!", "success" if baixadas else "warning")
+
+    em_aberto = (
+        Entrega.query.filter(Entrega.arquivada_historico.is_(False), Entrega.finalizado.is_(False))
+        .order_by(Entrega.updated_at.desc())
+        .limit(15)
+        .all()
+    )
+    return render_template(
+        "operacao/baixa.html",
+        lotes=Lote.query.order_by(Lote.created_at.desc()).all(),
+        em_aberto=em_aberto,
+        hoje=date.today().isoformat(),
+        resultado=resultado,
+    )
+
+
+@operacao_bp.route("/lotes", methods=["GET", "POST"])
+@login_required
+def lotes():
+    if request.method == "POST":
+        action = request.form.get("action") or "create"
+        if action == "create":
+            tipo = (request.form.get("tipo") or "MOVIMENTO").strip().upper()
+            cliente_id = parse_int(request.form.get("cliente_id"))
+            distribuidor_id = parse_int(request.form.get("distribuidor_id"))
+            obs = (request.form.get("observacao") or "").strip()
+            seq = Lote.query.count() + 1
+            cod = f"LT-{date.today().strftime('%Y%m%d')}-{seq:02d}"
+            while Lote.query.filter_by(codigo=cod).first():
+                seq += 1
+                cod = f"LT-{date.today().strftime('%Y%m%d')}-{seq:02d}"
+            lt = Lote(
+                codigo=cod,
+                tipo=tipo,
+                cliente_id=cliente_id,
+                distribuidor_id=distribuidor_id,
+                situacao="ABERTO",
+                observacao=obs,
+                criado_por=current_user.username,
+            )
+            db.session.add(lt)
+            db.session.flush()
+
+            raw_codes = request.form.get("codigos") or ""
+            if raw_codes.strip():
+                codes: list[str] = parse_bulk_codes(raw_codes)["codes"]  # type: ignore[assignment]
+                vinc = 0
+                for c in codes:
+                    ent = Entrega.query.filter(
+                        (Entrega.codigo_barras == c) | (Entrega.codigo_entrega == c) | (Entrega.chave == c)
+                    ).first()
+                    if ent:
+                        ent.lote_id = lt.id
+                        vinc += 1
+                if vinc:
+                    lt.situacao = "PROCESSADO"
+
+            log_audit("LOTE_CRIAR", "Lote", f"Lote {lt.codigo} ({lt.tipo}) criado", lt.id)
+            db.session.commit()
+            flash(f"Lote {lt.codigo} criado!", "success")
+            return redirect(url_for("operacao.lotes"))
+
+        elif action == "processar":
+            lid = parse_int(request.form.get("lote_id"))
+            lt = Lote.query.get_or_404(lid)
+            raw_codes = request.form.get("codigos") or ""
+            codes = parse_bulk_codes(raw_codes)["codes"]  # type: ignore[assignment]
+            count = 0
+            for c in codes:
+                ent = Entrega.query.filter(
+                    (Entrega.codigo_barras == c) | (Entrega.codigo_entrega == c) | (Entrega.chave == c)
+                ).first()
+                if ent:
+                    ent.lote_id = lt.id
+                    count += 1
+            lt.situacao = "PROCESSADO"
+            log_audit("LOTE_PROCESSAR", "Lote", f"Lote {lt.codigo} processado com {count} códigos", lt.id)
+            db.session.commit()
+            flash(f"{count} entrega(s) vinculada(s) ao lote {lt.codigo}.", "success")
+            return redirect(url_for("operacao.lotes"))
+
+        elif action == "fechar":
+            lid = parse_int(request.form.get("lote_id"))
+            lt = Lote.query.get_or_404(lid)
+            lt.situacao = "FECHADO"
+            lt.fechado_at = now_local()
+            log_audit("LOTE_FECHAR", "Lote", f"Lote {lt.codigo} fechado", lt.id)
+            db.session.commit()
+            flash(f"Lote {lt.codigo} fechado!", "info")
+            return redirect(url_for("operacao.lotes"))
+
+    return render_template(
+        "operacao/lotes.html",
+        lotes=Lote.query.order_by(Lote.created_at.desc()).all(),
+        clientes=Cliente.query.filter_by(ativo=True).order_by(Cliente.nome.asc()).all(),
+        distribuidores=Distribuidor.query.filter_by(ativo=True).order_by(Distribuidor.nome.asc()).all(),
+    )
+
+
+@operacao_bp.route("/prestacao-contas", methods=["GET", "POST"])
+@login_required
+def prestacao_contas():
+    if request.method == "POST":
+        action = request.form.get("action") or "create"
+        if action == "create":
+            dist_id = parse_int(request.form.get("distribuidor_id")) or current_user.distribuidor_id
+            if not dist_id:
+                flash("Cadastre e selecione um Distribuidor antes de gerar a prestação de contas.", "warning")
+                return redirect(url_for("operacao.prestacao_contas"))
+            entregador_id = parse_int(request.form.get("entregador_id"))
+            dt_ini = parse_date(request.form.get("periodo_inicio"), date.today()) or date.today()
+            dt_fim = parse_date(request.form.get("periodo_fim"), date.today()) or date.today()
+            taxa_repasse = parse_float(request.form.get("valor_por_entrega"), 4.25)
+
+            q = Entrega.query.filter(
+                Entrega.distribuidor_id == dist_id,
+                Entrega.data_movimento >= dt_ini,
+                Entrega.data_movimento <= dt_fim,
+            )
+            if entregador_id:
+                q = q.filter(Entrega.entregador_id == entregador_id)
+            items = q.all()
+
+            tot = len(items)
+            entregues = sum(1 for i in items if i.status_codigo == "ENTREGUE")
+            devolvidas = sum(1 for i in items if i.status_codigo == "DEVOLVIDA")
+            pendentes = tot - entregues - devolvidas
+            val_bruto = sum((i.produto.valor_unitario if i.produto else 8.5) for i in items)
+            val_repasse = entregues * taxa_repasse
+
+            seq = PrestacaoContas.query.count() + 1
+            pc = PrestacaoContas(
+                codigo=f"PC-{date.today().strftime('%Y%m')}-{seq:02d}",
+                distribuidor_id=dist_id,
+                entregador_id=entregador_id,
+                periodo_inicio=dt_ini,
+                periodo_fim=dt_fim,
+                total_entregas=tot,
+                total_entregues=entregues,
+                total_pendentes=pendentes,
+                total_devolvidas=devolvidas,
+                valor_bruto=round(val_bruto, 2),
+                valor_repasse=round(val_repasse, 2),
+                situacao="ABERTA",
+                observacao=(request.form.get("observacao") or "").strip(),
+                criado_por=current_user.username,
+            )
+            db.session.add(pc)
+            db.session.flush()
+            log_audit("PRESTACAO_CRIAR", "PrestacaoContas", f"Prestação {pc.codigo} gerada ({entregues}/{tot} entregues)", pc.id)
+            db.session.commit()
+            flash(f"Prestação de Contas {pc.codigo} gerada!", "success")
+            return redirect(url_for("operacao.prestacao_contas"))
+
+        elif action == "aprovar":
+            pc_id = parse_int(request.form.get("pc_id"))
+            pc = PrestacaoContas.query.get_or_404(pc_id)
+            pc.situacao = "APROVADA"
+            log_audit("PRESTACAO_APROVAR", "PrestacaoContas", f"Prestação {pc.codigo} aprovada", pc.id)
+            db.session.commit()
+            flash(f"Prestação {pc.codigo} aprovada!", "success")
+            return redirect(url_for("operacao.prestacao_contas"))
+
+    return render_template(
+        "operacao/prestacao_contas.html",
+        prestacoes=PrestacaoContas.query.order_by(PrestacaoContas.created_at.desc()).all(),
+        distribuidores=Distribuidor.query.filter_by(ativo=True).order_by(Distribuidor.nome.asc()).all(),
+        entregadores=Entregador.query.filter_by(ativo=True).order_by(Entregador.nome.asc()).all(),
+        hoje=date.today().isoformat(),
+    )
+
+
+# =====================================================================
+# OUTRAS OPERAÇÕES: POSTAGEM DE AR & ANÁLISE DE COBERTURA
+# =====================================================================
+@operacao_bp.route("/postagem-ar", methods=["GET", "POST"])
+@login_required
+def postagem_ar():
+    if request.method == "POST":
+        codigo_entrega = (request.form.get("codigo_entrega") or "").strip().upper()
+        codigo_ar = (request.form.get("codigo_postagem_ar") or "").strip().upper()
+        dt_post = parse_date(request.form.get("data_postagem"), date.today()) or date.today()
+
+        ent = Entrega.query.filter(
+            (Entrega.codigo_barras == codigo_entrega)
+            | (Entrega.codigo_entrega == codigo_entrega)
+            | (Entrega.chave == codigo_entrega)
+        ).first()
+        if not ent:
+            flash(f"Entrega '{codigo_entrega}' não encontrada.", "danger")
+        elif not codigo_ar:
+            flash("Informe o código de postagem/AR.", "warning")
+        else:
+            ent.codigo_postagem_ar = codigo_ar
+            ent.data_postagem_ar = dt_post
+            if not ent.finalizado:
+                ent.status_codigo = "POSTADA"
+                ent.status_label = "Postada"
+            db.session.add(
+                EntregaEvento(
+                    entrega_id=ent.id,
+                    status_codigo=ent.status_codigo,
+                    status_label=ent.status_label,
+                    descricao=f"Atribuição de Postagem de AR: {codigo_ar}",
+                    usuario_nome=current_user.username,
+                )
+            )
+            log_audit("POSTAGEM_AR", "Entrega", f"AR {codigo_ar} atribuído à entrega {ent.codigo_barras}", ent.id)
+            db.session.commit()
+            flash(f"Postagem AR '{codigo_ar}' vinculada à entrega {ent.codigo_barras}!", "success")
+            return redirect(url_for("operacao.postagem_ar"))
+
+    recentes = Entrega.query.filter(Entrega.codigo_postagem_ar != "").order_by(Entrega.updated_at.desc()).limit(20).all()
+    return render_template("operacao/postagem_ar.html", recentes=recentes, hoje=date.today().isoformat())
+
+
+@operacao_bp.route("/analise-cobertura", methods=["GET", "POST"])
+@login_required
+def analise_cobertura():
+    faixa_id = parse_int(request.form.get("faixa_id") or request.args.get("faixa_id"))
+    raw_ceps = request.form.get("ceps") or request.args.get("cep") or ""
+    resultados: list[dict[str, object]] = []
+
+    if raw_ceps.strip():
+        tokens = parse_bulk_codes(raw_ceps)["codes"]  # type: ignore[assignment]
+        for tk in tokens:
+            digits = clean_cep(tk)
+            cov = lookup_cep_coverage(digits, faixa_id)
+            resultados.append({
+                "cep_informado": format_cep(digits) or tk,
+                "coberto": cov is not None,
+                "faixa": cov.faixa.nome if cov else "-",
+                "roteiro": cov.roteiro if cov else "Sem Cobertura",
+                "cidade_uf": f"{cov.cidade}/{cov.estado}" if cov else "-",
+                "regiao": cov.regiao if cov else "-",
+                "prazo": f"{cov.prazo_dias} dia(s)" if cov else "-",
+                "distribuidor": cov.distribuidor.nome if cov and cov.distribuidor else "-",
+            })
+
+    return render_template(
+        "operacao/analise_cobertura.html",
+        faixas=FaixaCep.query.filter_by(ativo=True).order_by(FaixaCep.nome.asc()).all(),
+        faixa_id=faixa_id,
+        raw_ceps=raw_ceps,
+        resultados=resultados,
+    )

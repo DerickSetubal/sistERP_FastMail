@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, status_badge %}
+{% block title %}Entrega {{ entrega.codigo_barras }}{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <div>
+    <h1 class="fm-page-title">📦 Entrega {{ entrega.codigo_barras }} {{ status_badge(entrega.status_codigo, entrega.status_label) }}</h1>
+    <div class="fm-breadcrumb">Cód. Entrega: <strong>{{ entrega.codigo_entrega }}</strong> • Chave: <code>{{ entrega.chave or '-' }}</code> {% if entrega.arquivada_historico %}• <span class="badge badge-dark">No Histórico/Backup</span>{% endif %}</div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;" class="no-print">
+    <a href="{{ url_for('main.sac_index', codigo=entrega.codigo_barras) }}" class="btn btn-outline">🎧 Abrir SAC</a>
+    <form method="post" action="{{ url_for('consulta.entrega_arquivar', eid=entrega.id) }}" style="display:inline;">
+      <button type="submit" class="btn btn-secondary">
+        {% if entrega.arquivada_historico %}♻️ Restaurar p/ Ativas{% else %}🗄️ Mover p/ Histórico{% endif %}
+      </button>
+    </form>
+    <a href="{{ url_for('consulta.entregas') }}" class="btn btn-outline">← Voltar</a>
+  </div>
+</div>
+
+<div class="fm-grid fm-cols-3">
+  <!-- DADOS PRINCIPAIS -->
+  <div class="fm-card">
+    <div class="fm-card-title">📋 Dados da Encomenda</div>
+    <div style="margin-bottom:12px;">{{ render_barcode_svg(entrega.codigo_barras, height=40) }}</div>
+    <table class="fm-table">
+      <tr><th>Cliente</th><td>{{ entrega.cliente.nome if entrega.cliente else '-' }}</td></tr>
+      <tr><th>Produto / Edição</th><td>{{ entrega.produto.nome if entrega.produto else '-' }}<br><small>{{ entrega.edicao.nome if entrega.edicao else '-' }}</small></td></tr>
+      <tr><th>Destinatário</th><td><strong>{{ entrega.destinatario_nome or '-' }}</strong></td></tr>
+      <tr><th>Endereço</th><td>{{ entrega.endereco }} {{ entrega.numero }} {{ entrega.complemento }}<br>{{ entrega.bairro }} — {{ entrega.cidade }}/{{ entrega.estado }} (CEP {{ entrega.cep }})</td></tr>
+      <tr><th>Roteiro / Região</th><td><span class="badge badge-orange">{{ entrega.roteiro or '-' }}</span> {{ entrega.regiao }}</td></tr>
+      <tr><th>Distribuidor / Entreg.</th><td>{{ entrega.distribuidor.nome if entrega.distribuidor else '-' }}<br><small>{{ entrega.entregador.nome if entrega.entregador else 'Sem entregador' }}</small></td></tr>
+      <tr><th>Cód. Postagem AR</th><td><code>{{ entrega.codigo_postagem_ar or '-' }}</code></td></tr>
+      <tr><th>Lote / Lista</th><td>{{ entrega.lote.codigo if entrega.lote else '-' }} / {{ entrega.lista_atual.codigo if entrega.lista_atual else '-' }}</td></tr>
+      <tr><th>Datas</th><td>Mov.: {{ entrega.data_movimento.strftime('%d/%m/%Y') }} | Coleta: {{ entrega.data_coleta.strftime('%d/%m/%Y') if entrega.data_coleta else '-' }} | Baixa: {{ entrega.data_baixa.strftime('%d/%m/%Y') if entrega.data_baixa else '-' }}</td></tr>
+      {% if entrega.recebedor_nome %}<tr><th>Recebedor</th><td>{{ entrega.recebedor_nome }} ({{ entrega.recebedor_doc }})</td></tr>{% endif %}
+      {% if entrega.motivo_ocorrencia %}<tr><th>Ocorrência</th><td style="color:var(--fm-danger);font-weight:600;">{{ entrega.motivo_ocorrencia }}</td></tr>{% endif %}
+    </table>
+  </div>
+
+  <!-- LINHA DO TEMPO + AÇÕES -->
+  <div class="fm-grid" style="grid-column:span 2;align-content:start;">
+    <div class="fm-card">
+      <div class="fm-card-title">🕒 Linha do Tempo / Ciclo de Vida</div>
+      <ul class="fm-timeline">
+        {% for ev in entrega.eventos %}
+        <li>
+          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div>{{ status_badge(ev.status_codigo, ev.status_label) }} <strong>{{ ev.local or '' }}</strong></div>
+            <small style="color:var(--fm-muted);">{{ ev.created_at.strftime('%d/%m/%Y %H:%M') }} • {{ ev.usuario_nome }}</small>
+          </div>
+          <div style="margin-top:4px;font-size:13px;">{{ ev.descricao }}</div>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="fm-grid fm-cols-2">
+      <div class="fm-card">
+        <div class="fm-card-title">🔄 Atualizar Situação Manualmente</div>
+        <form method="post" action="{{ url_for('consulta.entrega_registrar_evento', eid=entrega.id) }}" class="fm-grid">
+          <div class="fm-field">
+            <label>Nova Situação</label>
+            <select name="status_codigo" class="fm-select">
+              <option value="COLETADA">Coletada</option>
+              <option value="EM_ROTA">Em Rota</option>
+              <option value="POSTADA">Postada</option>
+              <option value="ENTREGUE">Entregue</option>
+              <option value="PENDENTE">Pendente</option>
+              <option value="DEVOLVIDA">Devolvida</option>
+              <option value="CUSTODIA">Custódia</option>
+            </select>
+          </div>
+          <div class="fm-field"><label>Descrição / Observação</label><input type="text" name="descricao" class="fm-input" placeholder="Detalhes da ocorrência..."></div>
+          <button type="submit" class="btn btn-primary">Registrar Evento</button>
+        </form>
+      </div>
+
+      {% if current_user.has_role('Administrador', 'Operador Logístico') %}
+      <div class="fm-card" style="border-color:#fecaca;">
+        <div class="fm-card-title" style="color:var(--fm-danger);">⚠️ Cancelamento / Exclusão Auditada</div>
+        <form method="post" action="{{ url_for('consulta.entrega_cancelar', eid=entrega.id) }}" class="fm-grid" onsubmit="return confirm('Atenção: esta ação crítica ficará gravada permanentemente na trilha de auditoria. Deseja prosseguir?');">
+          <div class="fm-field"><label>Motivo obrigatório *</label><input type="text" name="motivo" class="fm-input" placeholder="Ex.: Cancelado a pedido do cliente" required></div>
+          <div class="fm-field">
+            <label>Ação</label>
+            <select name="modo" class="fm-select">
+              <option value="cancelar">Cancelar Entrega (mantém histórico)</option>
+              {% if current_user.has_role('Administrador') %}
+              <option value="excluir">Excluir Definitivamente (Admin)</option>
+              {% endif %}
+            </select>
+          </div>
+          <button type="submit" class="btn btn-danger">Confirmar Ação Crítica</button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="fm-card">
+      <div class="fm-card-title">📜 Trilha de Auditoria desta Entrega</div>
+      {% if auditoria %}
+      <div class="fm-table-wrap">
+        <table class="fm-table">
+          <thead><tr><th>Data/Hora</th><th>Usuário</th><th>Ação</th><th>Resumo</th></tr></thead>
+          <tbody>
+            {% for a in auditoria %}
+            <tr>
+              <td><small>{{ a.created_at.strftime('%d/%m/%Y %H:%M') }}</small></td>
+              <td><strong>{{ a.usuario_nome }}</strong></td>
+              <td><code>{{ a.acao }}</code></td>
+              <td>{{ a.resumo }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<small style="color:var(--fm-muted);">Sem alterações administrativas registradas após a criação.</small>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

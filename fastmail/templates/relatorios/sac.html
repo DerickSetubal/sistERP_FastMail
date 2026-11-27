@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, empty_state %}
+{% block title %}Relatório de SAC{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">🎧 Relatório — Ocorrências de SAC</h1>
+  <div style="display:flex;gap:8px;" class="no-print">
+    <a href="{{ url_for('relatorios.relatorio_sac', export='csv', **params) }}" class="btn btn-outline">📊 Exportar CSV</a>
+    <a href="{{ url_for('main.sac_index') }}" class="btn btn-primary">➕ Novo Chamado SAC</a>
+  </div>
+</div>
+
+{{ guide_card('rel_sac', 'Relatório de Ocorrências SAC', 'Consulte o histórico de chamados abertos por período, cliente e status.', ['Filtre por Cliente, Status ou Data e clique em Visualiza.']) }}
+
+<div class="fm-card no-print">
+  <form method="get" class="fm-grid fm-cols-5" style="align-items:end;">
+    <div class="fm-field"><label>Cliente</label><select name="cliente_id" class="fm-select"><option value="">Todos</option>{% for c in clientes %}<option value="{{ c.id }}" {% if params.get('cliente_id')==c.id|string %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}</select></div>
+    <div class="fm-field"><label>Status</label><select name="status" class="fm-select"><option value="">Todos</option><option value="ABERTO" {% if params.get('status')=='ABERTO' %}selected{% endif %}>Aberto</option><option value="EM_ANALISE" {% if params.get('status')=='EM_ANALISE' %}selected{% endif %}>Em Análise</option><option value="RESOLVIDO" {% if params.get('status')=='RESOLVIDO' %}selected{% endif %}>Resolvido</option></select></div>
+    <div class="fm-field"><label>Dt. Inicial</label><input type="date" name="dt_inicial" value="{{ params.get('dt_inicial','') }}" class="fm-input"></div>
+    <div class="fm-field"><label>Dt. Final</label><input type="date" name="dt_final" value="{{ params.get('dt_final','') }}" class="fm-input"></div>
+    <button type="submit" class="btn btn-primary">👁️ Visualiza</button>
+  </form>
+</div>
+
+<div class="fm-card">
+  {% if ocorrencias %}
+  <div class="fm-table-wrap">
+    <table class="fm-table">
+      <thead><tr><th>Protocolo</th><th>Cód. Barras</th><th>Cliente</th><th>Motivo</th><th>Prioridade</th><th>Status</th><th>Tratativa</th><th>Data</th></tr></thead>
+      <tbody>
+        {% for o in ocorrencias %}
+        <tr>
+          <td><strong>{{ o.protocolo }}</strong></td>
+          <td><a href="{{ url_for('consulta.entrega_detalhe', eid=o.entrega_id) }}">{{ o.entrega.codigo_barras if o.entrega else '-' }}</a></td>
+          <td>{{ o.cliente.nome if o.cliente else '-' }}</td>
+          <td>{{ o.motivo }}</td>
+          <td>{{ o.prioridade }}</td>
+          <td><span class="badge {% if o.status=='RESOLVIDO' %}badge-success{% else %}badge-orange{% endif %}">{{ o.status }}</span></td>
+          <td>{{ o.tratativa or '-' }}</td>
+          <td>{{ o.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}{{ empty_state('Nenhuma ocorrência SAC encontrada', 'Ajuste os filtros ou abra um novo chamado no módulo SAC.', 'Ir para SAC', url_for('main.sac_index')) }}{% endif %}
+</div>
+{% endblock %}

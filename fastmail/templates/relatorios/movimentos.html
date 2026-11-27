@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, empty_state %}
+{% block title %}{{ report.title }}{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">🔄 {{ report.title }}</h1>
+  <div style="display:flex;gap:8px;" class="no-print">
+    <a href="{{ url_for('relatorios.movimentos', tipo=tipo, export='csv', **params) }}" class="btn btn-outline">📊 Exportar CSV</a>
+    <button type="button" class="btn btn-dark" onclick="window.print()">🖨️ Imprimir</button>
+  </div>
+</div>
+
+<div class="fm-card no-print" style="padding:10px 14px;">
+  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+    {% for k, lbl in tipos.items() %}
+    <a href="{{ url_for('relatorios.movimentos', tipo=k) }}" class="btn btn-sm {% if k==tipo %}btn-primary{% else %}btn-outline{% endif %}">{{ lbl }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+{{ guide_card('rel_mov', 'Relatórios de Movimentos', 'Visualize movimentações em formato Tabular ou Gráfico na mesma tela e exporte para CSV/Excel.', ['Use os filtros e clique em Visualiza.', 'Alterne entre Tabular, Gráfico ou Ambos usando os botões no cabeçalho da tabela.']) }}
+
+<div class="fm-card no-print">
+  <form method="get" class="fm-grid fm-cols-6" style="align-items:end;">
+    {% if tipo in ['cadastradas_dia', 'coletadas_dia'] %}
+    <div class="fm-field">
+      <label>Data de Referência</label>
+      <input type="date" name="dt_referencia" value="{{ params.get('dt_referencia', hoje) }}" class="fm-input">
+    </div>
+    {% else %}
+    <div class="fm-field"><label>Cliente</label><select name="cliente_id" class="fm-select"><option value="">Todos</option>{% for c in clientes %}<option value="{{ c.id }}" {% if params.get('cliente_id')==c.id|string %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}</select></div>
+    <div class="fm-field"><label>Produto</label><select name="produto_id" class="fm-select"><option value="">Todos</option>{% for p in produtos %}<option value="{{ p.id }}" {% if params.get('produto_id')==p.id|string %}selected{% endif %}>{{ p.nome }}</option>{% endfor %}</select></div>
+    <div class="fm-field"><label>Distribuidor</label><select name="distribuidor_id" class="fm-select"><option value="">Todos</option>{% for d in distribuidores %}<option value="{{ d.id }}" {% if params.get('distribuidor_id')==d.id|string %}selected{% endif %}>{{ d.nome }}</option>{% endfor %}</select></div>
+    <div class="fm-field"><label>Dt. Inicial</label><input type="date" name="dt_inicial" value="{{ params.get('dt_inicial','') }}" class="fm-input"></div>
+    <div class="fm-field"><label>Dt. Final</label><input type="date" name="dt_final" value="{{ params.get('dt_final','') }}" class="fm-input"></div>
+    {% endif %}
+    <div><button type="submit" class="btn btn-primary">👁️ Visualiza</button></div>
+  </form>
+</div>
+
+<div class="fm-card">
+  <div class="fm-card-title">
+    <span>Resultados ({{ report.total_registros }})</span>
+    {% if report.has_chart %}
+    <div style="display:flex;gap:6px;" class="no-print">
+      <button type="button" class="btn btn-sm btn-secondary" onclick="setMovView('both')">📋+📊 Ambos</button>
+      <button type="button" class="btn btn-sm btn-outline" onclick="setMovView('table')">📋 Tabular</button>
+      <button type="button" class="btn btn-sm btn-outline" onclick="setMovView('chart')">📊 Gráfica</button>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if report.rows %}
+    {% if report.has_chart %}
+    <div id="movChartBox" style="margin-bottom:18px;border:1px solid var(--fm-border);border-radius:8px;padding:10px;background:#fafafa;">
+      <canvas id="movCanvas"></canvas>
+    </div>
+    {% endif %}
+    <div id="movTableBox" class="fm-table-wrap">
+      <table class="fm-table">
+        <thead><tr>{% for col in report.columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for r in report.rows %}
+          <tr>
+            {% for col in report.columns %}
+            <td>
+              {% if col == 'Cód. Barras' and r._id is defined %}
+                <a href="{{ url_for('consulta.entrega_detalhe', eid=r._id) }}"><strong>{{ r[col] }}</strong></a>
+              {% else %}{{ r[col] }}{% endif %}
+            </td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_state('Nenhum movimento encontrado', 'Ajuste a data ou remova filtros para visualizar os registros.', 'Limpar Filtros', url_for('relatorios.movimentos', tipo=tipo)) }}
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+{% if report.has_chart and report.rows %}
+<script>
+const movLabels = {{ report.chart_labels|tojson }};
+const movValues = {{ report.chart_values|tojson }};
+document.addEventListener('DOMContentLoaded', () => {
+  window.renderFmBarChart('movCanvas', movLabels, movValues, "{{ report.title }}");
+});
+function setMovView(mode) {
+  const t = document.getElementById('movTableBox');
+  const c = document.getElementById('movChartBox');
+  t.style.display = (mode === 'table' || mode === 'both') ? 'block' : 'none';
+  c.style.display = (mode === 'chart' || mode === 'both') ? 'block' : 'none';
+  if (mode !== 'table') {
+    window.renderFmBarChart('movCanvas', movLabels, movValues, "{{ report.title }}");
+  }
+}
+</script>
+{% endif %}
+{% endblock %}

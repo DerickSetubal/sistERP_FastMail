@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, help_tip, empty_state %}
+{% block title %}Cadastro de Produtos{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">📦 Cadastro de Produtos &amp; Edições</h1>
+  <button type="button" class="btn btn-primary" onclick="openProdutoModal()">➕ Novo Produto</button>
+</div>
+
+{{ guide_card(
+  'cad_produtos',
+  'Produtos e Edições',
+  'Produtos conectam um Cliente a uma Modalidade, Ciclo de Vida e Faixa de CEP. Use ****Modelos de Produtos**** para itens reutilizáveis.',
+  [
+    'Filtre por Cliente (ou Modelos de Produtos), Código ou Nome.',
+    'Ao criar um Produto, uma Edição inicial do mês é criada automaticamente.',
+    'Clique em Edições na tabela para gerenciar tiragens/períodos do produto.'
+  ]
+) }}
+
+<div class="fm-card">
+  <form method="get" class="fm-grid fm-cols-5" style="align-items:end;">
+    <div class="fm-field">
+      <label>Cliente</label>
+      <select name="cliente_id" class="fm-select">
+        <option value="modelos" {% if filtro.cliente_id=='modelos' %}selected{% endif %}>****Modelos de Produtos****</option>
+        <option value="todos" {% if filtro.cliente_id=='todos' %}selected{% endif %}>Todos os Clientes</option>
+        {% for c in clientes %}
+        <option value="{{ c.id }}" {% if filtro.cliente_id==c.id|string %}selected{% endif %}>{{ c.nome }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="fm-field">
+      <label>Código</label>
+      <input type="text" name="codigo" value="{{ filtro.codigo }}" class="fm-input" placeholder="Ex.: 719">
+    </div>
+    <div class="fm-field">
+      <label>Produto</label>
+      <input type="text" name="produto" value="{{ filtro.produto }}" class="fm-input" placeholder="Nome do produto...">
+    </div>
+    <div class="fm-field">
+      <label>Ativo</label>
+      <select name="ativo" class="fm-select">
+        <option value="1" {% if filtro.ativo=='1' %}selected{% endif %}>Ativos</option>
+        <option value="0" {% if filtro.ativo=='0' %}selected{% endif %}>Inativos</option>
+        <option value="todos" {% if filtro.ativo=='todos' %}selected{% endif %}>Todos</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button type="submit" class="btn btn-dark">🔍 Atualizar</button>
+      <a href="{{ url_for('cadastro.produtos', cliente_id='todos') }}" class="btn btn-outline">Todos</a>
+    </div>
+  </form>
+</div>
+
+<div class="fm-card">
+  {% if produtos %}
+  <div class="fm-table-wrap">
+    <table class="fm-table">
+      <thead>
+        <tr>
+          <th>Código</th>
+          <th>Produto</th>
+          <th>Cliente / Modelo</th>
+          <th>Modalidade / Ciclo</th>
+          <th>Faixa CEP</th>
+          <th>Edições</th>
+          <th>Ativo</th>
+          <th style="text-align:right;">Ação</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in produtos %}
+        <tr>
+          <td><strong>{{ p.codigo }}</strong></td>
+          <td><strong>{{ p.nome }}</strong></td>
+          <td>{{ p.cliente.nome if p.cliente else 'Modelo de Produto' }}</td>
+          <td>
+            {{ p.modalidade.nome if p.modalidade else '-' }}<br>
+            <small style="color:var(--fm-muted);">{{ p.ciclo_vida.nome if p.ciclo_vida else '-' }}</small>
+          </td>
+          <td><span class="badge badge-secondary">{{ p.faixa.nome if p.faixa else 'Padrão' }}</span></td>
+          <td>
+            <a href="{{ url_for('cadastro.produto_edicoes', pid=p.id) }}" class="btn btn-outline btn-sm">
+              📅 Edições ({{ p.edicoes|length }})
+            </a>
+          </td>
+          <td>{% if p.ativo %}<span class="badge badge-success">Ativo</span>{% else %}<span class="badge badge-secondary">Inativo</span>{% endif %}</td>
+          <td style="text-align:right;white-space:nowrap;">
+            <button type="button" class="btn btn-secondary btn-sm"
+              onclick='openProdutoModal({{ {"id": p.id, "codigo": p.codigo, "cliente_id": p.cliente_id or "", "nome": p.nome, "modalidade_id": p.modalidade_id or "", "ciclo_vida_id": p.ciclo_vida_id or "", "faixa_id": p.faixa_id or "", "peso_padrao": p.peso_padrao, "valor_unitario": p.valor_unitario, "ativo": p.ativo}|tojson }})'>✏️ Editar</button>
+            <form method="post" action="{{ url_for('cadastro.produto_excluir', pid=p.id) }}" style="display:inline;" onsubmit="return confirm('Confirma excluir/inativar o produto {{ p.nome }}?');">
+              <button type="submit" class="btn btn-danger btn-sm">🗑️</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ empty_state('Nenhum produto encontrado', 'Tente alternar o filtro Cliente para "Todos os Clientes" ou cadastre um novo produto.', 'Ver Todos os Produtos', url_for('cadastro.produtos', cliente_id='todos')) }}
+  {% endif %}
+</div>
+
+<div class="fm-modal-backdrop" id="produtoModal">
+  <div class="fm-modal">
+    <div class="fm-modal-head">
+      <h3 style="margin:0;" id="produtoModalTitle">Novo Produto</h3>
+      <button type="button" class="btn btn-outline btn-sm" data-modal-close>✕</button>
+    </div>
+    <form method="post" action="{{ url_for('cadastro.produto_salvar') }}" class="fm-grid fm-cols-2">
+      <input type="hidden" name="id" id="prod_id">
+      <div class="fm-field">
+        <label>Código</label>
+        <input type="text" name="codigo" id="prod_codigo" class="fm-input" placeholder="Automático se vazio">
+      </div>
+      <div class="fm-field">
+        <label>Cliente (vazio = Modelo Global)</label>
+        <select name="cliente_id" id="prod_cliente" class="fm-select">
+          <option value="">****Modelo de Produto****</option>
+          {% for c in clientes %}<option value="{{ c.id }}">{{ c.nome }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="fm-field" style="grid-column:span 2;">
+        <label>Nome do Produto *</label>
+        <input type="text" name="nome" id="prod_nome" class="fm-input" required>
+      </div>
+      <div class="fm-field">
+        <label>Modalidade</label>
+        <select name="modalidade_id" id="prod_mod" class="fm-select">
+          <option value="">Selecione...</option>
+          {% for m in modalidades %}<option value="{{ m.id }}">{{ m.nome }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="fm-field">
+        <label>Ciclo de Vida {{ help_tip('Ciclo de Vida', 'Define as etapas permitidas e número de tentativas antes de devolver.') }}</label>
+        <select name="ciclo_vida_id" id="prod_ciclo" class="fm-select">
+          <option value="">Selecione...</option>
+          {% for cv in ciclos %}<option value="{{ cv.id }}">{{ cv.nome }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="fm-field">
+        <label>Faixa de CEP Padrão {{ help_tip('Faixa', 'Tabela de intervalos de CEP usada para calcular roteiro e prazo SLA.') }}</label>
+        <select name="faixa_id" id="prod_faixa" class="fm-select">
+          <option value="">Selecione...</option>
+          {% for fx in faixas %}<option value="{{ fx.id }}">{{ fx.nome }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="fm-field">
+        <label>Ativo</label>
+        <select name="ativo" id="prod_ativo" class="fm-select">
+          <option value="1">Ativo</option>
+          <option value="0">Inativo</option>
+        </select>
+      </div>
+      <div class="fm-field">
+        <label>Peso Padrão (kg)</label>
+        <input type="text" name="peso_padrao" id="prod_peso" class="fm-input" value="0.2">
+      </div>
+      <div class="fm-field">
+        <label>Valor Unitário (R$)</label>
+        <input type="text" name="valor_unitario" id="prod_valor" class="fm-input" value="8.50">
+      </div>
+      <div style="grid-column:span 2;display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+        <button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button>
+        <button type="submit" class="btn btn-primary">💾 Salvar Produto</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function openProdutoModal(data) {
+  document.getElementById('produtoModalTitle').textContent = data ? 'Editar Produto' : 'Novo Produto';
+  document.getElementById('prod_id').value = data ? data.id : '';
+  document.getElementById('prod_codigo').value = data ? data.codigo : '';
+  document.getElementById('prod_cliente').value = data ? data.cliente_id : '';
+  document.getElementById('prod_nome').value = data ? data.nome : '';
+  document.getElementById('prod_mod').value = data ? data.modalidade_id : '';
+  document.getElementById('prod_ciclo').value = data ? data.ciclo_vida_id : '';
+  document.getElementById('prod_faixa').value = data ? data.faixa_id : '';
+  document.getElementById('prod_peso').value = data ? data.peso_padrao : '0.2';
+  document.getElementById('prod_valor').value = data ? data.valor_unitario : '8.50';
+  document.getElementById('prod_ativo').value = (!data || data.ativo) ? '1' : '0';
+  document.getElementById('produtoModal').classList.add('open');
+}
+</script>
+{% endblock %}

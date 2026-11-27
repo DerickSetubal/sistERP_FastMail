@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card %}
+{% block title %}Central de Relatórios{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">📊 Central de Relatórios — Fast Mail</h1>
+</div>
+
+{{ guide_card('rel_central', 'Central de Relatórios e ARs/Etiquetas', 'Escolha uma das 7 categorias abaixo para gerar visões tabulares, gráficos, exportação CSV ou impressão de ARs e Etiquetas.', ['Performance, Entregadores e Movimentos possuem filtros combinados e botão Visualiza.', 'ARs e Etiquetas geram folhas prontas para impressão com código de barras vetorial.']) }}
+
+<div class="fm-grid fm-cols-3">
+  <div class="fm-card">
+    <div class="fm-card-title">📄 Listas</div>
+    <p style="font-size:13px;color:var(--fm-muted);">Relatório consolidado de Listas emitidas (Remessa, Entrega, Postagem, Devolução, etc.).</p>
+    <a href="{{ url_for('relatorios.relatorio_listas') }}" class="btn btn-primary btn-sm">Abrir Relatório de Listas</a>
+  </div>
+
+  <div class="fm-card">
+    <div class="fm-card-title">📈 Performance</div>
+    <ul style="padding-left:18px;margin:0 0 10px;font-size:13px;">
+      <li><a href="{{ url_for('relatorios.performance', tipo='situacao') }}">Situação das Entregas</a></li>
+      <li><a href="{{ url_for('relatorios.performance', tipo='prazo_pendencia') }}">Prazo de Pendência Detalhada</a></li>
+      <li><a href="{{ url_for('relatorios.performance', tipo='prazo_entrega') }}">Prazo de Entrega Detalhado</a></li>
+      <li><a href="{{ url_for('relatorios.performance', tipo='regioes') }}">Regiões do Brasil</a></li>
+      <li><a href="{{ url_for('relatorios.performance', tipo='distribuidor') }}">Distribuidor</a></li>
+      <li><a href="{{ url_for('relatorios.performance', tipo='expedicao') }}">Expedição</a></li>
+    </ul>
+  </div>
+
+  <div class="fm-card">
+    <div class="fm-card-title">🏍️ Entregadores</div>
+    <ul style="padding-left:18px;margin:0 0 10px;font-size:13px;">
+      <li><a href="{{ url_for('relatorios.entregadores', tipo='pendencias') }}">Pendências</a></li>
+      <li><a href="{{ url_for('relatorios.entregadores', tipo='pendencias_cliente_produto') }}">Pendências Cliente/Produto</a></li>
+    </ul>
+  </div>
+
+  <div class="fm-card">
+    <div class="fm-card-title">🔄 Movimentos (Tabular &amp; Gráfico)</div>
+    <ul style="padding-left:18px;margin:0 0 10px;font-size:13px;">
+      <li><a href="{{ url_for('relatorios.movimentos', tipo='por_data') }}">Movimentos Por Data</a></li>
+      <li><a href="{{ url_for('relatorios.movimentos', tipo='por_produtos') }}">Movimentos Por Produtos</a></li>
+      <li><a href="{{ url_for('relatorios.movimentos', tipo='situacao') }}">Situação de Entregas</a></li>
+      <li><a href="{{ url_for('relatorios.movimentos', tipo='posicao_lotes') }}">Posição de Lotes</a></li>
+      <li><a href="{{ url_for('relatorios.movimentos', tipo='devolucoes') }}">Análise de Devoluções</a></li>
+      <li><a href="{{ url_for('relatorios.movimentos', tipo='pendencias') }}">Análise de Pendências</a></li>
+      <li><a href="{{ url_for('relatorios.movimentos', tipo='cadastradas_dia') }}">Encomendas Cadastradas no dia</a></li>
+      <li><a href="{{ url_for('relatorios.movimentos', tipo='coletadas_dia') }}">Encomendas Coletadas no dia</a></li>
+    </ul>
+  </div>
+
+  <div class="fm-card">
+    <div class="fm-card-title">🎧 SAC &amp; 🏙️ Outros</div>
+    <ul style="padding-left:18px;margin:0 0 10px;font-size:13px;">
+      <li><a href="{{ url_for('relatorios.relatorio_sac') }}">SAC — Ocorrências de Atendimento</a></li>
+      <li><a href="{{ url_for('relatorios.outros', tipo='lotes_baixa') }}">Outros — Lotes de Baixa</a></li>
+      <li><a href="{{ url_for('relatorios.outros', tipo='totalizacao_cidade') }}">Outros — Totalização por Cidade</a></li>
+    </ul>
+  </div>
+
+  <div class="fm-card" style="border-top:4px solid var(--fm-orange);">
+    <div class="fm-card-title">📮 AR's e Etiquetas</div>
+    <ul style="padding-left:18px;margin:0 0 10px;font-size:13px;">
+      <li><a href="{{ url_for('relatorios.ars_movimento') }}">AR's por Movimento</a></li>
+      <li><a href="{{ url_for('relatorios.ars_avulsos') }}">AR's Avulsos (Múltiplos Códigos)</a></li>
+      <li><a href="{{ url_for('relatorios.etiquetas') }}">Etiquetas (com Postagem)</a></li>
+      <li><a href="{{ url_for('relatorios.etiqueta_expedicao') }}">Etiqueta Expedição (Volumes)</a></li>
+    </ul>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, help_tip, status_badge, empty_state %}
+{% block title %}Consulta de Entregas{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">🔎 Consulta de Entregas</h1>
+  <a href="{{ url_for('cadastro.entrega_nova') }}" class="btn btn-primary">➕ Nova Entrega</a>
+</div>
+
+{{ guide_card(
+  'consulta_entregas',
+  'Consulta Integrada (Ativas + Histórico)',
+  'Pesquise rapidamente por Código da Entrega, Código de Barras, Nome do Destinatário ou Chave — incluindo histórico/backup sem trocar de tela.',
+  [
+    'O campo Cód. Barras já inicia focado: basta bipar a etiqueta e pressionar Enter.',
+    'Use o filtro Escopo para alternar entre Ativas, Histórico/Backup ou Todas.',
+    'Clique em qualquer código para abrir a linha do tempo completa do ciclo de vida e auditoria.'
+  ],
+  shortcut='Foco automático em Cód. Barras • Enter = Pesquisar'
+) }}
+
+<div class="fm-card">
+  <form method="get" class="fm-grid fm-cols-5" style="align-items:end;">
+    <div class="fm-field">
+      <label>Cód. Barras (foco inicial)</label>
+      <input type="text" name="cod_barras" value="{{ filtro.cod_barras }}" class="fm-input fm-input-barcode" style="padding:7px 10px;font-size:14px;" placeholder="Bipe ou digite..." data-autofocus>
+    </div>
+    <div class="fm-field">
+      <label>Cód. Entrega</label>
+      <input type="text" name="cod_entrega" value="{{ filtro.cod_entrega }}" class="fm-input" placeholder="Ex.: 100001">
+    </div>
+    <div class="fm-field">
+      <label>Nome (Destinatário)</label>
+      <input type="text" name="nome" value="{{ filtro.nome }}" class="fm-input" placeholder="Nome do destinatário...">
+    </div>
+    <div class="fm-field">
+      <label>Chave {{ help_tip('Chave', 'Código externo do cliente (boleto, contrato ou matrícula) vinculado à encomenda.') }}</label>
+      <input type="text" name="chave" value="{{ filtro.chave }}" class="fm-input" placeholder="Ex.: CHV-UNIAO-001">
+    </div>
+    <div class="fm-field">
+      <label>Escopo (Histórico Integrado) {{ help_tip('Histórico / Backup', 'Alterne entre entregas em operação (Ativas) e entregas arquivadas no Histórico/Backup na mesma tela.') }}</label>
+      <select name="escopo" class="fm-select">
+        <option value="ativas" {% if filtro.escopo=='ativas' %}selected{% endif %}>Ativas</option>
+        <option value="historico" {% if filtro.escopo=='historico' %}selected{% endif %}>Histórico / Backup</option>
+        <option value="todas" {% if filtro.escopo=='todas' %}selected{% endif %}>Todas (Ativas + Histórico)</option>
+      </select>
+    </div>
+
+    <div class="fm-field">
+      <label>Cliente</label>
+      <select name="cliente_id" class="fm-select">
+        <option value="">Todos</option>
+        {% for c in clientes %}<option value="{{ c.id }}" {% if filtro.cliente_id==c.id %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="fm-field">
+      <label>Situação</label>
+      <select name="status_codigo" class="fm-select">
+        <option value="">Todas</option>
+        <option value="ARQUIVO_LOGICO" {% if filtro.status_codigo=='ARQUIVO_LOGICO' %}selected{% endif %}>Arquivo Lógico</option>
+        <option value="PRE_NOTA" {% if filtro.status_codigo=='PRE_NOTA' %}selected{% endif %}>Pré Nota</option>
+        <option value="CADASTRADA" {% if filtro.status_codigo=='CADASTRADA' %}selected{% endif %}>Cadastrada</option>
+        <option value="COLETADA" {% if filtro.status_codigo=='COLETADA' %}selected{% endif %}>Coletada</option>
+        <option value="EM_ROTA" {% if filtro.status_codigo=='EM_ROTA' %}selected{% endif %}>Em Rota</option>
+        <option value="POSTADA" {% if filtro.status_codigo=='POSTADA' %}selected{% endif %}>Postada</option>
+        <option value="ENTREGUE" {% if filtro.status_codigo=='ENTREGUE' %}selected{% endif %}>Entregue</option>
+        <option value="PENDENTE" {% if filtro.status_codigo=='PENDENTE' %}selected{% endif %}>Pendente</option>
+        <option value="DEVOLVIDA" {% if filtro.status_codigo=='DEVOLVIDA' %}selected{% endif %}>Devolvida</option>
+        <option value="CUSTODIA" {% if filtro.status_codigo=='CUSTODIA' %}selected{% endif %}>Custódia</option>
+        <option value="CANCELADA" {% if filtro.status_codigo=='CANCELADA' %}selected{% endif %}>Cancelada</option>
+      </select>
+    </div>
+    <div class="fm-field"><label>Dt. Inicial</label><input type="date" name="dt_inicial" value="{{ filtro.dt_inicial }}" class="fm-input"></div>
+    <div class="fm-field"><label>Dt. Final</label><input type="date" name="dt_final" value="{{ filtro.dt_final }}" class="fm-input"></div>
+    <div style="display:flex;gap:8px;">
+      <button type="submit" class="btn btn-primary">🔍 Pesquisar</button>
+      <a href="{{ url_for('consulta.entregas') }}" class="btn btn-outline">Limpar</a>
+    </div>
+  </form>
+</div>
+
+<div class="fm-card">
+  <div class="fm-card-title">Resultados ({{ pagination.total }})</div>
+  {% if entregas %}
+  <div class="fm-table-wrap">
+    <table class="fm-table">
+      <thead>
+        <tr>
+          <th>Cód. Entrega</th>
+          <th>Cód. Barras</th>
+          <th>Chave</th>
+          <th>Cliente / Produto</th>
+          <th>Destinatário</th>
+          <th>Cidade / Roteiro</th>
+          <th>Dt. Mov.</th>
+          <th>Situação</th>
+          <th style="text-align:right;">Ação</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in entregas %}
+        <tr>
+          <td><strong>{{ e.codigo_entrega }}</strong></td>
+          <td>
+            <a href="{{ url_for('consulta.entrega_detalhe', eid=e.id) }}"><strong>{{ e.codigo_barras }}</strong></a>
+            {% if e.arquivada_historico %}<span class="badge badge-dark">Histórico</span>{% endif %}
+          </td>
+          <td><code>{{ e.chave or '-' }}</code></td>
+          <td>{{ e.cliente.nome if e.cliente else '-' }}<br><small style="color:var(--fm-muted);">{{ e.produto.nome if e.produto else '-' }}</small></td>
+          <td>{{ e.destinatario_nome or '-' }}</td>
+          <td>{{ e.cidade }}/{{ e.estado }} <span class="badge badge-secondary">{{ e.roteiro or '-' }}</span></td>
+          <td>{{ e.data_movimento.strftime('%d/%m/%Y') }}</td>
+          <td>{{ status_badge(e.status_codigo, e.status_label) }}</td>
+          <td style="text-align:right;">
+            <a href="{{ url_for('consulta.entrega_detalhe', eid=e.id) }}" class="btn btn-primary btn-sm">🕒 Linha do Tempo</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pagination.pages > 1 %}
+  <div style="display:flex;justify-content:center;gap:8px;margin-top:14px;">
+    {% if pagination.has_prev %}<a href="{{ url_for('consulta.entregas', page=pagination.prev_num, **filtro) }}" class="btn btn-outline btn-sm">← Anterior</a>{% endif %}
+    <span style="padding:4px 10px;">Página {{ pagination.page }} de {{ pagination.pages }}</span>
+    {% if pagination.has_next %}<a href="{{ url_for('consulta.entregas', page=pagination.next_num, **filtro) }}" class="btn btn-outline btn-sm">Próxima →</a>{% endif %}
+  </div>
+  {% endif %}
+  {% else %}
+    {{ empty_state('Nenhuma entrega encontrada para esta busca', 'Verifique se o código está correto ou altere o filtro Escopo para "Todas (Ativas + Histórico)".', 'Buscar em Todas (Ativas + Histórico)', url_for('consulta.entregas', escopo='todas'), 'Limpar Filtros', url_for('consulta.entregas')) }}
+  {% endif %}
+</div>
+{% endblock %}

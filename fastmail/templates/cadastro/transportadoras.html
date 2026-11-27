@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, empty_state %}
+{% block title %}Transportadoras{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">🚛 Cadastro de Transportadoras</h1>
+  <button type="button" class="btn btn-primary" onclick="openTranspModal()">➕ Nova Transportadora</button>
+</div>
+{{ guide_card('cad_transp', 'Transportadoras', 'Gerencie parceiros de transporte utilizados em Listas de Remessa e Etiquetas de Expedição.', ['Filtre por Código, Nome ou Ativa.', 'Cadastre ou edite transportadoras no botão acima.']) }}
+<div class="fm-card">
+  <form method="get" class="fm-grid fm-cols-5" style="align-items:end;">
+    <div class="fm-field"><label>Código</label><input type="text" name="codigo" value="{{ filtro.codigo }}" class="fm-input"></div>
+    <div class="fm-field" style="grid-column:span 2;"><label>Transportadora</label><input type="text" name="transportadora" value="{{ filtro.transportadora }}" class="fm-input"></div>
+    <div class="fm-field"><label>Ativa</label><select name="ativo" class="fm-select"><option value="1" {% if filtro.ativo=='1' %}selected{% endif %}>Ativas</option><option value="0" {% if filtro.ativo=='0' %}selected{% endif %}>Inativas</option><option value="todos" {% if filtro.ativo=='todos' %}selected{% endif %}>Todas</option></select></div>
+    <div style="display:flex;gap:8px;"><button type="submit" class="btn btn-dark">🔍 Atualizar</button><a href="{{ url_for('cadastro.transportadoras') }}" class="btn btn-outline">Limpar</a></div>
+  </form>
+</div>
+<div class="fm-card">
+  {% if transportadoras %}
+  <div class="fm-table-wrap">
+    <table class="fm-table">
+      <thead><tr><th>Código</th><th>Transportadora</th><th>CNPJ</th><th>Contato / Telefone</th><th>Ativa</th><th style="text-align:right;">Ação</th></tr></thead>
+      <tbody>
+        {% for t in transportadoras %}
+        <tr>
+          <td><strong>{{ t.codigo }}</strong></td>
+          <td><strong>{{ t.nome }}</strong></td>
+          <td>{{ t.cnpj or '-' }}</td>
+          <td>{{ t.contato or '-' }} {% if t.telefone %}<small>({{ t.telefone }})</small>{% endif %}</td>
+          <td>{% if t.ativo %}<span class="badge badge-success">Ativa</span>{% else %}<span class="badge badge-secondary">Inativa</span>{% endif %}</td>
+          <td style="text-align:right;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick='openTranspModal({{ {"id": t.id, "codigo": t.codigo, "nome": t.nome, "cnpj": t.cnpj, "telefone": t.telefone, "contato": t.contato, "email": t.email, "ativo": t.ativo}|tojson }})'>✏️</button>
+            <form method="post" action="{{ url_for('cadastro.transportadora_excluir', tid=t.id) }}" style="display:inline;" onsubmit="return confirm('Inativar transportadora {{ t.nome }}?');"><button class="btn btn-danger btn-sm">🗑️</button></form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ empty_state('Nenhuma transportadora encontrada', 'Limpe o filtro ou cadastre uma nova transportadora.', 'Limpar', url_for('cadastro.transportadoras')) }}
+  {% endif %}
+</div>
+
+<div class="fm-modal-backdrop" id="transpModal">
+  <div class="fm-modal">
+    <div class="fm-modal-head"><h3 style="margin:0;" id="trTitle">Nova Transportadora</h3><button type="button" class="btn btn-outline btn-sm" data-modal-close>✕</button></div>
+    <form method="post" class="fm-grid fm-cols-2">
+      <input type="hidden" name="id" id="tr_id">
+      <div class="fm-field"><label>Código</label><input type="text" name="codigo" id="tr_cod" class="fm-input" placeholder="Auto"></div>
+      <div class="fm-field"><label>Ativa</label><select name="ativo" id="tr_ativo" class="fm-select"><option value="1">Ativa</option><option value="0">Inativa</option></select></div>
+      <div class="fm-field" style="grid-column:span 2;"><label>Razão Social / Nome *</label><input type="text" name="nome" id="tr_nome" class="fm-input" required></div>
+      <div class="fm-field"><label>CNPJ</label><input type="text" name="cnpj" id="tr_cnpj" class="fm-input"></div>
+      <div class="fm-field"><label>Telefone</label><input type="text" name="telefone" id="tr_tel" class="fm-input"></div>
+      <div class="fm-field"><label>Contato</label><input type="text" name="contato" id="tr_cont" class="fm-input"></div>
+      <div class="fm-field"><label>E-mail</label><input type="email" name="email" id="tr_email" class="fm-input"></div>
+      <div style="grid-column:span 2;display:flex;justify-content:flex-end;gap:8px;"><button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button><button type="submit" class="btn btn-primary">💾 Salvar</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function openTranspModal(t) {
+  document.getElementById('trTitle').textContent = t ? 'Editar Transportadora' : 'Nova Transportadora';
+  document.getElementById('tr_id').value = t ? t.id : '';
+  document.getElementById('tr_cod').value = t ? t.codigo : '';
+  document.getElementById('tr_nome').value = t ? t.nome : '';
+  document.getElementById('tr_cnpj').value = t ? (t.cnpj||'') : '';
+  document.getElementById('tr_tel').value = t ? (t.telefone||'') : '';
+  document.getElementById('tr_cont').value = t ? (t.contato||'') : '';
+  document.getElementById('tr_email').value = t ? (t.email||'') : '';
+  document.getElementById('tr_ativo').value = (!t || t.ativo) ? '1' : '0';
+  document.getElementById('transpModal').classList.add('open');
+}
+</script>
+{% endblock %}

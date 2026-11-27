@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, help_tip, empty_state %}
+{% block title %}SAC — Atendimento e Ocorrências{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">🎧 SAC — Atendimento e Ocorrências</h1>
+  <a href="{{ url_for('relatorios.relatorio_sac') }}" class="btn btn-outline">📊 Relatório de SAC</a>
+</div>
+
+{{ guide_card(
+  'sac_atendimento',
+  'Atendimento SAC',
+  'Registre reclamações, pedidos de reagendamento, confirmação de endereço ou acareações vinculados diretamente a uma entrega.',
+  [
+    'Bipe ou digite o Código de Barras, Código da Entrega ou Chave da encomenda.',
+    'Selecione o Motivo e a Prioridade do atendimento.',
+    'Acompanhe e finalize a tratativa na lista abaixo.'
+  ]
+) }}
+
+<div class="fm-grid fm-cols-3">
+  <div class="fm-card">
+    <div class="fm-card-title">➕ Abrir Novo Protocolo SAC</div>
+    <form method="post" class="fm-grid">
+      <input type="hidden" name="action" value="create">
+      <div class="fm-field">
+        <label>Cód. Barras / Entrega / Chave {{ help_tip('Vínculo da Entrega', 'Você pode informar o Código de Barras (ex.: FM000100003BR), o Código numérico da Entrega ou a Chave do cliente.') }}</label>
+        <input type="text" name="codigo_busca" class="fm-input" value="{{ prefill_codigo }}" placeholder="Ex.: FM000100003BR" data-autofocus required>
+      </div>
+      <div class="fm-field">
+        <label>Motivo da Ocorrência</label>
+        <select name="motivo" class="fm-select" required>
+          <option value="Reagendamento de Entrega">Reagendamento de Entrega</option>
+          <option value="Confirmação de Endereço">Confirmação de Endereço</option>
+          <option value="Atraso na Entrega">Atraso na Entrega</option>
+          <option value="Solicitação de Comprovante / AR">Solicitação de Comprovante / AR</option>
+          <option value="Avaria / Extravio">Avaria / Extravio</option>
+          <option value="Outros">Outros</option>
+        </select>
+      </div>
+      <div class="fm-field">
+        <label>Prioridade</label>
+        <select name="prioridade" class="fm-select">
+          <option value="BAIXA">Baixa</option>
+          <option value="MEDIA" selected>Média</option>
+          <option value="ALTA">Alta</option>
+        </select>
+      </div>
+      <div class="fm-field">
+        <label>Descrição do Contato</label>
+        <textarea name="descricao" rows="3" class="fm-textarea" placeholder="Descreva o que foi solicitado pelo cliente ou destinatário..."></textarea>
+      </div>
+      <button type="submit" class="btn btn-primary">Registrar Protocolo SAC</button>
+    </form>
+  </div>
+
+  <div class="fm-card" style="grid-column:span 2;">
+    <div class="fm-card-title">
+      <span>📋 Chamados Registrados ({{ ocorrencias|length }})</span>
+      <form method="get" style="display:flex;gap:8px;flex-wrap:wrap;">
+        <input type="text" name="q" value="{{ q }}" class="fm-input" style="width:190px;" placeholder="Protocolo, código, motivo...">
+        <select name="status" class="fm-select" style="width:140px;">
+          <option value="">Todos Status</option>
+          <option value="ABERTO" {% if status_f=='ABERTO' %}selected{% endif %}>Aberto</option>
+          <option value="EM_ANALISE" {% if status_f=='EM_ANALISE' %}selected{% endif %}>Em Análise</option>
+          <option value="RESOLVIDO" {% if status_f=='RESOLVIDO' %}selected{% endif %}>Resolvido</option>
+        </select>
+        <button type="submit" class="btn btn-outline btn-sm">Atualizar</button>
+      </form>
+    </div>
+
+    {% if ocorrencias %}
+    <div class="fm-table-wrap">
+      <table class="fm-table">
+        <thead>
+          <tr>
+            <th>Protocolo</th>
+            <th>Entrega</th>
+            <th>Motivo / Descrição</th>
+            <th>Prioridade</th>
+            <th>Status</th>
+            <th>Tratativa</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for o in ocorrencias %}
+          <tr>
+            <td><strong>{{ o.protocolo }}</strong><br><small style="color:var(--fm-muted);">{{ o.created_at.strftime('%d/%m/%Y %H:%M') }}</small></td>
+            <td>
+              <a href="{{ url_for('consulta.entrega_detalhe', eid=o.entrega_id) }}"><strong>{{ o.entrega.codigo_barras }}</strong></a><br>
+              <small>{{ o.cliente.nome if o.cliente else '-' }}</small>
+            </td>
+            <td><strong>{{ o.motivo }}</strong><br><small>{{ o.descricao }}</small></td>
+            <td>
+              <span class="badge {% if o.prioridade=='ALTA' %}badge-danger{% elif o.prioridade=='MEDIA' %}badge-warning{% else %}badge-secondary{% endif %}">{{ o.prioridade }}</span>
+            </td>
+            <td>
+              <span class="badge {% if o.status=='RESOLVIDO' %}badge-success{% elif o.status=='EM_ANALISE' %}badge-info{% else %}badge-orange{% endif %}">{{ o.status }}</span>
+            </td>
+            <td>
+              <form method="post" style="display:flex;gap:4px;align-items:center;">
+                <input type="hidden" name="action" value="update">
+                <input type="hidden" name="occ_id" value="{{ o.id }}">
+                <select name="status" class="fm-select" style="width:115px;padding:3px 6px;font-size:12px;">
+                  <option value="ABERTO" {% if o.status=='ABERTO' %}selected{% endif %}>Aberto</option>
+                  <option value="EM_ANALISE" {% if o.status=='EM_ANALISE' %}selected{% endif %}>Em Análise</option>
+                  <option value="RESOLVIDO" {% if o.status=='RESOLVIDO' %}selected{% endif %}>Resolvido</option>
+                </select>
+                <input type="text" name="tratativa" value="{{ o.tratativa }}" class="fm-input" style="width:140px;padding:3px 6px;font-size:12px;" placeholder="Tratativa...">
+                <button type="submit" class="btn btn-primary btn-sm">Salvar</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      {{ empty_state('Nenhuma ocorrência SAC encontrada', 'Ajuste os filtros de status ou registre um novo protocolo ao lado.') }}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, empty_state %}
+{% block title %}{{ report.title }}{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">🏍️ {{ report.title }}</h1>
+  <div style="display:flex;gap:8px;" class="no-print">
+    <a href="{{ url_for('relatorios.entregadores', tipo=tipo, export='csv', **params) }}" class="btn btn-outline">📊 Exportar CSV</a>
+    <button type="button" class="btn btn-dark" onclick="window.print()">🖨️ Imprimir</button>
+  </div>
+</div>
+
+<div class="fm-card no-print" style="padding:10px 14px;">
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a href="{{ url_for('relatorios.entregadores', tipo='pendencias') }}" class="btn btn-sm {% if tipo=='pendencias' %}btn-primary{% else %}btn-outline{% endif %}">Pendências</a>
+    <a href="{{ url_for('relatorios.entregadores', tipo='pendencias_cliente_produto') }}" class="btn btn-sm {% if tipo=='pendencias_cliente_produto' %}btn-primary{% else %}btn-outline{% endif %}">Pendências Cliente/Produto</a>
+  </div>
+</div>
+
+{{ guide_card('rel_entreg', 'Pendências de Entregadores', 'Identifique encomendas ainda não finalizadas sob responsabilidade dos entregadores.', ['Ajuste os filtros de Distribuidor, Entregador/Cliente/Produto e datas e clique em Visualiza.']) }}
+
+<div class="fm-card no-print">
+  <form method="get" class="fm-grid fm-cols-5" style="align-items:end;">
+    <div class="fm-field">
+      <label>Distribuidor</label>
+      <select name="distribuidor_id" class="fm-select"><option value="">Todos</option>{% for d in distribuidores %}<option value="{{ d.id }}" {% if params.get('distribuidor_id')==d.id|string %}selected{% endif %}>{{ d.nome }}</option>{% endfor %}</select>
+    </div>
+
+    {% if tipo == 'pendencias' %}
+    <div class="fm-field">
+      <label>Entregador</label>
+      <select name="entregador_id" class="fm-select"><option value="">Todos</option>{% for e in entregadores %}<option value="{{ e.id }}" {% if params.get('entregador_id')==e.id|string %}selected{% endif %}>{{ e.nome }}</option>{% endfor %}</select>
+    </div>
+    <div class="fm-field"><label>Data Inicial</label><input type="date" name="dt_inicial" value="{{ params.get('dt_inicial','') }}" class="fm-input"></div>
+    <div class="fm-field"><label>Data Final</label><input type="date" name="dt_final" value="{{ params.get('dt_final','') }}" class="fm-input"></div>
+    {% else %}
+    <div class="fm-field">
+      <label>Cliente</label>
+      <select name="cliente_id" class="fm-select"><option value="">Todos</option>{% for c in clientes %}<option value="{{ c.id }}" {% if params.get('cliente_id')==c.id|string %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}</select>
+    </div>
+    <div class="fm-field">
+      <label>Produto</label>
+      <select name="produto_id" class="fm-select"><option value="">Todos</option>{% for p in produtos %}<option value="{{ p.id }}" {% if params.get('produto_id')==p.id|string %}selected{% endif %}>{{ p.nome }}</option>{% endfor %}</select>
+    </div>
+    <div class="fm-field"><label>Coletado entre (Início)</label><input type="date" name="coletado_ini" value="{{ params.get('coletado_ini','') }}" class="fm-input"></div>
+    <div class="fm-field"><label>Coletado entre (Fim)</label><input type="date" name="coletado_fim" value="{{ params.get('coletado_fim','') }}" class="fm-input"></div>
+    <div class="fm-field"><label>Vencimento entre (Início)</label><input type="date" name="vencimento_ini" value="{{ params.get('vencimento_ini','') }}" class="fm-input"></div>
+    <div class="fm-field"><label>Vencimento entre (Fim)</label><input type="date" name="vencimento_fim" value="{{ params.get('vencimento_fim','') }}" class="fm-input"></div>
+    {% endif %}
+
+    <div><button type="submit" class="btn btn-primary">👁️ Visualiza</button></div>
+  </form>
+</div>
+
+<div class="fm-card">
+  <div class="fm-card-title">Pendências Encontradas ({{ report.total_registros }})</div>
+  {% if report.rows %}
+  <div class="fm-table-wrap">
+    <table class="fm-table">
+      <thead><tr>{% for col in report.columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for r in report.rows %}
+        <tr>
+          {% for col in report.columns %}
+          <td>
+            {% if col == 'Cód. Barras' %}<a href="{{ url_for('consulta.entrega_detalhe', eid=r._id) }}"><strong>{{ r[col] }}</strong></a>
+            {% else %}{{ r[col] }}{% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}{{ empty_state('Nenhuma pendência encontrada', 'Ótima notícia ou filtro restritivo! Limpe os filtros para visualizar todas as pendências em aberto.', 'Limpar Filtros', url_for('relatorios.entregadores', tipo=tipo)) }}{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, status_badge, empty_state %}
+{% block title %}Cadastro de Entregas{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">📬 Cadastro de Entregas</h1>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a href="{{ url_for('cadastro.entrega_nova') }}" class="btn btn-primary">➕ Nova Entrega (Completa)</a>
+    <a href="{{ url_for('cadastro.entrega_somente_codigo') }}" class="btn btn-outline">⚡ Somente Código</a>
+    <a href="{{ url_for('cadastro.entrega_insumos') }}" class="btn btn-outline">📦 Entregas (Insumos)</a>
+  </div>
+</div>
+
+{{ guide_card('cad_entregas', 'Cadastro de Entregas', 'Gerencie as entregas recém-cadastradas ou escolha um dos 3 modos de lançamento no topo.', ['Completa: preenche dados do cliente, produto, edição, endereço e NF.', 'Somente Código: lançamento ultrarrápido de vários códigos de barras.', 'Insumos: envio de materiais operacionais com baixa automática no estoque.']) }}
+
+<div class="fm-card">
+  <form method="get" class="fm-grid fm-cols-4" style="align-items:end;">
+    <div class="fm-field" style="grid-column:span 2;">
+      <label>Busca Rápida (Cód. Entrega, Cód. Barras, Chave ou Destinatário)</label>
+      <input type="text" name="q" value="{{ q }}" class="fm-input" placeholder="Digite ou bipe o código..." data-autofocus>
+    </div>
+    <div class="fm-field">
+      <label>Cliente</label>
+      <select name="cliente_id" class="fm-select">
+        <option value="">Todos os Clientes</option>
+        {% for c in clientes %}<option value="{{ c.id }}" {% if cliente_id==c.id %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}
+      </select>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button type="submit" class="btn btn-dark">🔍 Atualizar</button>
+      <a href="{{ url_for('cadastro.entregas') }}" class="btn btn-outline">Limpar</a>
+    </div>
+  </form>
+</div>
+
+<div class="fm-card">
+  {% if entregas %}
+  <div class="fm-table-wrap">
+    <table class="fm-table">
+      <thead>
+        <tr>
+          <th>Cód. Entrega</th>
+          <th>Cód. Barras</th>
+          <th>Cliente / Produto</th>
+          <th>Destinatário</th>
+          <th>Roteiro</th>
+          <th>Dt. Mov.</th>
+          <th>Situação</th>
+          <th style="text-align:right;">Ação</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in entregas %}
+        <tr>
+          <td><strong>{{ e.codigo_entrega }}</strong></td>
+          <td><a href="{{ url_for('consulta.entrega_detalhe', eid=e.id) }}"><strong>{{ e.codigo_barras }}</strong></a></td>
+          <td>{{ e.cliente.nome if e.cliente else '-' }}<br><small style="color:var(--fm-muted);">{{ e.produto.nome if e.produto else ('Insumo' if e.eh_insumo else '-') }}</small></td>
+          <td>{{ e.destinatario_nome or '-' }}<br><small style="color:var(--fm-muted);">{{ e.cidade }}/{{ e.estado }}</small></td>
+          <td><span class="badge badge-secondary">{{ e.roteiro or '-' }}</span></td>
+          <td>{{ e.data_movimento.strftime('%d/%m/%Y') }}</td>
+          <td>{{ status_badge(e.status_codigo, e.status_label) }}</td>
+          <td style="text-align:right;">
+            <a href="{{ url_for('consulta.entrega_detalhe', eid=e.id) }}" class="btn btn-outline btn-sm">🔍 Detalhes</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ empty_state('Nenhuma entrega encontrada', 'Ajuste a busca ou cadastre uma nova entrega.', 'Nova Entrega Completa', url_for('cadastro.entrega_nova')) }}
+  {% endif %}
+</div>
+{% endblock %}

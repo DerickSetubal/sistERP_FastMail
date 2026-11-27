@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card %}
+{% block title %}Etiqueta Expedição{% endblock %}
+{% block content %}
+<div class="fm-page-head no-print">
+  <h1 class="fm-page-title">📦 Etiqueta de Expedição (Volumes)</h1>
+  {% if etiquetas %}<button type="button" class="btn btn-dark" onclick="window.print()">🖨️ Imprimir ({{ etiquetas|length }})</button>{% endif %}
+</div>
+
+{{ guide_card('rel_etiq_exp', 'Etiqueta de Expedição', 'Gere etiquetas de expedição numeradas por volume (ex.: 1/3, 2/3, 3/3) para despacho com Transportadora ou Distribuidor.', ['Informe o Código de Barras (opcionalmente vinculado a uma entrega existente), Peso, Volumes, Distribuidor e Transportadora.', 'Clique em Gerar Etiqueta.']) }}
+
+<div class="fm-card no-print">
+  <form method="post" class="fm-grid fm-cols-6" style="align-items:end;">
+    <div class="fm-field" style="grid-column:span 2;">
+      <label>Código de Barras</label>
+      <input type="text" name="codigo_barras" value="{{ form_data.codigo_barras }}" class="fm-input" placeholder="Ex.: FM000100004BR" data-autofocus>
+    </div>
+    <div class="fm-field"><label>Peso (kg)</label><input type="text" name="peso" value="{{ form_data.peso }}" class="fm-input"></div>
+    <div class="fm-field"><label>Volumes</label><input type="number" name="volumes" value="{{ form_data.volumes }}" class="fm-input" min="1" max="200"></div>
+    <div class="fm-field"><label>Distribuidor</label><select name="distribuidor_id" class="fm-select"><option value="">Automático</option>{% for d in distribuidores %}<option value="{{ d.id }}" {% if form_data.distribuidor_id==d.id|string %}selected{% endif %}>{{ d.nome }}</option>{% endfor %}</select></div>
+    <div class="fm-field"><label>Transportadora</label><select name="transportadora_id" class="fm-select"><option value="">Automático</option>{% for t in transportadoras %}<option value="{{ t.id }}" {% if form_data.transportadora_id==t.id|string %}selected{% endif %}>{{ t.nome }}</option>{% endfor %}</select></div>
+    <div style="grid-column:span 6;display:flex;justify-content:flex-end;">
+      <button type="submit" class="btn btn-primary btn-lg">🏷️ Gerar Etiqueta</button>
+    </div>
+  </form>
+</div>
+
+{% if etiquetas %}
+<div class="ar-grid">
+  {% for e in etiquetas %}
+  <div class="ar-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1e293b;padding-bottom:6px;margin-bottom:8px;">
+      <strong style="font-size:15px;">FAST MAIL — EXPEDIÇÃO</strong>
+      <span class="badge badge-dark" style="font-size:13px;">Volume {{ e.volume }}</span>
+    </div>
+    <div style="font-size:13px;line-height:1.55;">
+      <div><strong>Distribuidor:</strong> {{ e.distribuidor }}</div>
+      <div><strong>Transportadora:</strong> {{ e.transportadora }}</div>
+      <div><strong>Destino:</strong> {{ e.destinatario }} ({{ e.cidade_uf }})</div>
+      <div><strong>Peso Declarado:</strong> {{ e.peso }}</div>
+    </div>
+    <div style="margin-top:10px;">{{ e.barcode_svg }}</div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

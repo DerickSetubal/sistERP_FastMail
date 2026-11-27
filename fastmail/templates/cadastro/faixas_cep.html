@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, help_tip, empty_state %}
+{% block title %}Faixas de CEP{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">🗺️ Faixas de CEP (Tabelas de Roteiro)</h1>
+  <button type="button" class="btn btn-primary" onclick="openFaixaModal()">➕ Nova Faixa de CEP</button>
+</div>
+
+{{ guide_card('cad_faixas', 'Faixas de CEP', 'Cada Faixa agrupa intervalos de CEP (CEP Inicial até CEP Final) associando Roteiro, Cidade/UF, Região, Distribuidor e Prazo SLA.', ['Clique em "Intervalos / Roteiros" na linha da faixa para cadastrar ou editar intervalos de CEP.', 'Use o botão Exportar CSV para baixar a tabela de roteiros em Excel.']) }}
+
+<div class="fm-card">
+  <form method="get" class="fm-grid fm-cols-4" style="align-items:end;">
+    <div class="fm-field"><label>Código</label><input type="text" name="codigo" value="{{ filtro.codigo }}" class="fm-input"></div>
+    <div class="fm-field" style="grid-column:span 2;"><label>Faixa {{ help_tip('Faixa', 'Tabela de cobertura de CEPs (ex.: PADRAO). Vinculada aos Produtos.') }}</label><input type="text" name="faixa" value="{{ filtro.faixa }}" class="fm-input"></div>
+    <div style="display:flex;gap:8px;"><button type="submit" class="btn btn-dark">🔍 Atualizar</button><a href="{{ url_for('cadastro.faixas_cep') }}" class="btn btn-outline">Limpar</a></div>
+  </form>
+</div>
+
+<div class="fm-card">
+  {% if faixas %}
+  <div class="fm-table-wrap">
+    <table class="fm-table">
+      <thead><tr><th>Código</th><th>Faixa de CEP</th><th>Descrição</th><th>Intervalos</th><th style="text-align:right;">Ações</th></tr></thead>
+      <tbody>
+        {% for f in faixas %}
+        <tr>
+          <td><strong>{{ f.codigo }}</strong></td>
+          <td><strong>{{ f.nome }}</strong></td>
+          <td>{{ f.descricao or '-' }}</td>
+          <td><span class="badge badge-info">{{ f.itens|length }} faixa(s)</span></td>
+          <td style="text-align:right;white-space:nowrap;">
+            <a href="{{ url_for('cadastro.faixa_cep_itens', fid=f.id) }}" class="btn btn-primary btn-sm">📋 Intervalos / Roteiros</a>
+            <a href="{{ url_for('cadastro.faixa_cep_exportar', fid=f.id) }}" class="btn btn-outline btn-sm">📊 Exportar CSV</a>
+            <button type="button" class="btn btn-secondary btn-sm" onclick='openFaixaModal({{ {"id": f.id, "codigo": f.codigo, "nome": f.nome, "descricao": f.descricao, "ativo": f.ativo}|tojson }})'>✏️</button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ empty_state('Nenhuma faixa encontrada', 'Crie uma nova Faixa de CEP para definir roteiros de entrega.') }}
+  {% endif %}
+</div>
+
+<div class="fm-modal-backdrop" id="faixaModal">
+  <div class="fm-modal">
+    <div class="fm-modal-head"><h3 style="margin:0;" id="faixaTitle">Nova Faixa de CEP</h3><button type="button" class="btn btn-outline btn-sm" data-modal-close>✕</button></div>
+    <form method="post" class="fm-grid fm-cols-2">
+      <input type="hidden" name="id" id="fx_id">
+      <div class="fm-field"><label>Código</label><input type="text" name="codigo" id="fx_cod" class="fm-input" placeholder="Auto"></div>
+      <div class="fm-field"><label>Nome da Faixa *</label><input type="text" name="nome" id="fx_nome" class="fm-input" required></div>
+      <div class="fm-field" style="grid-column:span 2;"><label>Descrição</label><input type="text" name="descricao" id="fx_desc" class="fm-input"></div>
+      <div style="grid-column:span 2;display:flex;justify-content:flex-end;gap:8px;"><button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button><button type="submit" class="btn btn-primary">💾 Salvar</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function openFaixaModal(f) {
+  document.getElementById('faixaTitle').textContent = f ? 'Editar Faixa' : 'Nova Faixa de CEP';
+  document.getElementById('fx_id').value = f ? f.id : '';
+  document.getElementById('fx_cod').value = f ? f.codigo : '';
+  document.getElementById('fx_nome').value = f ? f.nome : '';
+  document.getElementById('fx_desc').value = f ? (f.descricao||'') : '';
+  document.getElementById('faixaModal').classList.add('open');
+}
+</script>
+{% endblock %}

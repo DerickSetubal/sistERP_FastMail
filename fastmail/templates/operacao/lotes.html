@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, help_tip, empty_state %}
+{% block title %}Processamento de Lotes{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">📚 Processamento de Lotes</h1>
+  <a href="{{ url_for('relatorios.movimentos', tipo='posicao_lotes') }}" class="btn btn-outline">📊 Posição de Lotes</a>
+</div>
+
+{{ guide_card('op_lotes', 'Processamento de Lotes', 'Crie lotes de Movimento ou Baixa, vincule encomendas por código de barras e acompanhe o fechamento.', ['Informe tipo, cliente e cole os códigos para criar já processado.', 'Use Fechar Lote após conferir todas as entregas vinculadas.']) }}
+
+<div class="fm-grid fm-cols-3">
+  <div class="fm-card">
+    <div class="fm-card-title">➕ Novo Lote {{ help_tip('Lote', 'Agrupador lógico de encomendas por remessa/movimento ou lote de baixa.') }}</div>
+    <form method="post" class="fm-grid">
+      <input type="hidden" name="action" value="create">
+      <div class="fm-field">
+        <label>Tipo do Lote</label>
+        <select name="tipo" class="fm-select">
+          <option value="MOVIMENTO">Movimento</option>
+          <option value="BAIXA">Baixa</option>
+        </select>
+      </div>
+      <div class="fm-field"><label>Cliente</label><select name="cliente_id" class="fm-select"><option value="">Diversos</option>{% for c in clientes %}<option value="{{ c.id }}">{{ c.nome }}</option>{% endfor %}</select></div>
+      <div class="fm-field"><label>Distribuidor</label><select name="distribuidor_id" class="fm-select"><option value="">Padrão</option>{% for d in distribuidores %}<option value="{{ d.id }}">{{ d.nome }}</option>{% endfor %}</select></div>
+      <div class="fm-field"><label>Observação</label><input type="text" name="observacao" class="fm-input"></div>
+      <div class="fm-field"><label>Códigos para vincular (opcional)</label><textarea name="codigos" rows="3" class="fm-textarea" placeholder="Um código por linha..."></textarea></div>
+      <button type="submit" class="btn btn-primary">Criar Lote</button>
+    </form>
+  </div>
+
+  <div class="fm-card" style="grid-column:span 2;">
+    <div class="fm-card-title">Lotes Registrados ({{ lotes|length }})</div>
+    {% if lotes %}
+    <div class="fm-table-wrap">
+      <table class="fm-table">
+        <thead><tr><th>Código</th><th>Tipo</th><th>Cliente / Dist.</th><th>Itens</th><th>Situação</th><th style="text-align:right;">Ações</th></tr></thead>
+        <tbody>
+          {% for lt in lotes %}
+          <tr>
+            <td><strong>{{ lt.codigo }}</strong><br><small style="color:var(--fm-muted);">{{ lt.created_at.strftime('%d/%m/%Y') }}</small></td>
+            <td><span class="badge badge-info">{{ lt.tipo }}</span></td>
+            <td>{{ lt.cliente.nome if lt.cliente else '-' }}<br><small>{{ lt.distribuidor.nome if lt.distribuidor else '-' }}</small></td>
+            <td><strong>{{ lt.entregas|length }}</strong></td>
+            <td>
+              <span class="badge {% if lt.situacao=='FECHADO' %}badge-success{% elif lt.situacao=='PROCESSADO' %}badge-primary{% else %}badge-warning{% endif %}">{{ lt.situacao }}</span>
+            </td>
+            <td style="text-align:right;white-space:nowrap;">
+              {% if lt.situacao != 'FECHADO' %}
+              <form method="post" style="display:inline-flex;gap:4px;">
+                <input type="hidden" name="action" value="processar">
+                <input type="hidden" name="lote_id" value="{{ lt.id }}">
+                <input type="text" name="codigos" class="fm-input" style="width:140px;padding:3px 6px;font-size:12px;" placeholder="Vincular código...">
+                <button type="submit" class="btn btn-outline btn-sm">Vincular</button>
+              </form>
+              <form method="post" style="display:inline;" onsubmit="return confirm('Fechar o lote {{ lt.codigo }}?');">
+                <input type="hidden" name="action" value="fechar">
+                <input type="hidden" name="lote_id" value="{{ lt.id }}">
+                <button type="submit" class="btn btn-success btn-sm">🔒 Fechar</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}{{ empty_state('Nenhum lote cadastrado', 'Crie um novo lote ao lado.') }}{% endif %}
+  </div>
+</div>
+{% endblock %}

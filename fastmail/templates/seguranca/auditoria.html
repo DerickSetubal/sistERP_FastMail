@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, empty_state %}
+{% block title %}Trilha de Auditoria{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">📜 Trilha de Auditoria (Audit Log)</h1>
+  <a href="{{ url_for('seguranca.usuarios') }}" class="btn btn-outline">👤 Usuários</a>
+</div>
+{{ guide_card('seg_auditoria', 'Trilha de Auditoria', 'Registro imutável de login, alterações cadastrais, coletas, baixas, cancelamentos e exclusões.', ['Filtre por Usuário, Entidade ou Ação para rastrear qualquer operação crítica.']) }}
+<div class="fm-card">
+  <form method="get" class="fm-grid fm-cols-4" style="align-items:end;">
+    <div class="fm-field"><label>Usuário</label><input type="text" name="usuario" value="{{ filtro.usuario }}" class="fm-input"></div>
+    <div class="fm-field">
+      <label>Entidade</label>
+      <select name="entidade" class="fm-select">
+        <option value="">Todas</option>
+        {% for e in entidades %}<option value="{{ e }}" {% if filtro.entidade==e %}selected{% endif %}>{{ e }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="fm-field"><label>Ação</label><input type="text" name="acao" value="{{ filtro.acao }}" class="fm-input" placeholder="Ex.: CANCELAR, LOGIN..."></div>
+    <div style="display:flex;gap:8px;"><button type="submit" class="btn btn-dark">🔍 Atualizar</button><a href="{{ url_for('seguranca.auditoria') }}" class="btn btn-outline">Limpar</a></div>
+  </form>
+</div>
+<div class="fm-card">
+  {% if logs %}
+  <div class="fm-table-wrap">
+    <table class="fm-table">
+      <thead><tr><th>Data / Hora</th><th>Usuário</th><th>Ação</th><th>Entidade</th><th>Resumo</th><th>IP</th></tr></thead>
+      <tbody>
+        {% for l in logs %}
+        <tr>
+          <td><small>{{ l.created_at.strftime('%d/%m/%Y %H:%M:%S') }}</small></td>
+          <td><strong>{{ l.usuario_nome }}</strong></td>
+          <td><code>{{ l.acao }}</code></td>
+          <td>{{ l.entidade }} {% if l.entidade_id %}#{{ l.entidade_id }}{% endif %}</td>
+          <td>{{ l.resumo }}</td>
+          <td><small>{{ l.ip_origem or '-' }}</small></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}{{ empty_state('Nenhum registro de auditoria encontrado', 'Tente limpar os filtros.') }}{% endif %}
+</div>
+{% endblock %}

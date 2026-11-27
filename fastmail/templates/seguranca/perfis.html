@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card %}
+{% block title %}Perfis de Acesso{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">🛡️ Perfis de Acesso</h1>
+  <a href="{{ url_for('seguranca.usuarios') }}" class="btn btn-outline">← Voltar para Usuários</a>
+</div>
+{{ guide_card('seg_perfis', 'Perfis e Permissões', 'Veja os perfis disponíveis no Fast Mail e suas permissões por módulo.', ['Atribua o perfil adequado ao cadastrar cada usuário.']) }}
+<div class="fm-card">
+  <table class="fm-table">
+    <thead><tr><th>Perfil</th><th>Descrição</th><th>Módulos Liberados</th><th>Usuários</th></tr></thead>
+    <tbody>
+      {% for p in perfis %}
+      <tr>
+        <td><strong>{{ p.nome }}</strong></td>
+        <td>{{ p.descricao }}</td>
+        <td><code>{{ p.permissoes }}</code></td>
+        <td><span class="badge badge-info">{{ p.usuarios|length }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

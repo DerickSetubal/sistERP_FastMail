@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, help_tip %}
+{% block title %}Entregas (Somente Código){% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">⚡ Entregas (Somente Código)</h1>
+  <a href="{{ url_for('cadastro.entregas') }}" class="btn btn-outline">← Voltar às Entregas</a>
+</div>
+
+{{ guide_card(
+  'entrega_somente_codigo',
+  'Lançamento Somente Código',
+  'Cadastre dezenas de encomendas em segundos informando apenas os códigos de barras (útil para Pré Nota ou entrada expressa).',
+  [
+    'Selecione Cliente, Produto, Edição e Data de Movimento.',
+    'Bipe ou cole os códigos de barras separados por linha, vírgula ou ponto e vírgula.',
+    'Duplicados são ignorados automaticamente.'
+  ]
+) }}
+
+{% if resumo %}
+<div class="fm-flash fm-flash-success">
+  <span>✅ {{ resumo.criados }} entrega(s) criada(s). Duplicados removidos: {{ resumo.duplicates_removed }}.
+  {% if resumo.existentes %}Já existentes ignorados: {{ resumo.existentes|join(', ') }}{% endif %}</span>
+</div>
+{% endif %}
+
+<div class="fm-card">
+  <form method="post" class="fm-grid">
+    <div class="fm-grid fm-cols-4">
+      <div class="fm-field">
+        <label>Cliente</label>
+        <select name="cliente_id" class="fm-select">
+          <option value="">Selecione...</option>
+          {% for c in clientes %}<option value="{{ c.id }}">{{ c.nome }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="fm-field">
+        <label>Produto</label>
+        <select name="produto_id" class="fm-select">
+          <option value="">Selecione...</option>
+          {% for p in produtos %}<option value="{{ p.id }}">{{ p.nome }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="fm-field">
+        <label>Edição</label>
+        <select name="edicao_id" class="fm-select">
+          <option value="">Selecione...</option>
+          {% for ed in edicoes %}<option value="{{ ed.id }}">{{ ed.nome }} ({{ ed.codigo }})</option>{% endfor %}
+        </select>
+      </div>
+      <div class="fm-field">
+        <label>Data Movimento</label>
+        <input type="date" name="data_movimento" value="{{ hoje }}" class="fm-input" required>
+      </div>
+    </div>
+
+    <div class="fm-field">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+        <input type="checkbox" name="pre_nota" value="1" checked>
+        <span>Gravar como <strong>Pré Nota</strong> {{ help_tip('Pré Nota', 'Permite iniciar coleta e rastreio antes da importação completa dos endereços.') }}</span>
+      </label>
+    </div>
+
+    <div class="fm-field">
+      <label>Códigos de Barras (um por linha, vírgula ou ;)</label>
+      <textarea name="codigos" rows="6" class="fm-textarea fm-input-barcode" placeholder="FM000200001BR&#10;FM000200002BR&#10;FM000200003BR" data-autofocus required></textarea>
+    </div>
+
+    <div>
+      <button type="submit" class="btn btn-primary btn-lg">🚀 Processar Códigos</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

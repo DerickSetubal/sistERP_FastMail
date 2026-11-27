@@ -1,0 +1,80 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from flask import Flask, render_template
+
+from config import Config
+from fastmail.blueprints import get_active_distribuidor
+from fastmail.blueprints.auth import auth_bp
+from fastmail.blueprints.cadastro import cadastro_bp
+from fastmail.blueprints.consulta import consulta_bp
+from fastmail.blueprints.main import main_bp
+from fastmail.blueprints.operacao import operacao_bp
+from fastmail.blueprints.relatorios import relatorios_bp
+from fastmail.blueprints.seguranca import seguranca_bp
+from fastmail.extensions import db, login_manager
+from fastmail.models import Distribuidor, Usuario
+from fastmail.seed import seed_database
+from fastmail.services.audit import get_status_meta
+from fastmail.services.barcode import render_barcode_svg
+
+
+def create_app(config_class: type[Config] = Config) -> Flask:
+    app = Flask(__name__)
+    app.config.from_object(config_class)
+
+    # Garante que a pasta instance exista para SQLite em desenvolvimento
+    Path(app.instance_path).mkdir(parents=True, exist_ok=True)
+
+    db.init_app(app)
+    login_manager.init_app(app)
+
+    @login_manager.user_loader
+    def load_user(user_id: str):
+        if user_id and user_id.isdigit():
+            return db.session.get(Usuario, int(user_id))
+        return None
+
+    # Blueprints
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(main_bp)
+    app.register_blueprint(cadastro_bp)
+    app.register_blueprint(operacao_bp)
+    app.register_blueprint(consulta_bp)
+    app.register_blueprint(relatorios_bp)
+    app.register_blueprint(seguranca_bp)
+
+    app.jinja_env.globals["get_status_meta"] = get_status_meta
+    app.jinja_env.globals["render_barcode_svg"] = render_barcode_svg
+
+    @app.context_processor
+    def inject_globals():
+        active_dist = get_active_distribuidor()
+        distribuidores_nav = Distribuidor.query.filter_by(ativo=True).order_by(Distribuidor.nome.asc()).all()
+        return {
+            "active_distribuidor": active_dist,
+            "distribuidores_nav": distribuidores_nav,
+            "company_name": app.config.get("COMPANY_NAME", "Fast Mail"),
+        }
+
+    @app.errorhandler(403)
+    def forbidden(e):
+        return render_template("errors/403.html"), 403
+
+    @app.errorhandler(404)
+    def not_found(e):
+        return render_template("errors/404.html"), 404
+
+    with app.app_context():
+        db.create_all()
+        seed_database(include_demo=app.config.get("SEED_DEMO_DATA", False))
+
+    @app.cli.command("init-db")
+    def init_db_cmd():
+        """Cria todas as tabelas e inicializa acesso administrativo."""
+        db.create_all()
+        seed_database(include_demo=app.config.get("SEED_DEMO_DATA", False))
+        print("Banco de dados inicializado com sucesso.")
+
+    return app

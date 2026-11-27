@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, status_badge, empty_state %}
+{% block title %}Entregas (Insumos){% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">📦 Entregas (Insumos)</h1>
+  <a href="{{ url_for('cadastro.insumos') }}" class="btn btn-outline">📋 Gerenciar Estoque de Insumos</a>
+</div>
+
+{{ guide_card('entrega_insumos', 'Entregas de Insumos', 'Envie envelopes, etiquetas, lacres ou kits operacionais para clientes ou distribuidores com baixa automática no estoque.', ['Selecione o Insumo e a quantidade.', 'Informe o destinatário/distribuidor e grave a entrega.']) }}
+
+<div class="fm-grid fm-cols-3">
+  <div class="fm-card">
+    <div class="fm-card-title">➕ Nova Entrega de Insumo</div>
+    <form method="post" class="fm-grid">
+      <div class="fm-field">
+        <label>Insumo *</label>
+        <select name="insumo_id" class="fm-select" required>
+          {% for i in insumos %}<option value="{{ i.id }}">{{ i.nome }} (Estoque: {{ i.estoque_atual }} {{ i.unidade }})</option>{% endfor %}
+        </select>
+      </div>
+      <div class="fm-field">
+        <label>Quantidade *</label>
+        <input type="number" name="quantidade" class="fm-input" value="10" min="1" required>
+      </div>
+      <div class="fm-field">
+        <label>Cliente Destino</label>
+        <select name="cliente_id" class="fm-select">
+          <option value="">Uso Interno / Distribuidor</option>
+          {% for c in clientes %}<option value="{{ c.id }}">{{ c.nome }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="fm-field">
+        <label>Distribuidor</label>
+        <select name="distribuidor_id" class="fm-select">
+          {% for d in distribuidores %}<option value="{{ d.id }}">{{ d.nome }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="fm-field">
+        <label>Destinatário / Responsável</label>
+        <input type="text" name="destinatario_nome" class="fm-input" placeholder="Ex.: Almoxarifado Salvador">
+      </div>
+      <div class="fm-grid fm-cols-2">
+        <div class="fm-field"><label>Cidade</label><input type="text" name="cidade" class="fm-input"></div>
+        <div class="fm-field"><label>UF</label><select name="estado" class="fm-select">{% for u in ufs %}<option value="{{ u }}" {% if u=='BA' %}selected{% endif %}>{{ u }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="fm-field">
+        <label>Cód. Barras (opcional)</label>
+        <input type="text" name="codigo_barras" class="fm-input" placeholder="Auto se vazio">
+      </div>
+      <button type="submit" class="btn btn-primary">Registrar Entrega de Insumo</button>
+    </form>
+  </div>
+
+  <div class="fm-card" style="grid-column:span 2;">
+    <div class="fm-card-title">Últimas Entregas de Insumos</div>
+    {% if entregas_insumos %}
+    <div class="fm-table-wrap">
+      <table class="fm-table">
+        <thead><tr><th>Cód. Barras</th><th>Insumo</th><th>Qtd</th><th>Destinatário</th><th>Situação</th></tr></thead>
+        <tbody>
+          {% for e in entregas_insumos %}
+          <tr>
+            <td><a href="{{ url_for('consulta.entrega_detalhe', eid=e.id) }}"><strong>{{ e.codigo_barras }}</strong></a></td>
+            <td>{{ e.insumo.nome if e.insumo else '-' }}</td>
+            <td><strong>{{ e.quantidade }}</strong></td>
+            <td>{{ e.destinatario_nome }}</td>
+            <td>{{ status_badge(e.status_codigo, e.status_label) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      {{ empty_state('Nenhuma entrega de insumo registrada', 'Utilize o formulário ao lado para enviar materiais e atualizar o estoque.') }}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

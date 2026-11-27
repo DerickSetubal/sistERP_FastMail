@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, status_badge, empty_state %}
+{% block title %}Atribuição de Postagem de AR{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">✉️ Atribuição de Postagem de AR</h1>
+</div>
+
+{{ guide_card('op_postagem_ar', 'Atribuição de Postagem de AR', 'Vincule o código de registro postal / AR físico à entrega correspondente no sistema.', ['Bipe o Código de Barras ou Chave da entrega.', 'Bipe ou digite o Código de Postagem AR e confirme.']) }}
+
+<div class="fm-grid fm-cols-3">
+  <div class="fm-card">
+    <div class="fm-card-title">🔗 Vincular Postagem / AR</div>
+    <form method="post" class="fm-grid">
+      <div class="fm-field"><label>Cód. Barras / Entrega / Chave *</label><input type="text" name="codigo_entrega" class="fm-input fm-input-barcode" placeholder="Ex.: FM000100005BR" data-autofocus required></div>
+      <div class="fm-field"><label>Código de Postagem / AR *</label><input type="text" name="codigo_postagem_ar" class="fm-input" placeholder="Ex.: AR900100005BR" required></div>
+      <div class="fm-field"><label>Data da Postagem</label><input type="date" name="data_postagem" value="{{ hoje }}" class="fm-input"></div>
+      <button type="submit" class="btn btn-primary btn-lg">Vincular AR à Entrega</button>
+    </form>
+  </div>
+  <div class="fm-card" style="grid-column:span 2;">
+    <div class="fm-card-title">Últimas Entregas com Postagem AR Atribuída</div>
+    {% if recentes %}
+    <div class="fm-table-wrap">
+      <table class="fm-table">
+        <thead><tr><th>Entrega</th><th>Código AR</th><th>Destinatário</th><th>Situação</th></tr></thead>
+        <tbody>
+          {% for e in recentes %}
+          <tr>
+            <td><a href="{{ url_for('consulta.entrega_detalhe', eid=e.id) }}"><strong>{{ e.codigo_barras }}</strong></a></td>
+            <td><code>{{ e.codigo_postagem_ar }}</code></td>
+            <td>{{ e.destinatario_nome }}</td>
+            <td>{{ status_badge(e.status_codigo, e.status_label) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}{{ empty_state('Nenhuma postagem AR vinculada', 'Use o formulário ao lado para atribuir um código AR.') }}{% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, empty_state %}
+{% block title %}Análise de Cobertura{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">🗺️ Análise de Cobertura de CEP</h1>
+  <a href="{{ url_for('cadastro.faixas_cep') }}" class="btn btn-outline">⚙️ Configurar Faixas de CEP</a>
+</div>
+
+{{ guide_card('op_cobertura', 'Análise de Cobertura', 'Verifique instantaneamente se um CEP ou uma lista de CEPs possui cobertura nas Faixas cadastradas, descobrindo Roteiro, Distribuidor e Prazo SLA.', ['Digite um CEP ou cole vários CEPs separados por linha, vírgula ou ponto e vírgula.', 'Opcionalmente filtre por uma Faixa de CEP específica.']) }}
+
+<div class="fm-grid fm-cols-3">
+  <div class="fm-card">
+    <div class="fm-card-title">🔎 Consultar CEPs</div>
+    <form method="post" class="fm-grid">
+      <div class="fm-field">
+        <label>Faixa de CEP</label>
+        <select name="faixa_id" class="fm-select">
+          <option value="">Todas as Faixas Ativas</option>
+          {% for f in faixas %}<option value="{{ f.id }}" {% if faixa_id==f.id %}selected{% endif %}>{{ f.nome }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="fm-field">
+        <label>CEP(s) para Análise *</label>
+        <textarea name="ceps" rows="5" class="fm-textarea" placeholder="44001-120&#10;40110-160&#10;01310-100&#10;99999-999" data-autofocus required>{{ raw_ceps }}</textarea>
+      </div>
+      <button type="submit" class="btn btn-primary">Analisar Cobertura</button>
+    </form>
+  </div>
+
+  <div class="fm-card" style="grid-column:span 2;">
+    <div class="fm-card-title">Resultado da Análise</div>
+    {% if resultados %}
+    <div class="fm-table-wrap">
+      <table class="fm-table">
+        <thead><tr><th>CEP</th><th>Cobertura</th><th>Faixa</th><th>Roteiro</th><th>Cidade / UF</th><th>Região</th><th>Prazo</th><th>Distribuidor</th></tr></thead>
+        <tbody>
+          {% for r in resultados %}
+          <tr>
+            <td><code>{{ r.cep_informado }}</code></td>
+            <td>{% if r.coberto %}<span class="badge badge-success">Coberto</span>{% else %}<span class="badge badge-danger">Sem Cobertura</span>{% endif %}</td>
+            <td>{{ r.faixa }}</td>
+            <td><span class="badge badge-orange">{{ r.roteiro }}</span></td>
+            <td>{{ r.cidade_uf }}</td>
+            <td>{{ r.regiao }}</td>
+            <td>{{ r.prazo }}</td>
+            <td>{{ r.distribuidor }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      {{ empty_state('Informe um ou mais CEPs ao lado', 'Exemplos da base: 44001-120 (Feira de Santana), 40110-160 (Salvador), 01310-100 (São Paulo).') }}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, empty_state %}
+{% block title %}Modalidades{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">🏷️ Cadastro de Modalidades</h1>
+  <button type="button" class="btn btn-primary" onclick="openModModal()">➕ Nova Modalidade</button>
+</div>
+{{ guide_card('cad_modalidades', 'Modalidades de Entrega', 'Classifica o tipo de serviço logístico (ex.: Encomendas, Revista Mensal ED3, Revista Mensal EDG) associado aos Produtos.', ['Filtre por nome ou situação Ativa.', 'Clique em Nova Modalidade para cadastrar.']) }}
+<div class="fm-card">
+  <form method="get" class="fm-grid fm-cols-4" style="align-items:end;">
+    <div class="fm-field" style="grid-column:span 2;"><label>Modalidade</label><input type="text" name="modalidade" value="{{ filtro.modalidade }}" class="fm-input"></div>
+    <div class="fm-field"><label>Ativa</label><select name="ativo" class="fm-select"><option value="1" {% if filtro.ativo=='1' %}selected{% endif %}>Ativas</option><option value="0" {% if filtro.ativo=='0' %}selected{% endif %}>Inativas</option><option value="todos" {% if filtro.ativo=='todos' %}selected{% endif %}>Todas</option></select></div>
+    <div style="display:flex;gap:8px;"><button type="submit" class="btn btn-dark">🔍 Atualizar</button><a href="{{ url_for('cadastro.modalidades') }}" class="btn btn-outline">Limpar</a></div>
+  </form>
+</div>
+<div class="fm-card">
+  {% if modalidades %}
+  <div class="fm-table-wrap">
+    <table class="fm-table">
+      <thead><tr><th>Código</th><th>Modalidade</th><th>Descrição</th><th>Ativa</th><th style="text-align:right;">Ação</th></tr></thead>
+      <tbody>
+        {% for m in modalidades %}
+        <tr>
+          <td><strong>{{ m.codigo }}</strong></td>
+          <td><strong>{{ m.nome }}</strong></td>
+          <td>{{ m.descricao or '-' }}</td>
+          <td>{% if m.ativo %}<span class="badge badge-success">Ativa</span>{% else %}<span class="badge badge-secondary">Inativa</span>{% endif %}</td>
+          <td style="text-align:right;"><button type="button" class="btn btn-secondary btn-sm" onclick='openModModal({{ {"id": m.id, "codigo": m.codigo, "nome": m.nome, "descricao": m.descricao, "ativo": m.ativo}|tojson }})'>✏️</button></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}{{ empty_state('Nenhuma modalidade encontrada', 'Cadastre uma nova modalidade para classificar os produtos.') }}{% endif %}
+</div>
+<div class="fm-modal-backdrop" id="modModal">
+  <div class="fm-modal">
+    <div class="fm-modal-head"><h3 style="margin:0;" id="modTitle">Nova Modalidade</h3><button type="button" class="btn btn-outline btn-sm" data-modal-close>✕</button></div>
+    <form method="post" class="fm-grid fm-cols-2">
+      <input type="hidden" name="id" id="m_id">
+      <div class="fm-field"><label>Código</label><input type="text" name="codigo" id="m_cod" class="fm-input" placeholder="Auto"></div>
+      <div class="fm-field"><label>Ativa</label><select name="ativo" id="m_ativo" class="fm-select"><option value="1">Ativa</option><option value="0">Inativa</option></select></div>
+      <div class="fm-field" style="grid-column:span 2;"><label>Nome *</label><input type="text" name="nome" id="m_nome" class="fm-input" required></div>
+      <div class="fm-field" style="grid-column:span 2;"><label>Descrição</label><input type="text" name="descricao" id="m_desc" class="fm-input"></div>
+      <div style="grid-column:span 2;display:flex;justify-content:flex-end;gap:8px;"><button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button><button type="submit" class="btn btn-primary">💾 Salvar</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function openModModal(m) {
+  document.getElementById('modTitle').textContent = m ? 'Editar Modalidade' : 'Nova Modalidade';
+  document.getElementById('m_id').value = m ? m.id : '';
+  document.getElementById('m_cod').value = m ? m.codigo : '';
+  document.getElementById('m_nome').value = m ? m.nome : '';
+  document.getElementById('m_desc').value = m ? (m.descricao||'') : '';
+  document.getElementById('m_ativo').value = (!m || m.ativo) ? '1' : '0';
+  document.getElementById('modModal').classList.add('open');
+}
+</script>
+{% endblock %}

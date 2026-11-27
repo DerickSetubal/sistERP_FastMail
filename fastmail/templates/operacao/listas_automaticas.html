@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card %}
+{% block title %}Listas Automáticas{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">⚙️ Gerador de Listas Automáticas</h1>
+  <a href="{{ url_for('operacao.listas') }}" class="btn btn-outline">← Ver Todas as Listas</a>
+</div>
+
+{{ guide_card('op_listas_auto', 'Listas Automáticas', 'Agrupa automaticamente encomendas elegíveis (ex.: Coletadas) em listas separadas por Roteiro, Distribuidor ou Produto.', ['Escolha o status de origem (padrão: Coletada) e o critério de agrupamento.', 'Clique em Gerar Listas Automáticas para criar as listas prontas para roteirização.']) }}
+
+<div class="fm-card" style="max-width:680px;">
+  <form method="post" class="fm-grid fm-cols-2">
+    <div class="fm-field">
+      <label>Agrupar Entregas Por</label>
+      <select name="agrupar_por" class="fm-select">
+        <option value="roteiro">Roteiro / Faixa de CEP</option>
+        <option value="distribuidor">Distribuidor</option>
+        <option value="produto">Produto</option>
+      </select>
+    </div>
+    <div class="fm-field">
+      <label>Status de Origem</label>
+      <select name="status_origem" class="fm-select">
+        <option value="COLETADA">Coletada</option>
+        <option value="CADASTRADA">Cadastrada</option>
+        <option value="ARQUIVO_LOGICO">Arquivo Lógico</option>
+      </select>
+    </div>
+    <div class="fm-field" style="grid-column:span 2;">
+      <label>Filtrar Distribuidor (opcional)</label>
+      <select name="distribuidor_id" class="fm-select">
+        <option value="">Todos os Distribuidores</option>
+        {% for d in distribuidores %}<option value="{{ d.id }}">{{ d.nome }}</option>{% endfor %}
+      </select>
+    </div>
+    <div style="grid-column:span 2;">
+      <button type="submit" class="btn btn-primary btn-lg">⚙️ Gerar Listas Automáticas</button>
+    </div>
+  </form>
+</div>
+
+{% if geradas %}
+<div class="fm-card">
+  <div class="fm-card-title">Listas Geradas Agora ({{ geradas|length }})</div>
+  <ul>
+    {% for g in geradas %}
+    <li><a href="{{ url_for('operacao.lista_detalhe', lid=g.id) }}"><strong>{{ g.codigo }}</strong></a> — {{ g.observacao }} ({{ g.itens|length }} itens)</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% endblock %}

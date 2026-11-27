@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, empty_state %}
+{% block title %}{{ report.title }}{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">📈 {{ report.title }}</h1>
+  <div style="display:flex;gap:8px;" class="no-print">
+    <a href="{{ url_for('relatorios.performance', tipo=tipo, export='csv', **params) }}" class="btn btn-outline">📊 Exportar CSV</a>
+    <button type="button" class="btn btn-dark" onclick="window.print()">🖨️ Imprimir</button>
+  </div>
+</div>
+
+<div class="fm-card no-print" style="padding:10px 14px;">
+  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+    {% for k, lbl in tipos.items() %}
+    <a href="{{ url_for('relatorios.performance', tipo=k) }}" class="btn btn-sm {% if k==tipo %}btn-primary{% else %}btn-outline{% endif %}">{{ lbl }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+{{ guide_card('rel_perf', 'Relatórios de Performance', 'Analise prazos, regiões, distribuidores e expedição usando filtros de Cliente, Produto, Edição, Distribuidor e datas.', ['Selecione os filtros desejados e clique em Visualiza.', 'Alterne entre a tabela analítica e o gráfico de barras abaixo.']) }}
+
+<div class="fm-card no-print">
+  <form method="get" class="fm-grid fm-cols-6" style="align-items:end;">
+    <div class="fm-field">
+      <label>Cliente</label>
+      <select name="cliente_id" class="fm-select"><option value="">Todos</option>{% for c in clientes %}<option value="{{ c.id }}" {% if params.get('cliente_id')==c.id|string %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}</select>
+    </div>
+    <div class="fm-field">
+      <label>Produto</label>
+      <select name="produto_id" class="fm-select"><option value="">Todos</option>{% for p in produtos %}<option value="{{ p.id }}" {% if params.get('produto_id')==p.id|string %}selected{% endif %}>{{ p.nome }}</option>{% endfor %}</select>
+    </div>
+    <div class="fm-field">
+      <label>Edição</label>
+      <select name="edicao_id" class="fm-select"><option value="">Todas</option>{% for ed in edicoes %}<option value="{{ ed.id }}" {% if params.get('edicao_id')==ed.id|string %}selected{% endif %}>{{ ed.nome }}</option>{% endfor %}</select>
+    </div>
+    {% if tipo in ['situacao', 'prazo_pendencia', 'prazo_entrega', 'regioes', 'distribuidor'] %}
+    <div class="fm-field">
+      <label>Distribuidor</label>
+      <select name="distribuidor_id" class="fm-select"><option value="">Todos</option>{% for d in distribuidores %}<option value="{{ d.id }}" {% if params.get('distribuidor_id')==d.id|string %}selected{% endif %}>{{ d.nome }}</option>{% endfor %}</select>
+    </div>
+    {% endif %}
+    <div class="fm-field"><label>Dt. Inicial</label><input type="date" name="dt_inicial" value="{{ params.get('dt_inicial','') }}" class="fm-input"></div>
+    <div class="fm-field"><label>Dt. Final</label><input type="date" name="dt_final" value="{{ params.get('dt_final','') }}" class="fm-input"></div>
+    <div><button type="submit" class="btn btn-primary">👁️ Visualiza</button></div>
+  </form>
+</div>
+
+<div class="fm-card">
+  <div class="fm-card-title">
+    <span>Resultado ({{ report.total_registros }} entrega(s) analisada(s))</span>
+    <div style="display:flex;gap:6px;" class="no-print">
+      <button type="button" class="btn btn-sm btn-secondary" onclick="togglePerfView('table')">📋 Tabular</button>
+      <button type="button" class="btn btn-sm btn-outline" onclick="togglePerfView('chart')">📊 Gráfico</button>
+    </div>
+  </div>
+
+  {% if report.rows %}
+  <div id="perfTableBox" class="fm-table-wrap">
+    <table class="fm-table">
+      <thead><tr>{% for col in report.columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for r in report.rows %}
+        <tr>{% for col in report.columns %}<td>{{ r[col] }}</td>{% endfor %}</tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div id="perfChartBox" style="display:none;padding-top:10px;">
+    <canvas id="perfCanvas"></canvas>
+  </div>
+  {% else %}{{ empty_state('Sem registros para os filtros selecionados', 'Tente ampliar o intervalo de datas ou limpar Cliente/Produto.', 'Limpar Filtros', url_for('relatorios.performance', tipo=tipo)) }}{% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const perfLabels = {{ report.chart_labels|tojson }};
+const perfValues = {{ report.chart_values|tojson }};
+function togglePerfView(mode) {
+  document.getElementById('perfTableBox').style.display = mode === 'table' ? 'block' : 'none';
+  document.getElementById('perfChartBox').style.display = mode === 'chart' ? 'block' : 'none';
+  if (mode === 'chart') {
+    window.renderFmBarChart('perfCanvas', perfLabels, perfValues, "{{ report.title }}");
+  }
+}
+</script>
+{% endblock %}

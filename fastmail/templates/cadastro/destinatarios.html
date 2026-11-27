@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import guide_card, empty_state %}
+{% block title %}Destinatários{% endblock %}
+{% block content %}
+<div class="fm-page-head">
+  <h1 class="fm-page-title">👥 Cadastro de Destinatários</h1>
+  <button type="button" class="btn btn-primary" onclick="openDestModal()">➕ Novo Destinatário</button>
+</div>
+
+{{ guide_card('destinatarios', 'Destinatários Frequentes', 'Mantenha um catálogo de destinatários com endereço completo e CEP para agilizar o lançamento de novas entregas.', ['Pesquise por nome, CEP ou cidade.', 'Ao informar o CEP, o sistema identifica automaticamente o Roteiro pelas Faixas de CEP cadastradas.']) }}
+
+<div class="fm-card">
+  <form method="get" style="display:flex;gap:8px;flex-wrap:wrap;">
+    <input type="text" name="q" value="{{ q }}" class="fm-input" style="max-width:360px;" placeholder="Buscar por nome, CEP ou cidade...">
+    <button type="submit" class="btn btn-dark">🔍 Atualizar</button>
+    {% if q %}<a href="{{ url_for('cadastro.destinatarios') }}" class="btn btn-outline">Limpar</a>{% endif %}
+  </form>
+</div>
+
+<div class="fm-card">
+  {% if destinatarios %}
+  <div class="fm-table-wrap">
+    <table class="fm-table">
+      <thead>
+        <tr><th>Nome</th><th>CEP</th><th>Endereço</th><th>Cidade / UF</th><th>Roteiro</th><th>Telefone</th><th style="text-align:right;">Ação</th></tr>
+      </thead>
+      <tbody>
+        {% for d in destinatarios %}
+        <tr>
+          <td><strong>{{ d.nome }}</strong></td>
+          <td>{{ d.cep or '-' }}</td>
+          <td>{{ d.endereco }} {{ d.numero }} {% if d.bairro %}- {{ d.bairro }}{% endif %}</td>
+          <td>{{ d.cidade }}/{{ d.estado }}</td>
+          <td><span class="badge badge-secondary">{{ d.roteiro or '-' }}</span></td>
+          <td>{{ d.telefone or '-' }}</td>
+          <td style="text-align:right;white-space:nowrap;">
+            <button type="button" class="btn btn-secondary btn-sm"
+              onclick='openDestModal({{ {"id": d.id, "nome": d.nome, "cpf_cnpj": d.cpf_cnpj, "cep": d.cep, "endereco": d.endereco, "numero": d.numero, "complemento": d.complemento, "bairro": d.bairro, "cidade": d.cidade, "estado": d.estado, "telefone": d.telefone, "email": d.email, "roteiro": d.roteiro}|tojson }})'>✏️</button>
+            <form method="post" action="{{ url_for('cadastro.destinatario_excluir', did=d.id) }}" style="display:inline;" onsubmit="return confirm('Remover destinatário {{ d.nome }}?');">
+              <button type="submit" class="btn btn-danger btn-sm">🗑️</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ empty_state('Nenhum destinatário encontrado', 'Cadastre um destinatário frequente para reutilizar endereços nas entregas.', 'Limpar Busca', url_for('cadastro.destinatarios')) }}
+  {% endif %}
+</div>
+
+<div class="fm-modal-backdrop" id="destModal">
+  <div class="fm-modal">
+    <div class="fm-modal-head">
+      <h3 style="margin:0;" id="destModalTitle">Novo Destinatário</h3>
+      <button type="button" class="btn btn-outline btn-sm" data-modal-close>✕</button>
+    </div>
+    <form method="post" class="fm-grid fm-cols-3">
+      <input type="hidden" name="id" id="d_id">
+      <div class="fm-field" style="grid-column:span 2;"><label>Nome *</label><input type="text" name="nome" id="d_nome" class="fm-input" required></div>
+      <div class="fm-field"><label>CPF / CNPJ</label><input type="text" name="cpf_cnpj" id="d_doc" class="fm-input"></div>
+      <div class="fm-field"><label>CEP</label><input type="text" name="cep" id="d_cep" class="fm-input" placeholder="44000-000"></div>
+      <div class="fm-field" style="grid-column:span 2;"><label>Endereço</label><input type="text" name="endereco" id="d_end" class="fm-input"></div>
+      <div class="fm-field"><label>Número</label><input type="text" name="numero" id="d_num" class="fm-input"></div>
+      <div class="fm-field"><label>Complemento</label><input type="text" name="complemento" id="d_comp" class="fm-input"></div>
+      <div class="fm-field"><label>Bairro</label><input type="text" name="bairro" id="d_bai" class="fm-input"></div>
+      <div class="fm-field"><label>Cidade</label><input type="text" name="cidade" id="d_cid" class="fm-input"></div>
+      <div class="fm-field"><label>Estado</label><select name="estado" id="d_uf" class="fm-select">{% for u in ufs %}<option value="{{ u }}">{{ u }}</option>{% endfor %}</select></div>
+      <div class="fm-field"><label>Roteiro</label><input type="text" name="roteiro" id="d_rot" class="fm-input" placeholder="Auto pelo CEP"></div>
+      <div class="fm-field"><label>Telefone</label><input type="text" name="telefone" id="d_tel" class="fm-input"></div>
+      <div class="fm-field" style="grid-column:span 2;"><label>E-mail</label><input type="email" name="email" id="d_email" class="fm-input"></div>
+      <div style="grid-column:span 3;display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+        <button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button>
+        <button type="submit" class="btn btn-primary">💾 Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function openDestModal(d) {
+  document.getElementById('destModalTitle').textContent = d ? 'Editar Destinatário' : 'Novo Destinatário';
+  document.getElementById('d_id').value = d ? d.id : '';
+  document.getElementById('d_nome').value = d ? d.nome : '';
+  document.getElementById('d_doc').value = d ? (d.cpf_cnpj||'') : '';
+  document.getElementById('d_cep').value = d ? (d.cep||'') : '';
+  document.getElementById('d_end').value = d ? (d.endereco||'') : '';
+  document.getElementById('d_num').value = d ? (d.numero||'') : '';
+  document.getElementById('d_comp').value = d ? (d.complemento||'') : '';
+  document.getElementById('d_bai').value = d ? (d.bairro||'') : '';
+  document.getElementById('d_cid').value = d ? (d.cidade||'') : '';
+  document.getElementById('d_uf').value = d ? (d.estado||'BA') : 'BA';
+  document.getElementById('d_rot').value = d ? (d.roteiro||'') : '';
+  document.getElementById('d_tel').value = d ? (d.telefone||'') : '';
+  document.getElementById('d_email').value = d ? (d.email||'') : '';
+  document.getElementById('destModal').classList.add('open');
+}
+</script>
+{% endblock %}
