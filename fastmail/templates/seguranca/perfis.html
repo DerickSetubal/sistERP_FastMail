@@ -3,7 +3,7 @@
 {% block title %}Perfis de Acesso{% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">🛡️ Perfis de Acesso</h1>
+  <h1 class="fm-page-title">{{ icon_img('shield') }} Perfis de Acesso</h1>
   <a href="{{ url_for('seguranca.usuarios') }}" class="btn btn-outline">← Voltar para Usuários</a>
 </div>
 {{ guide_card('seg_perfis', 'Perfis e Permissões', 'Veja os perfis disponíveis no Fast Mail e suas permissões por módulo.', ['Atribua o perfil adequado ao cadastrar cada usuário.']) }}

@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% from "macros/ui.html" import guide_card, help_tip, empty_state %}
+{% from "macros/ar_sheet.html" import render_ar_card %}
 {% block title %}AR's por Movimento{% endblock %}
 {% block content %}
 <div class="fm-page-head no-print">
-  <h1 class="fm-page-title">📮 AR's por Movimento</h1>
-  {% if itens %}<button type="button" class="btn btn-dark" onclick="window.print()">🖨️ Imprimir ARs ({{ itens|length }})</button>{% endif %}
+  <h1 class="fm-page-title">{{ icon_img('mail') }} AR's por Movimento</h1>
+  {% if itens %}<button type="button" class="btn btn-dark" onclick="window.print()">{{ icon_img('print') }} Imprimir ARs ({{ itens|length }})</button>{% endif %}
 </div>
 
 {{ guide_card(
@@ -68,7 +69,7 @@
     </div>
     <div class="fm-field"><label>Roteiro (de)</label><input type="text" name="roteiro_ini" value="{{ params.get('roteiro_ini','') }}" class="fm-input" placeholder="Ex.: FSA-01"></div>
     <div class="fm-field"><label>Roteiro (até)</label><input type="text" name="roteiro_fim" value="{{ params.get('roteiro_fim','') }}" class="fm-input" placeholder="Ex.: SSA-99"></div>
-    <div><button type="submit" class="btn btn-primary" style="width:100%;">👁️ Visualiza</button></div>
+    <div><button type="submit" class="btn btn-primary" style="width:100%;">{{ icon_img('view') }} Visualiza</button></div>
   </form>
 </div>
 
@@ -76,23 +77,7 @@
   {% if itens %}
   <div class="ar-grid">
     {% for it in itens %}
-    <div class="ar-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #cbd5e1;padding-bottom:6px;margin-bottom:8px;">
-        <strong>FAST MAIL — {{ modelo }}</strong>
-        <span class="badge badge-dark">Protocolo #{{ it.protocolo }}</span>
-      </div>
-      <div style="font-size:12.5px;">
-        <div><strong>Destinatário:</strong> {{ it.entrega.destinatario_nome }}</div>
-        <div><strong>Endereço:</strong> {{ it.entrega.endereco }} {{ it.entrega.numero }} {{ it.entrega.complemento }} — {{ it.entrega.bairro }}</div>
-        <div><strong>Cidade/UF:</strong> {{ it.entrega.cidade }}/{{ it.entrega.estado }} • <strong>CEP:</strong> {{ it.entrega.cep }} • <strong>Roteiro:</strong> {{ it.entrega.roteiro }}</div>
-        <div><strong>Cliente/Produto:</strong> {{ it.entrega.cliente.nome if it.entrega.cliente else '-' }} / {{ it.entrega.produto.nome if it.entrega.produto else '-' }}</div>
-      </div>
-      <div style="margin:8px 0;">{{ it.barcode_svg }}</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px dashed #94a3b8;padding-top:6px;font-size:11.5px;">
-        <div>Assinatura Recebedor: _____________________</div>
-        <div>Data: ___/___/_____ • Doc: ____________</div>
-      </div>
-    </div>
+    {{ render_ar_card(it.entrega, it.protocolo) }}
     {% endfor %}
   </div>
   {% else %}

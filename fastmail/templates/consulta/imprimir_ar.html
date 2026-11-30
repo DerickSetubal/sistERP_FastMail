@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "macros/ar_sheet.html" import render_ar_card %}
+{% block title %}Imprimir A.R — {{ entrega.codigo_barras }}{% endblock %}
+{% block content %}
+<div class="fm-page-head no-print">
+  <h1 class="fm-page-title">{{ icon_img('print') }} Impressão de Aviso de Recebimento (A.R.)</h1>
+  <div style="display:flex;gap:8px;">
+    <button type="button" class="btn btn-primary" onclick="window.print()">{{ icon_img('print') }} Imprimir A.R</button>
+    <a href="{{ url_for('cadastro.entrega_nova') }}" class="btn btn-outline">{{ icon_img('add') }} Cadastrar Novo A.R</a>
+    <a href="{{ url_for('consulta.entrega_detalhe', eid=entrega.id) }}" class="btn btn-secondary">← Voltar</a>
+  </div>
+</div>
+
+<div style="max-width:780px;margin:0 auto;">
+  {{ render_ar_card(entrega, entrega.codigo_entrega) }}
+</div>
+{% endblock %}

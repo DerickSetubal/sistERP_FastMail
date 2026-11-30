@@ -3,8 +3,8 @@
 {% block title %}Cadastro de Produtos{% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">📦 Cadastro de Produtos &amp; Edições</h1>
-  <button type="button" class="btn btn-primary" onclick="openProdutoModal()">➕ Novo Produto</button>
+  <h1 class="fm-page-title">{{ icon_img('package') }} Cadastro de Produtos &amp; Edições</h1>
+  <button type="button" class="btn btn-primary" onclick="openProdutoModal()">{{ icon_img('add') }} Novo Produto</button>
 </div>
 
 {{ guide_card(
@@ -47,7 +47,7 @@
       </select>
     </div>
     <div style="display:flex;gap:8px;">
-      <button type="submit" class="btn btn-dark">🔍 Atualizar</button>
+      <button type="submit" class="btn btn-dark">{{ icon_img('search') }} Atualizar</button>
       <a href="{{ url_for('cadastro.produtos', cliente_id='todos') }}" class="btn btn-outline">Todos</a>
     </div>
   </form>
@@ -82,15 +82,15 @@
           <td><span class="badge badge-secondary">{{ p.faixa.nome if p.faixa else 'Padrão' }}</span></td>
           <td>
             <a href="{{ url_for('cadastro.produto_edicoes', pid=p.id) }}" class="btn btn-outline btn-sm">
-              📅 Edições ({{ p.edicoes|length }})
+              {{ icon_img('calendar') }} Edições ({{ p.edicoes|length }})
             </a>
           </td>
           <td>{% if p.ativo %}<span class="badge badge-success">Ativo</span>{% else %}<span class="badge badge-secondary">Inativo</span>{% endif %}</td>
           <td style="text-align:right;white-space:nowrap;">
             <button type="button" class="btn btn-secondary btn-sm"
-              onclick='openProdutoModal({{ {"id": p.id, "codigo": p.codigo, "cliente_id": p.cliente_id or "", "nome": p.nome, "modalidade_id": p.modalidade_id or "", "ciclo_vida_id": p.ciclo_vida_id or "", "faixa_id": p.faixa_id or "", "peso_padrao": p.peso_padrao, "valor_unitario": p.valor_unitario, "ativo": p.ativo}|tojson }})'>✏️ Editar</button>
+              onclick='openProdutoModal({{ {"id": p.id, "codigo": p.codigo, "cliente_id": p.cliente_id or "", "nome": p.nome, "modalidade_id": p.modalidade_id or "", "ciclo_vida_id": p.ciclo_vida_id or "", "faixa_id": p.faixa_id or "", "peso_padrao": p.peso_padrao, "valor_unitario": p.valor_unitario, "ativo": p.ativo}|tojson }})'>{{ icon_img('edit') }} Editar</button>
             <form method="post" action="{{ url_for('cadastro.produto_excluir', pid=p.id) }}" style="display:inline;" onsubmit="return confirm('Confirma excluir/inativar o produto {{ p.nome }}?');">
-              <button type="submit" class="btn btn-danger btn-sm">🗑️</button>
+              <button type="submit" class="btn btn-danger btn-sm">{{ icon_img('delete') }}</button>
             </form>
           </td>
         </tr>
@@ -107,7 +107,7 @@
   <div class="fm-modal">
     <div class="fm-modal-head">
       <h3 style="margin:0;" id="produtoModalTitle">Novo Produto</h3>
-      <button type="button" class="btn btn-outline btn-sm" data-modal-close>✕</button>
+      <button type="button" class="btn btn-outline btn-sm" data-modal-close>&times;</button>
     </div>
     <form method="post" action="{{ url_for('cadastro.produto_salvar') }}" class="fm-grid fm-cols-2">
       <input type="hidden" name="id" id="prod_id">
@@ -164,7 +164,7 @@
       </div>
       <div style="grid-column:span 2;display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
         <button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button>
-        <button type="submit" class="btn btn-primary">💾 Salvar Produto</button>
+        <button type="submit" class="btn btn-primary">{{ icon_img('disk') }} Salvar Produto</button>
       </div>
     </form>
   </div>

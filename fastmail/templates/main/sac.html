@@ -3,8 +3,8 @@
 {% block title %}SAC — Atendimento e Ocorrências{% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">🎧 SAC — Atendimento e Ocorrências</h1>
-  <a href="{{ url_for('relatorios.relatorio_sac') }}" class="btn btn-outline">📊 Relatório de SAC</a>
+  <h1 class="fm-page-title">{{ icon_img('headset') }} SAC — Atendimento e Ocorrências</h1>
+  <a href="{{ url_for('relatorios.relatorio_sac') }}" class="btn btn-outline">{{ icon_img('chart') }} Relatório de SAC</a>
 </div>
 
 {{ guide_card(
@@ -20,7 +20,7 @@
 
 <div class="fm-grid fm-cols-3">
   <div class="fm-card">
-    <div class="fm-card-title">➕ Abrir Novo Protocolo SAC</div>
+    <div class="fm-card-title">{{ icon_img('add') }} Abrir Novo Protocolo SAC</div>
     <form method="post" class="fm-grid">
       <input type="hidden" name="action" value="create">
       <div class="fm-field">
@@ -56,7 +56,7 @@
 
   <div class="fm-card" style="grid-column:span 2;">
     <div class="fm-card-title">
-      <span>📋 Chamados Registrados ({{ ocorrencias|length }})</span>
+      <span>{{ icon_img('list') }} Chamados Registrados ({{ ocorrencias|length }})</span>
       <form method="get" style="display:flex;gap:8px;flex-wrap:wrap;">
         <input type="text" name="q" value="{{ q }}" class="fm-input" style="width:190px;" placeholder="Protocolo, código, motivo...">
         <select name="status" class="fm-select" style="width:140px;">

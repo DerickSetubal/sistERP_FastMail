@@ -4,11 +4,11 @@
 {% block content %}
 <div class="fm-page-head">
   <div>
-    <h1 class="fm-page-title">📍 Intervalos de CEP — {{ faixa.nome }}</h1>
+    <h1 class="fm-page-title">{{ icon_img('map') }} Intervalos de CEP — {{ faixa.nome }}</h1>
     <div class="fm-breadcrumb">Código {{ faixa.codigo }} • {{ faixa.descricao }}</div>
   </div>
   <div style="display:flex;gap:8px;">
-    <a href="{{ url_for('cadastro.faixa_cep_exportar', fid=faixa.id) }}" class="btn btn-outline">📊 Exportar CSV</a>
+    <a href="{{ url_for('cadastro.faixa_cep_exportar', fid=faixa.id) }}" class="btn btn-outline">{{ icon_img('chart') }} Exportar CSV</a>
     <a href="{{ url_for('cadastro.faixas_cep') }}" class="btn btn-secondary">← Voltar às Faixas</a>
   </div>
 </div>
@@ -17,7 +17,7 @@
 
 <div class="fm-grid fm-cols-3">
   <div class="fm-card">
-    <div class="fm-card-title">➕ Adicionar Intervalo</div>
+    <div class="fm-card-title">{{ icon_img('add') }} Adicionar Intervalo</div>
     <form method="post" class="fm-grid">
       <div class="fm-grid fm-cols-2">
         <div class="fm-field"><label>CEP Inicial *</label><input type="text" name="cep_inicial" class="fm-input" placeholder="44000000" required></div>
@@ -54,7 +54,7 @@
             <td>{{ i.prazo_dias }}d</td>
             <td>{{ i.distribuidor.nome if i.distribuidor else '-' }}</td>
             <td>
-              <form method="post" action="{{ url_for('cadastro.faixa_cep_item_excluir', fid=faixa.id, iid=i.id) }}" onsubmit="return confirm('Remover intervalo?');"><button class="btn btn-danger btn-sm">🗑️</button></form>
+              <form method="post" action="{{ url_for('cadastro.faixa_cep_item_excluir', fid=faixa.id, iid=i.id) }}" onsubmit="return confirm('Remover intervalo?');"><button class="btn btn-danger btn-sm">{{ icon_img('delete') }}</button></form>
             </td>
           </tr>
           {% endfor %}

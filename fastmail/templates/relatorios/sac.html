@@ -3,10 +3,10 @@
 {% block title %}Relatório de SAC{% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">🎧 Relatório — Ocorrências de SAC</h1>
+  <h1 class="fm-page-title">{{ icon_img('headset') }} Relatório — Ocorrências de SAC</h1>
   <div style="display:flex;gap:8px;" class="no-print">
-    <a href="{{ url_for('relatorios.relatorio_sac', export='csv', **params) }}" class="btn btn-outline">📊 Exportar CSV</a>
-    <a href="{{ url_for('main.sac_index') }}" class="btn btn-primary">➕ Novo Chamado SAC</a>
+    <a href="{{ url_for('relatorios.relatorio_sac', export='csv', **params) }}" class="btn btn-outline">{{ icon_img('chart') }} Exportar CSV</a>
+    <a href="{{ url_for('main.sac_index') }}" class="btn btn-primary">{{ icon_img('add') }} Novo Chamado SAC</a>
   </div>
 </div>
 
@@ -18,7 +18,7 @@
     <div class="fm-field"><label>Status</label><select name="status" class="fm-select"><option value="">Todos</option><option value="ABERTO" {% if params.get('status')=='ABERTO' %}selected{% endif %}>Aberto</option><option value="EM_ANALISE" {% if params.get('status')=='EM_ANALISE' %}selected{% endif %}>Em Análise</option><option value="RESOLVIDO" {% if params.get('status')=='RESOLVIDO' %}selected{% endif %}>Resolvido</option></select></div>
     <div class="fm-field"><label>Dt. Inicial</label><input type="date" name="dt_inicial" value="{{ params.get('dt_inicial','') }}" class="fm-input"></div>
     <div class="fm-field"><label>Dt. Final</label><input type="date" name="dt_final" value="{{ params.get('dt_final','') }}" class="fm-input"></div>
-    <button type="submit" class="btn btn-primary">👁️ Visualiza</button>
+    <button type="submit" class="btn btn-primary">{{ icon_img('view') }} Visualiza</button>
   </form>
 </div>
 

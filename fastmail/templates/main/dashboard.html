@@ -4,13 +4,14 @@
 {% block content %}
 <div class="fm-page-head">
   <div>
-    <h1 class="fm-page-title">📦 Painel Operacional — Fast Mail</h1>
+    <h1 class="fm-page-title">{{ icon_img('package') }} Painel Operacional — Fast Mail</h1>
     <div class="fm-breadcrumb">Escopo ativo: <strong>{{ active_distribuidor.nome if active_distribuidor else 'Fast Mail' }}</strong></div>
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;">
-    <a href="{{ url_for('operacao.coleta_individual') }}" class="btn btn-primary">⚡ Coleta Rápida</a>
-    <a href="{{ url_for('operacao.listas') }}" class="btn btn-outline">📋 Lista de Entregues</a>
-    <a href="{{ url_for('consulta.entregas') }}" class="btn btn-dark">🔎 Consultar Entrega</a>
+    <a href="{{ url_for('cadastro.entrega_nova') }}" class="btn btn-primary">{{ icon_img('document') }} Cadastrar A.R</a>
+    <a href="{{ url_for('operacao.coleta_individual') }}" class="btn btn-outline">{{ icon_img('lightning') }} Coleta Rápida</a>
+    <a href="{{ url_for('operacao.listas') }}" class="btn btn-outline">{{ icon_img('list') }} Lista de Entregues</a>
+    <a href="{{ url_for('consulta.entregas') }}" class="btn btn-dark">{{ icon_img('search') }} Consultar Entrega</a>
   </div>
 </div>
 
@@ -44,20 +45,12 @@
     <div class="label">Entregues</div>
     <div class="value">{{ stats.entregues }}</div>
   </div>
-  <div class="fm-kpi danger">
-    <div class="label">Pendentes / Custódia</div>
-    <div class="value">{{ stats.pendentes }}</div>
-  </div>
-  <div class="fm-kpi">
-    <div class="label">Chamados SAC Abertos</div>
-    <div class="value">{{ stats.sac_abertos }}</div>
-  </div>
 </div>
 
 <div class="fm-grid fm-cols-2">
   <div class="fm-card">
     <div class="fm-card-title">
-      <span>🚚 Últimas Entregas Movimentadas</span>
+      <span>{{ icon_img('truck') }} Últimas Entregas Movimentadas</span>
       <a href="{{ url_for('consulta.entregas') }}" class="btn btn-outline btn-sm">Ver todas</a>
     </div>
     {% if ultimas_entregas %}
@@ -90,7 +83,7 @@
 
   <div class="fm-card">
     <div class="fm-card-title">
-      <span>🕒 Últimos Eventos do Ciclo de Vida</span>
+      <span>{{ icon_img('clock') }} Últimos Eventos do Ciclo de Vida</span>
       <a href="{{ url_for('relatorios.movimentos', tipo='por_data') }}" class="btn btn-outline btn-sm">Relatório Movimentos</a>
     </div>
     {% if ultimos_eventos %}

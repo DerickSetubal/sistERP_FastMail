@@ -5,7 +5,7 @@ import unittest
 from config import TestConfig
 from fastmail import create_app
 from fastmail.extensions import db
-from fastmail.models import AuditLog, Cliente, Entrega, Lista, Lote, Usuario
+from fastmail.models import AuditLog, Cliente, Entrega, EntregaEvento, Lista, Lote, Usuario
 from fastmail.services.barcode import parse_bulk_codes, render_barcode_svg
 from fastmail.services.coverage import clean_cep, lookup_cep_coverage
 
@@ -36,6 +36,8 @@ class FastMailAppTestCase(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertIn(b"ANA.SETUBAL", resp.data)
         self.assertIn(b"Painel Operacional", resp.data)
+        self.assertIn(b"logo_fastmail.jpg", resp.data)
+        self.assertIn(b"img/icons/monitor.png", resp.data)
         for removed_label in [
             b"Entregas (Listagem)",
             b"Nova Entrega (Completa)",
@@ -49,6 +51,10 @@ class FastMailAppTestCase(unittest.TestCase):
             b"Hist\xc3\xb3rico / Backup Integrado",
             b"Todas (Ativas + Hist\xc3\xb3rico)",
             b'title="Atendimento SAC"',
+            b"Pendentes / Cust\xc3\xb3dia",
+            b"Chamados SAC Abertos",
+            b">Sac</a>",
+            b">Destinat\xc3\xa1rios</a>",
         ]:
             self.assertNotIn(removed_label, resp.data)
 
@@ -113,6 +119,85 @@ class FastMailAppTestCase(unittest.TestCase):
         self.assertIn(b"FM999999999BR", r.data)
         self.assertIn(b"FSA-01", r.data)
 
+        # Cadastro de A.R (/cadastro/ar) começa com Produto vazio até escolher o Cliente
+        r_ar_get = self.client.get("/cadastro/ar")
+        self.assertEqual(r_ar_get.status_code, 200)
+        self.assertIn(b"Cadastro de A.R", r_ar_get.data)
+        self.assertNotIn(b"UNM Carta Cob PF CP VCT 01", r_ar_get.data)
+        self.assertNotIn(b"CD Diplomata", r_ar_get.data)
+
+        r_empty_api = self.client.get("/cadastro/api/produtos-edicoes")
+        self.assertEqual(r_empty_api.get_json()["produtos"], [])
+
+        # API dinâmica Cliente -> Produtos de União Médica e Vila Rica
+        with self.app.app_context():
+            unm = Cliente.query.filter_by(codigo="70").first()
+            vr = Cliente.query.filter_by(codigo="21").first()
+            unm_id, vr_id = unm.id, vr.id
+
+        r_unm_api = self.client.get(f"/cadastro/api/produtos-edicoes?cliente_id={unm_id}")
+        unm_names = [p["nome"] for p in r_unm_api.get_json()["produtos"]]
+        self.assertIn("UNM Carta Cob PF CP VCT 01", unm_names)
+        self.assertIn("UNM Carta Cob PJ CP VCT 30", unm_names)
+
+        r_vr_api = self.client.get(f"/cadastro/api/produtos-edicoes?cliente_id={vr_id}")
+        self.assertEqual(r_vr_api.status_code, 200)
+        vr_names = [p["nome"] for p in r_vr_api.get_json()["produtos"]]
+        self.assertIn("CD Diplomata", vr_names)
+        self.assertIn("Vila Rica - Entrega urgente", vr_names)
+
+        r_ar = self.client.post(
+            "/cadastro/ar",
+            data={
+                "identificacao": "0228170",
+                "codigo_barras": "UN000001256698BR",
+                "destinatario_nome": "DARCI DIAS DOS SANTOS",
+                "cep": "44010-540",
+                "endereco": "RUA GENERAL PEDRA",
+                "numero": "36",
+                "bairro": "CENTRO",
+                "cidade": "FEIRA DE SANTANA",
+                "estado": "BA",
+                "telefone": "991983208",
+                "data_movimento": "2026-11-30",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(r_ar.status_code, 200)
+        self.assertIn(b"UN000001256698BR", r_ar.data)
+        self.assertIn(b"Imprimir A.R", r_ar.data)
+        for legacy_marker in [
+            b"Movimenta\xc3\xa7\xc3\xa3o do Documento",
+            b"Digitaliza\xc3\xa7\xc3\xa3o",
+            b"Mapa",
+            b"Lan\xc3\xa7amentos",
+            b"Situa\xc3\xa7\xc3\xa3o da Encomenda",
+            b"Dt. Coleta Ponta:",
+            b"Base Respons\xc3\xa1vel:",
+            b"Procon?:",
+        ]:
+            self.assertIn(legacy_marker, r_ar.data)
+
+        with self.app.app_context():
+            ent_ar = Entrega.query.filter_by(codigo_barras="UN000001256698BR").first()
+            self.assertIsNotNone(ent_ar)
+            eid_ar = ent_ar.id
+
+        r_imp = self.client.get(f"/consulta/entregas/{eid_ar}/imprimir-ar")
+        self.assertEqual(r_imp.status_code, 200)
+        self.assertIn(b"AVISO DE RECEBIMENTO - A.R.", r_imp.data)
+        self.assertIn(b"DARCI DIAS DOS SANTOS", r_imp.data)
+
+        # Lookup de CEP deve retornar endereco, bairro, cidade e estado
+        r_cep = self.client.get("/cadastro/api/cep/44010540")
+        self.assertEqual(r_cep.status_code, 200)
+        cep_json = r_cep.get_json()
+        self.assertTrue(cep_json["found"])
+        self.assertEqual(cep_json["endereco"], "RUA GENERAL PEDRA")
+        self.assertEqual(cep_json["bairro"], "CENTRO")
+        self.assertEqual(cep_json["cidade"], "FEIRA DE SANTANA")
+        self.assertEqual(cep_json["estado"], "BA")
+
         # Somente código
         r = self.client.post(
             "/cadastro/entregas/somente-codigo",
@@ -151,10 +236,34 @@ class FastMailAppTestCase(unittest.TestCase):
             ultima_lista = Lista.query.order_by(Lista.id.desc()).first()
             lid = ultima_lista.id
 
-        # Ler código novo com Cadastrar ao Ler ativo
-        r_ler = self.client.post(
+        # Regra 1: A.R NÃO cadastrado não pode entrar em lista (mesmo enviando cadastrar_ao_ler=True)
+        r_unreg = self.client.post(
             f"/operacao/listas/{lid}/ler",
             json={"codigo": "AR777000111BR", "cadastrar_ao_ler": True},
+        )
+        self.assertEqual(r_unreg.status_code, 200)
+        data_unreg = r_unreg.get_json()
+        self.assertFalse(data_unreg["ok"])
+        self.assertEqual(data_unreg["total_documentos"], 0)
+        self.assertEqual(len(data_unreg["errors"]), 1)
+        self.assertIn("não cadastrado", data_unreg["errors"][0]["motivo"])
+
+        # Cadastrar o A.R AR777000111BR primeiro -> agora pode entrar na lista
+        r_cad_ar = self.client.post(
+            "/cadastro/ar",
+            data={
+                "codigo_barras": "AR777000111BR",
+                "destinatario_nome": "Destinatário Cadastrado",
+                "cep": "44001-120",
+                "data_movimento": "2026-11-30",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(r_cad_ar.status_code, 200)
+
+        r_ler = self.client.post(
+            f"/operacao/listas/{lid}/ler",
+            json={"codigo": "AR777000111BR"},
         )
         self.assertEqual(r_ler.status_code, 200)
         data_ler = r_ler.get_json()
@@ -164,10 +273,17 @@ class FastMailAppTestCase(unittest.TestCase):
         # Ler código duplicado retorna em errors
         r_dup = self.client.post(
             f"/operacao/listas/{lid}/ler",
-            json={"codigo": "AR777000111BR", "cadastrar_ao_ler": True},
+            json={"codigo": "AR777000111BR"},
         )
         self.assertFalse(r_dup.get_json()["ok"])
         self.assertEqual(len(r_dup.get_json()["errors"]), 1)
+
+        # Também adiciona FM000100005BR e FM000100008BR na lista lid (ainda ABERTA)
+        r_ler_fms = self.client.post(
+            f"/operacao/listas/{lid}/ler",
+            json={"codigo": "FM000100005BR\nFM000100008BR"},
+        )
+        self.assertTrue(r_ler_fms.get_json()["ok"])
 
         # Link no nome do motorista na listagem
         r_list = self.client.get("/operacao/listas")
@@ -182,18 +298,126 @@ class FastMailAppTestCase(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertIn(b"lista(s) autom", r.data)
 
-        # Baixa de entrega
-        r = self.client.post(
+        # Baixa de entrega (sem opções Pendente e Custódia, com select Complemento e Lotes de Baixa FAST000547)
+        r_bx_get = self.client.get("/operacao/baixa")
+        self.assertEqual(r_bx_get.status_code, 200)
+        self.assertNotIn(b'value="PENDENTE"', r_bx_get.data)
+        self.assertNotIn(b'value="CUSTODIA"', r_bx_get.data)
+        self.assertIn(b">Complemento<", r_bx_get.data)
+        self.assertIn(b"AREA DE RISCO", r_bx_get.data)
+        self.assertIn(b"RECUSADO PELO PROPRIO", r_bx_get.data)
+        self.assertIn(b"ROUBO", r_bx_get.data)
+        self.assertIn(b"FAST000547", r_bx_get.data)
+        self.assertIn(b"Lotes de Baixa", r_bx_get.data)
+        self.assertIn(b"Novo Lote", r_bx_get.data)
+        self.assertNotIn(b"For\xc3\xa7a Baixa Completa", r_bx_get.data)
+        self.assertNotIn(b"For\xc3\xa7a Lote de Baixa", r_bx_get.data)
+        self.assertNotIn(b"Confirmar Baixa", r_bx_get.data)
+        self.assertNotIn(b'value="fechar_lote"', r_bx_get.data)
+        self.assertNotIn(b"icons/lock.png", r_bx_get.data)
+
+        with self.app.app_context():
+            fast_lt = Lote.query.filter_by(codigo="FAST000547").first()
+            self.assertIsNotNone(fast_lt)
+            fast_lt_id = fast_lt.id
+
+        # Regra 1 na baixa: A.R não cadastrado não pode receber baixa
+        r_bx_unreg = self.client.post(
             "/operacao/baixa",
             data={
-                "codigos": "FM000100005BR",
+                "action": "baixar",
+                "codigos": "NAOCAD999BR",
                 "novo_status": "ENTREGUE",
-                "recebedor_nome": "Porteiro Marcos",
+                "lote_id": str(fast_lt_id),
             },
             follow_redirects=True,
         )
+        self.assertIn(b"<strong>0</strong> atualiza", r_bx_unreg.data)
+        self.assertIn(b"n\xc3\xa3o cadastrado", r_bx_unreg.data)
+
+        # Regra 2 na baixa: A.R em lista ABERTA (não liberada) e A.R fora de lista NÃO podem receber baixa
+        r_bx_unrel = self.client.post(
+            "/operacao/baixa",
+            data={
+                "action": "baixar",
+                "codigos": "FM000100005BR\nFM000100004BR",
+                "novo_status": "ENTREGUE",
+                "lote_id": str(fast_lt_id),
+            },
+            follow_redirects=True,
+        )
+        self.assertIn(b"<strong>0</strong> atualiza", r_bx_unrel.data)
+        self.assertIn(b"ainda n\xc3\xa3o foi liberada", r_bx_unrel.data)
+
+        # Agora LIBERA a lista lid
+        r_lib = self.client.post(f"/operacao/listas/{lid}/status", follow_redirects=True)
+        self.assertEqual(r_lib.status_code, 200)
+        with self.app.app_context():
+            lst_after = db.session.get(Lista, lid)
+            self.assertEqual(lst_after.situacao, "LIBERADA")
+
+        # Regra 3 na baixa: data_baixa anterior à data_cadastro NÃO pode dar baixa
+        from datetime import date, timedelta
+        ontem = (date.today() - timedelta(days=1)).isoformat()
+        r_bx_dt = self.client.post(
+            "/operacao/baixa",
+            data={
+                "action": "baixar",
+                "codigos": "AR777000111BR",
+                "novo_status": "ENTREGUE",
+                "data_baixa": ontem,
+                "lote_id": str(fast_lt_id),
+            },
+            follow_redirects=True,
+        )
+        self.assertIn(b"<strong>0</strong> atualiza", r_bx_dt.data)
+        self.assertIn(b"anterior", r_bx_dt.data)
+
+        # Baixa válida via bipar instantâneo (/operacao/baixa/bipar) como Entregue usando lote FAST000547
+        r = self.client.post(
+            "/operacao/baixa/bipar",
+            json={
+                "codigos": "FM000100005BR",
+                "novo_status": "ENTREGUE",
+                "lote_id": str(fast_lt_id),
+                "recebedor_nome": "Porteiro Marcos",
+            },
+        )
         self.assertEqual(r.status_code, 200)
-        self.assertIn(b"1 entrega(s) atualizada(s)", r.data)
+        bip_json = r.get_json()
+        self.assertTrue(bip_json["ok"])
+        self.assertEqual(bip_json["baixadas"], 1)
+
+        # Baixa válida como Devolvida usando o mesmo lote FAST000547
+        r_dev = self.client.post(
+            "/operacao/baixa",
+            data={
+                "action": "baixar",
+                "codigos": "FM000100008BR",
+                "novo_status": "DEVOLVIDA",
+                "lote_id": str(fast_lt_id),
+                "motivo_ocorrencia": "AUSENTE",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(r_dev.status_code, 200)
+        self.assertIn(b"1 entrega(s) atualizada(s)", r_dev.data)
+
+        with self.app.app_context():
+            e_ent = Entrega.query.filter_by(codigo_barras="FM000100005BR").first()
+            e_dev = Entrega.query.filter_by(codigo_barras="FM000100008BR").first()
+            self.assertEqual(e_ent.lote_id, fast_lt_id)
+            self.assertEqual(e_dev.lote_id, fast_lt_id)
+            self.assertEqual(e_dev.status_codigo, "DEVOLVIDA")
+
+        # Criar novo lote de baixa na própria tela
+        r_nl = self.client.post(
+            "/operacao/baixa",
+            data={"action": "novo_lote"},
+            follow_redirects=True,
+        )
+        self.assertEqual(r_nl.status_code, 200)
+        self.assertIn(b"FAST000548", r_nl.data)
 
         # Análise de cobertura
         r = self.client.post(
@@ -226,6 +450,40 @@ class FastMailAppTestCase(unittest.TestCase):
         with self.app.app_context():
             log = AuditLog.query.filter_by(acao="ENTREGA_CANCELAR", entidade_id=str(eid)).first()
             self.assertIsNotNone(log)
+
+        # Estorno de lançamento pelo X vermelho (reverte o cancelamento)
+        with self.app.app_context():
+            ev_cancel = EntregaEvento.query.filter_by(entrega_id=eid, status_codigo="CANCELADA").first()
+            ev_cancel_id = ev_cancel.id
+        r_est = self.client.post(
+            f"/consulta/entregas/{eid}/lancamentos/{ev_cancel_id}/excluir",
+            follow_redirects=True,
+        )
+        self.assertEqual(r_est.status_code, 200)
+        with self.app.app_context():
+            ent_after = db.session.get(Entrega, eid)
+            self.assertEqual(ent_after.status_codigo, "ARQUIVO_LOGICO")
+
+        # Upload externo de digitalização via API (sistema de scanner)
+        import base64
+        tiny_png = base64.b64encode(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR").decode()
+        self.client.get("/auth/logout")
+        r_api_dig = self.client.post(
+            "/consulta/api/digitalizacao",
+            headers={"X-API-Key": "fastmail-scan-key"},
+            json={
+                "codigo_barras": "FM000100008BR",
+                "nome_arquivo": "ar_escaneado.png",
+                "imagem_base64": tiny_png,
+            },
+        )
+        self.assertEqual(r_api_dig.status_code, 201)
+        dig_json = r_api_dig.get_json()
+        self.assertTrue(dig_json["ok"])
+        self.login()
+        r_dig_file = self.client.get(dig_json["arquivo_url"])
+        self.assertEqual(r_dig_file.status_code, 200)
+        r_dig_file.close()
 
     def test_relatorios_e_ars_etiquetas(self):
         self.login()

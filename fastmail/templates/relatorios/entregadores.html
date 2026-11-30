@@ -3,10 +3,10 @@
 {% block title %}{{ report.title }}{% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">🏍️ {{ report.title }}</h1>
+  <h1 class="fm-page-title">{{ icon_img('courier') }} {{ report.title }}</h1>
   <div style="display:flex;gap:8px;" class="no-print">
-    <a href="{{ url_for('relatorios.entregadores', tipo=tipo, export='csv', **params) }}" class="btn btn-outline">📊 Exportar CSV</a>
-    <button type="button" class="btn btn-dark" onclick="window.print()">🖨️ Imprimir</button>
+    <a href="{{ url_for('relatorios.entregadores', tipo=tipo, export='csv', **params) }}" class="btn btn-outline">{{ icon_img('chart') }} Exportar CSV</a>
+    <button type="button" class="btn btn-dark" onclick="window.print()">{{ icon_img('print') }} Imprimir</button>
   </div>
 </div>
 
@@ -48,7 +48,7 @@
     <div class="fm-field"><label>Vencimento entre (Fim)</label><input type="date" name="vencimento_fim" value="{{ params.get('vencimento_fim','') }}" class="fm-input"></div>
     {% endif %}
 
-    <div><button type="submit" class="btn btn-primary">👁️ Visualiza</button></div>
+    <div><button type="submit" class="btn btn-primary">{{ icon_img('view') }} Visualiza</button></div>
   </form>
 </div>
 

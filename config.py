@@ -24,6 +24,7 @@ class Config:
     COMPANY_NAME = "Fast Mail"
     ITEMS_PER_PAGE = 25
     SEED_DEMO_DATA = os.environ.get("SEED_DEMO_DATA", "0") == "1"
+    DIGITALIZACAO_API_KEY = os.environ.get("DIGITALIZACAO_API_KEY", "fastmail-scan-key")
 
 
 class TestConfig(Config):

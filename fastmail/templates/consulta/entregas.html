@@ -3,8 +3,8 @@
 {% block title %}Consulta de Entregas{% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">🔎 Consulta de Entregas</h1>
-  <a href="{{ url_for('cadastro.entrega_nova') }}" class="btn btn-primary">➕ Nova Entrega</a>
+  <h1 class="fm-page-title">{{ icon_img('search') }} Consulta de Entregas</h1>
+  <a href="{{ url_for('cadastro.entrega_nova') }}" class="btn btn-primary">{{ icon_img('add') }} Nova Entrega</a>
 </div>
 
 {{ guide_card(
@@ -73,7 +73,7 @@
     <div class="fm-field"><label>Dt. Inicial</label><input type="date" name="dt_inicial" value="{{ filtro.dt_inicial }}" class="fm-input"></div>
     <div class="fm-field"><label>Dt. Final</label><input type="date" name="dt_final" value="{{ filtro.dt_final }}" class="fm-input"></div>
     <div style="display:flex;gap:8px;">
-      <button type="submit" class="btn btn-primary">🔍 Pesquisar</button>
+      <button type="submit" class="btn btn-primary">{{ icon_img('search') }} Pesquisar</button>
       <a href="{{ url_for('consulta.entregas') }}" class="btn btn-outline">Limpar</a>
     </div>
   </form>
@@ -112,7 +112,7 @@
           <td>{{ e.data_movimento.strftime('%d/%m/%Y') }}</td>
           <td>{{ status_badge(e.status_codigo, e.status_label) }}</td>
           <td style="text-align:right;">
-            <a href="{{ url_for('consulta.entrega_detalhe', eid=e.id) }}" class="btn btn-primary btn-sm">🕒 Linha do Tempo</a>
+            <a href="{{ url_for('consulta.entrega_detalhe', eid=e.id) }}" class="btn btn-primary btn-sm">{{ icon_img('clock') }} Linha do Tempo</a>
           </td>
         </tr>
         {% endfor %}

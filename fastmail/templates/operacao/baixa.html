@@ -3,65 +3,197 @@
 {% block title %}Baixa de Entregas{% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">✅ Baixa de Entregas</h1>
-  <a href="{{ url_for('operacao.lotes') }}" class="btn btn-outline">📚 Processamento de Lotes</a>
+  <h1 class="fm-page-title">{{ icon_img('check') }} Baixa de Entregas</h1>
+  <a href="{{ url_for('operacao.lotes') }}" class="btn btn-outline">{{ icon_img('list') }} Processamento de Lotes</a>
 </div>
 
-{{ guide_card('op_baixa', 'Baixa de Entregas', 'Registre o resultado final ou tentativa de entrega (Entregue, Pendente, Devolvida ou Custódia) para um ou vários códigos de barras.', ['Escolha o Status de Baixa e informe Recebedor (se entregue) ou Motivo (se pendente/devolvida).', 'Bipe ou cole os códigos de barras e clique em Processar Baixa.']) }}
+{{ guide_card('op_baixa', 'Baixa de Entregas', 'Bipe o código de barras no campo CodBarras para registrar a baixa automaticamente (Entregue ou Devolvida ao Remetente).', ['Somente A.Rs cadastrados, incluídos em uma Lista de Entregues já Liberada e com data da baixa igual ou posterior à data de cadastro podem receber baixa.', 'Escolha o Evento e o Lote (ex.: FAST000547), posicione o cursor em CodBarras e bipe o código de barras para baixar na hora.']) }}
 
 {% if resultado %}
-<div class="fm-flash fm-flash-info">
-  <span>Processamento concluído: <strong>{{ resultado.baixadas }}</strong> atualização(ões) para <strong>{{ resultado.status }}</strong>.
-  {% if resultado.nao_encontradas %}Não encontrados: {{ resultado.nao_encontradas|join(', ') }}{% endif %}</span>
+<div class="fm-flash {% if resultado.baixadas and not resultado.erros %}fm-flash-info{% elif resultado.erros %}fm-flash-warning{% else %}fm-flash-info{% endif %}">
+  <div>
+    <div>Processamento concluído: <strong>{{ resultado.baixadas }}</strong> atualização(ões) para <strong>{{ resultado.status }}</strong>.</div>
+    {% if resultado.erros %}
+    <ul style="margin:6px 0 0 18px;padding:0;font-size:13px;">
+      {% for err in resultado.erros %}
+      <li><strong>{{ err.codigo }}</strong>: {{ err.motivo }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </div>
 </div>
 {% endif %}
 
-<div class="fm-grid fm-cols-3">
+<div id="baixaLiveMsg" class="fm-flash" style="display:none;"></div>
+
+<div class="fm-grid">
   <div class="fm-card">
-    <div class="fm-card-title">📝 Registrar Baixa</div>
-    <form method="post" class="fm-grid">
+    <div class="fm-card-title">
+      <span style="display:inline-flex;align-items:center;gap:6px;">{{ icon_img('edit') }} Registrar Baixa</span>
+    </div>
+
+    <form method="post" class="fm-grid" id="formRegistrarBaixa">
+      <input type="hidden" name="action" value="baixar">
+      <div class="fm-grid fm-cols-3">
+        <div class="fm-field">
+          <label>Data de Entrega ou Devolução</label>
+          <input type="date" name="data_baixa" id="baixaDataInput" value="{{ hoje }}" class="fm-input">
+        </div>
+        <div class="fm-field">
+          <label>Evento (Status de Baixa) *</label>
+          <select name="novo_status" id="baixaStatusSelect" class="fm-select" required>
+            <option value="ENTREGUE" {% if selected_status == 'ENTREGUE' %}selected{% endif %}>Entregue</option>
+            <option value="DEVOLVIDA" {% if selected_status == 'DEVOLVIDA' %}selected{% endif %}>Devolvida ao Remetente</option>
+          </select>
+        </div>
+        <div class="fm-field">
+          <label>Complemento</label>
+          <select name="motivo_ocorrencia" id="baixaComplementoSelect" class="fm-select">
+            <option value=""></option>
+            <option value="AREA DE RISCO">AREA DE RISCO</option>
+            <option value="AUSENTE">AUSENTE</option>
+            <option value="CAIXA POSTAL">CAIXA POSTAL</option>
+            <option value="CEP INCORRETO">CEP INCORRETO</option>
+            <option value="CONTRATO CANCELADO">CONTRATO CANCELADO</option>
+            <option value="DANIFICADA">DANIFICADA</option>
+            <option value="DESTINATARIO DESCONHECIDO">DESTINATARIO DESCONHECIDO</option>
+            <option value="DEVOLUCAO POS ENTREGA">DEVOLUCAO POS ENTREGA</option>
+            <option value="DIFICIL ACESSO">DIFICIL ACESSO</option>
+            <option value="ENCOMENDA EXTRAVIADA">ENCOMENDA EXTRAVIADA</option>
+            <option value="ENDERECO DESCONHECIDO">ENDERECO DESCONHECIDO</option>
+            <option value="ENDERECO INSUFICIENTE">ENDERECO INSUFICIENTE</option>
+            <option value="FALECIDO">FALECIDO</option>
+            <option value="FORA DE PERIMETRO">FORA DE PERIMETRO</option>
+            <option value="LOCAL FECHADO">LOCAL FECHADO</option>
+            <option value="MUDOU-SE">MUDOU-SE</option>
+            <option value="NAO VISITADO">NAO VISITADO</option>
+            <option value="NUMERO INEXISTENTE">NUMERO INEXISTENTE</option>
+            <option value="RECUSADO PELO PROPRIO">RECUSADO PELO PROPRIO</option>
+            <option value="RECUSADO POR TERCEIROS">RECUSADO POR TERCEIROS</option>
+            <option value="RETENCAO">RETENCAO</option>
+            <option value="ROUBO">ROUBO</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="fm-grid fm-cols-4">
+        <div class="fm-field">
+          <label>Lote</label>
+          <select name="lote_id" id="baixaLoteSelect" class="fm-select">
+            <option value="">Nenhum</option>
+            {% for lt in lotes %}
+            <option value="{{ lt.id }}" {% if selected_lote_id == lt.id %}selected{% endif %}>{{ lt.codigo }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="fm-field">
+          <label>Lendo:</label>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <input type="number" id="lendoAtual" value="0" readonly class="fm-input" style="width:72px;text-align:center;background:#f8fafc;">
+            <span style="font-size:13px;color:var(--fm-muted);">de</span>
+            <input type="number" name="lendo_limite" id="lendoLimite" value="{{ lendo_limite or 100 }}" min="1" class="fm-input" style="width:82px;text-align:center;">
+          </div>
+        </div>
+        <div class="fm-field">
+          <label>Recebedor</label>
+          <input type="text" name="recebedor_nome" id="baixaRecebedorInput" class="fm-input" placeholder="Nome de quem recebeu">
+        </div>
+        <div class="fm-field">
+          <label>Documento</label>
+          <input type="text" name="recebedor_doc" id="baixaDocInput" class="fm-input" placeholder="RG / CPF">
+        </div>
+      </div>
+
       <div class="fm-field">
-        <label>Status de Baixa *</label>
-        <select name="novo_status" class="fm-select" required>
-          <option value="ENTREGUE">✅ Entregue</option>
-          <option value="PENDENTE">⏳ Pendente (Nova Tentativa)</option>
-          <option value="DEVOLVIDA">↩️ Devolvida ao Remetente</option>
-          <option value="CUSTODIA">🏛️ Custódia / Aguardando Retirada</option>
-        </select>
+        <label>CodBarras *</label>
+        <input type="text" name="codigos" id="baixaCodigosInput" class="fm-input fm-input-barcode" placeholder="Bipe o código de barras do A.R (Enter baixa automaticamente)" data-autofocus autocomplete="off" required>
       </div>
-      <div class="fm-grid fm-cols-2">
-        <div class="fm-field"><label>Data da Baixa</label><input type="date" name="data_baixa" value="{{ hoje }}" class="fm-input"></div>
-        <div class="fm-field"><label>Lote de Baixa</label><select name="lote_id" class="fm-select"><option value="">Nenhum</option>{% for lt in lotes %}<option value="{{ lt.id }}">{{ lt.codigo }}</option>{% endfor %}</select></div>
-      </div>
-      <div class="fm-grid fm-cols-2">
-        <div class="fm-field"><label>Recebedor</label><input type="text" name="recebedor_nome" class="fm-input" placeholder="Nome de quem recebeu"></div>
-        <div class="fm-field"><label>Documento</label><input type="text" name="recebedor_doc" class="fm-input" placeholder="RG / CPF"></div>
-      </div>
-      <div class="fm-field">
-        <label>Motivo / Ocorrência (se Pendente/Devolvida)</label>
-        <input type="text" name="motivo_ocorrencia" class="fm-input" placeholder="Ex.: Destinatário ausente, Mudou-se...">
-      </div>
-      <div class="fm-field">
-        <label>Códigos de Barras / Chaves *</label>
-        <textarea name="codigos" rows="5" class="fm-textarea fm-input-barcode" placeholder="FM000100002BR" data-autofocus required></textarea>
-      </div>
-      <button type="submit" class="btn btn-primary btn-lg">✅ Confirmar Baixa</button>
     </form>
+
+    <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--fm-border);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+        <strong style="font-size:14px;color:var(--fm-secondary);">Lotes de Baixa</strong>
+        <small style="color:var(--fm-muted);">Lote ativo aplicado para Entregues e Devolvidos</small>
+      </div>
+      <div class="fm-table-wrap">
+        <table class="fm-table">
+          <thead>
+            <tr>
+              <th>Lote</th>
+              <th>Data Abertura</th>
+              <th>Itens</th>
+              <th style="text-align:center;">Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for lt in lotes_baixa %}
+            <tr data-lote-row="{{ lt.id }}" style="{% if selected_lote_id == lt.id %}background:#fff7ed;{% endif %}">
+              <td>
+                <button type="button" class="btn btn-outline btn-sm fm-select-lote-btn" data-lote-id="{{ lt.id }}" data-lote-codigo="{{ lt.codigo }}" style="font-weight:700;">
+                  {{ lt.codigo }}
+                </button>
+                {% if selected_lote_id == lt.id %}
+                <span class="badge badge-primary" style="margin-left:6px;">Ativo</span>
+                {% endif %}
+              </td>
+              <td>{{ lt.created_at.strftime('%d/%m/%Y') }}</td>
+              <td><strong data-lote-count="{{ lt.id }}">{{ lt.entregas|length }}</strong></td>
+              <td style="text-align:center;white-space:nowrap;">
+                <form method="post" style="display:inline;" onsubmit="return confirm('Excluir o lote {{ lt.codigo }}?');">
+                  <input type="hidden" name="action" value="excluir_lote">
+                  <input type="hidden" name="lote_id" value="{{ lt.id }}">
+                  <button type="submit" class="btn btn-outline btn-sm" title="Excluir lote" style="padding:3px 7px;">{{ icon_img('cross', 'Excluir lote') }}</button>
+                </form>
+                <button type="button" class="btn btn-outline btn-sm fm-select-lote-btn" data-lote-id="{{ lt.id }}" data-lote-codigo="{{ lt.codigo }}" title="Usar lote {{ lt.codigo }} (Entregues e Devolvidos)" style="padding:3px 7px;">{{ icon_img('check', 'Usar lote') }}</button>
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="4" style="text-align:center;color:var(--fm-muted);">Nenhum lote de baixa cadastrado. Clique em Novo Lote para criar.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap;">
+        <form method="post" style="display:inline-flex;align-items:center;gap:8px;">
+          <input type="hidden" name="action" value="novo_lote">
+          <input type="text" name="novo_lote_codigo" class="fm-input" placeholder="Ex: FAST000548 (auto)" style="width:170px;padding:5px 10px;font-size:13px;">
+          <button type="submit" class="btn btn-outline">{{ icon_img('add') }} Novo Lote</button>
+        </form>
+      </div>
+    </div>
   </div>
 
-  <div class="fm-card" style="grid-column:span 2;">
+  <div class="fm-card">
     <div class="fm-card-title">Entregas em Aberto (Clique no código para copiar/usar)</div>
     <div class="fm-table-wrap">
-      <table class="fm-table">
-        <thead><tr><th>Cód. Barras</th><th>Destinatário</th><th>Roteiro</th><th>Entregador</th><th>Situação</th></tr></thead>
+      <table class="fm-table" id="baixaEmAbertoTable">
+        <thead><tr><th>Cód. Barras</th><th>Destinatário</th><th>Roteiro</th><th>Entregador</th><th>Lista</th><th>Situação</th><th style="text-align:right;">Detalhe</th></tr></thead>
         <tbody>
           {% for e in em_aberto %}
-          <tr>
-            <td><a href="{{ url_for('consulta.entrega_detalhe', eid=e.id) }}"><strong>{{ e.codigo_barras }}</strong></a></td>
+          <tr data-open-barcode="{{ e.codigo_barras }}">
+            <td>
+              <button type="button" class="btn btn-outline btn-sm fm-use-barcode-btn" data-barcode="{{ e.codigo_barras }}" style="font-weight:700;color:var(--fm-primary);">
+                {{ e.codigo_barras }}
+              </button>
+            </td>
             <td>{{ e.destinatario_nome or '-' }}</td>
             <td><span class="badge badge-secondary">{{ e.roteiro or '-' }}</span></td>
             <td>{{ e.entregador.nome if e.entregador else '-' }}</td>
+            <td>
+              {% if e.lista_atual %}
+                <span class="badge {% if e.lista_atual.situacao in ('LIBERADA', 'FECHADA') %}badge-success{% else %}badge-warning{% endif %}">
+                  {{ e.lista_atual.codigo }} ({% if e.lista_atual.situacao in ('LIBERADA', 'FECHADA') %}Liberada{% else %}Aberta{% endif %})
+                </span>
+              {% else %}
+                <span class="badge badge-secondary">Sem Lista</span>
+              {% endif %}
+            </td>
             <td>{{ status_badge(e.status_codigo, e.status_label) }}</td>
+            <td style="text-align:right;">
+              <a href="{{ url_for('consulta.entrega_detalhe', eid=e.id) }}" class="btn btn-outline btn-sm" title="Abrir consulta">{{ icon_img('view', 'Abrir') }}</a>
+            </td>
           </tr>
           {% endfor %}
         </tbody>
@@ -69,4 +201,112 @@
     </div>
   </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const form = document.getElementById('formRegistrarBaixa');
+  const codInput = document.getElementById('baixaCodigosInput');
+  const lendoAtual = document.getElementById('lendoAtual');
+  const loteSelect = document.getElementById('baixaLoteSelect');
+  const statusSelect = document.getElementById('baixaStatusSelect');
+  const dataInput = document.getElementById('baixaDataInput');
+  const complementoSelect = document.getElementById('baixaComplementoSelect');
+  const recebedorInput = document.getElementById('baixaRecebedorInput');
+  const docInput = document.getElementById('baixaDocInput');
+  const liveMsg = document.getElementById('baixaLiveMsg');
+  let sessionLendoCount = 0;
+
+  function showLiveFeedback(type, html) {
+    if (!liveMsg) return;
+    liveMsg.className = 'fm-flash fm-flash-' + type;
+    liveMsg.innerHTML = '<div>' + html + '</div>';
+    liveMsg.style.display = 'flex';
+  }
+
+  async function processBip() {
+    const code = (codInput ? codInput.value : '').trim();
+    if (!code) return;
+
+    try {
+      const resp = await fetch("{{ url_for('operacao.baixa_bipar') }}", {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          codigos: code,
+          novo_status: statusSelect ? statusSelect.value : 'ENTREGUE',
+          data_baixa: dataInput ? dataInput.value : '',
+          motivo_ocorrencia: complementoSelect ? complementoSelect.value : '',
+          lote_id: loteSelect ? loteSelect.value : '',
+          recebedor_nome: recebedorInput ? recebedorInput.value : '',
+          recebedor_doc: docInput ? docInput.value : '',
+        }),
+      });
+      const data = await resp.json();
+
+      if (data.lote_itens) {
+        Object.keys(data.lote_itens).forEach(function (lid) {
+          const cntEl = document.querySelector('[data-lote-count="' + lid + '"]');
+          if (cntEl) cntEl.textContent = String(data.lote_itens[lid]);
+        });
+      }
+
+      if (data.atualizadas && data.atualizadas.length > 0) {
+        sessionLendoCount += data.atualizadas.length;
+        if (lendoAtual) lendoAtual.value = String(sessionLendoCount);
+        data.atualizadas.forEach(function (item) {
+          const openRow = document.querySelector('[data-open-barcode="' + item.codigo_barras + '"]');
+          if (openRow) openRow.remove();
+        });
+      }
+
+      if (data.baixadas > 0 && (!data.erros || data.erros.length === 0)) {
+        const codesOk = (data.atualizadas || []).map(function (i) { return '<strong>' + i.codigo_barras + '</strong>'; }).join(', ');
+        showLiveFeedback('success', 'Baixa registrada (' + data.status + '): ' + codesOk);
+      } else if (data.erros && data.erros.length > 0) {
+        const itemsHtml = data.erros.map(function (e) {
+          return '<li><strong>' + e.codigo + '</strong>: ' + e.motivo + '</li>';
+        }).join('');
+        const prefix = data.baixadas > 0 ? '<div><strong>' + data.baixadas + '</strong> baixa(s) registrada(s), com ocorrência(s):</div>' : '<div>Baixa não realizada:</div>';
+        showLiveFeedback(data.baixadas > 0 ? 'warning' : 'danger', prefix + '<ul style="margin:4px 0 0 18px;padding:0;font-size:13px;">' + itemsHtml + '</ul>');
+      }
+    } catch (err) {
+      showLiveFeedback('danger', 'Erro ao processar leitura de baixa.');
+    }
+
+    if (codInput) {
+      codInput.value = '';
+      codInput.focus();
+    }
+  }
+
+  if (form) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      processBip();
+    });
+  }
+
+  document.querySelectorAll('.fm-select-lote-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const lid = btn.getAttribute('data-lote-id');
+      if (loteSelect && lid) {
+        loteSelect.value = lid;
+        document.querySelectorAll('[data-lote-row]').forEach(function (tr) {
+          tr.style.background = tr.getAttribute('data-lote-row') === lid ? '#fff7ed' : '';
+        });
+      }
+      if (codInput) codInput.focus();
+    });
+  });
+
+  document.querySelectorAll('.fm-use-barcode-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const code = (btn.getAttribute('data-barcode') || '').trim();
+      if (!code || !codInput) return;
+      codInput.value = code;
+      codInput.focus();
+    });
+  });
+});
+</script>
 {% endblock %}

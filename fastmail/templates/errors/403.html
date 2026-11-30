@@ -2,7 +2,7 @@
 {% block title %}Acesso Restrito{% endblock %}
 {% block content %}
 <div class="fm-card" style="max-width:520px;margin:40px auto;text-align:center;">
-  <h2>🔒 Acesso Não Permitido (403)</h2>
+  <h2>{{ icon_img('lock') }} Acesso Não Permitido (403)</h2>
   <p>Seu perfil atual não possui permissão para acessar esta área do sistema.</p>
   <a href="{{ url_for('main.dashboard') }}" class="btn btn-primary">Voltar ao Painel Inicial</a>
 </div>

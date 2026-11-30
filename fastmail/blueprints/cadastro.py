@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from flask import Blueprint, Response, flash, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, Response, current_app, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from fastmail.blueprints import next_numeric_code, role_required
@@ -28,7 +28,7 @@ from fastmail.models import (
 )
 from fastmail.services.audit import log_audit, parse_date, parse_float, parse_int
 from fastmail.services.barcode import parse_bulk_codes
-from fastmail.services.coverage import ALL_REGIOES, ALL_UFS, clean_cep, lookup_cep_coverage, regiao_from_uf
+from fastmail.services.coverage import ALL_REGIOES, ALL_UFS, clean_cep, lookup_cep_coverage, regiao_from_uf, resolve_cep_details
 from fastmail.services.reports import rows_to_csv_bytes
 
 cadastro_bp = Blueprint("cadastro", __name__, url_prefix="/cadastro")
@@ -282,18 +282,22 @@ def api_produtos_edicoes():
 
     prod_q = Produto.query.filter(Produto.ativo.is_(True))
     if cliente_id:
-        prod_q = prod_q.filter((Produto.cliente_id == cliente_id) | (Produto.cliente_id.is_(None)))
+        client_prods = prod_q.filter(Produto.cliente_id == cliente_id).order_by(Produto.nome.asc()).all()
+        prods = client_prods if client_prods else prod_q.filter(Produto.cliente_id.is_(None)).order_by(Produto.nome.asc()).all()
+    else:
+        prods = []
     produtos_list = [
         {"id": p.id, "codigo": p.codigo, "nome": p.nome, "cliente_id": p.cliente_id, "faixa_id": p.faixa_id, "peso_padrao": p.peso_padrao}
-        for p in prod_q.order_by(Produto.nome.asc()).all()
+        for p in prods
     ]
 
-    ed_q = Edicao.query.filter(Edicao.ativa.is_(True))
     if produto_id:
-        ed_q = ed_q.filter(Edicao.produto_id == produto_id)
+        ed_q = Edicao.query.filter(Edicao.ativa.is_(True), Edicao.produto_id == produto_id).order_by(Edicao.data_movimento.desc()).all()
+    else:
+        ed_q = []
     edicoes_list = [
         {"id": e.id, "codigo": e.codigo, "nome": e.nome, "produto_id": e.produto_id}
-        for e in ed_q.order_by(Edicao.data_movimento.desc()).all()
+        for e in ed_q
     ]
     return jsonify({"produtos": produtos_list, "edicoes": edicoes_list})
 
@@ -386,6 +390,7 @@ def entregas():
     )
 
 
+@cadastro_bp.route("/ar", methods=["GET", "POST"])
 @cadastro_bp.route("/entregas/nova", methods=["GET", "POST"])
 @login_required
 def entrega_nova():
@@ -417,6 +422,7 @@ def entrega_nova():
         ent = Entrega(
             codigo_entrega=cod_ent,
             codigo_barras=cod_barras,
+            codigo_postagem_ar=cod_barras,
             identificacao=identificacao or f"ID-{cod_ent}",
             chave=(request.form.get("chave") or "").strip().upper(),
             pre_nota=pre_nota,
@@ -1058,16 +1064,5 @@ def ciclo_vida_etapas(cid: int):
 @cadastro_bp.route("/api/cep/<cep>")
 @login_required
 def api_cep_lookup(cep: str):
-    item = lookup_cep_coverage(cep)
-    if not item:
-        return jsonify({"found": False})
-    return jsonify({
-        "found": True,
-        "roteiro": item.roteiro,
-        "cidade": item.cidade,
-        "estado": item.estado,
-        "regiao": item.regiao,
-        "prazo_dias": item.prazo_dias,
-        "faixa_nome": item.faixa.nome,
-        "distribuidor": item.distribuidor.nome if item.distribuidor else None,
-    })
+    allow_ext = not current_app.config.get("TESTING", False)
+    return jsonify(resolve_cep_details(cep, allow_external=allow_ext))

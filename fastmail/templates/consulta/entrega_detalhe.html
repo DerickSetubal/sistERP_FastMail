@@ -1,121 +1,508 @@
 {% extends "base.html" %}
-{% from "macros/ui.html" import guide_card, status_badge %}
-{% block title %}Entrega {{ entrega.codigo_barras }}{% endblock %}
+{% from "macros/ui.html" import status_badge %}
+{% from "macros/ar_sheet.html" import render_ar_card %}
+{% block title %}Consulta — {{ entrega.codigo_barras }}{% endblock %}
+
+{% block head_extra %}
+<style>
+  .legacy-tabs-bar {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    border-bottom: 1px solid #cbd5e1;
+    margin-bottom: 0;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .legacy-tabs {
+    display: flex;
+    gap: 2px;
+    flex-wrap: wrap;
+  }
+  .legacy-tab-btn {
+    padding: 8px 14px;
+    border: 1px solid #cbd5e1;
+    border-bottom: none;
+    border-radius: 5px 5px 0 0;
+    background: #f1f5f9;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-bottom: -1px;
+  }
+  .legacy-tab-btn.active {
+    background: #ffffff;
+    color: #0f172a;
+    border-bottom: 1px solid #ffffff;
+    font-weight: 700;
+  }
+  .legacy-panel {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-top: none;
+    padding: 12px;
+  }
+  .legacy-tab-pane { display: none; }
+  .legacy-tab-pane.active { display: block; }
+
+  .legacy-section-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 12px;
+    font-size: 12.5px;
+    border: 1px solid #94a3b8;
+  }
+  .legacy-section-table:last-child { margin-bottom: 0; }
+  .legacy-section-header {
+    background: linear-gradient(180deg, #d1d5db 0%, #9ca3af 100%);
+    color: #ffffff;
+    text-align: center;
+    font-weight: 700;
+    font-size: 13px;
+    padding: 5px 8px;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+    border: 1px solid #94a3b8;
+  }
+  .legacy-section-table td {
+    border: 1px solid #cbd5e1;
+    padding: 4px 8px;
+    background: #ffffff;
+    color: #1e293b;
+    vertical-align: middle;
+  }
+  .legacy-lbl { color: #334155; }
+  .legacy-val { font-weight: 700; color: #0f172a; }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="fm-page-head">
-  <div>
-    <h1 class="fm-page-title">📦 Entrega {{ entrega.codigo_barras }} {{ status_badge(entrega.status_codigo, entrega.status_label) }}</h1>
-    <div class="fm-breadcrumb">Cód. Entrega: <strong>{{ entrega.codigo_entrega }}</strong> • Chave: <code>{{ entrega.chave or '-' }}</code> {% if entrega.arquivada_historico %}• <span class="badge badge-dark">No Histórico/Backup</span>{% endif %}</div>
+<div class="legacy-tabs-bar no-print">
+  <div class="legacy-tabs" role="tablist">
+    <button type="button" class="legacy-tab-btn active" data-tab="tab-entrega">Entrega</button>
+    <button type="button" class="legacy-tab-btn" data-tab="tab-movimentacao">Movimentação do Documento</button>
+    <button type="button" class="legacy-tab-btn" data-tab="tab-digitalizacao">Digitalização</button>
+    <button type="button" class="legacy-tab-btn" data-tab="tab-mapa">Mapa</button>
+    <button type="button" class="legacy-tab-btn" data-tab="tab-sac">Sac</button>
+    <button type="button" class="legacy-tab-btn" data-tab="tab-lancamentos">Lançamentos</button>
   </div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;" class="no-print">
-    <a href="{{ url_for('main.sac_index', codigo=entrega.codigo_barras) }}" class="btn btn-outline">🎧 Abrir SAC</a>
-    <form method="post" action="{{ url_for('consulta.entrega_arquivar', eid=entrega.id) }}" style="display:inline;">
-      <button type="submit" class="btn btn-secondary">
-        {% if entrega.arquivada_historico %}♻️ Restaurar p/ Ativas{% else %}🗄️ Mover p/ Histórico{% endif %}
-      </button>
-    </form>
-    <a href="{{ url_for('consulta.entregas') }}" class="btn btn-outline">← Voltar</a>
+  <div style="display:flex;gap:6px;padding-bottom:6px;">
+    <a href="{{ url_for('consulta.imprimir_ar', eid=entrega.id) }}" class="btn btn-primary btn-sm">{{ icon_img('print') }} Imprimir A.R</a>
+    <a href="{{ url_for('consulta.entregas') }}" class="btn btn-outline btn-sm">← Voltar</a>
   </div>
 </div>
 
-<div class="fm-grid fm-cols-3">
-  <!-- DADOS PRINCIPAIS -->
-  <div class="fm-card">
-    <div class="fm-card-title">📋 Dados da Encomenda</div>
-    <div style="margin-bottom:12px;">{{ render_barcode_svg(entrega.codigo_barras, height=40) }}</div>
-    <table class="fm-table">
-      <tr><th>Cliente</th><td>{{ entrega.cliente.nome if entrega.cliente else '-' }}</td></tr>
-      <tr><th>Produto / Edição</th><td>{{ entrega.produto.nome if entrega.produto else '-' }}<br><small>{{ entrega.edicao.nome if entrega.edicao else '-' }}</small></td></tr>
-      <tr><th>Destinatário</th><td><strong>{{ entrega.destinatario_nome or '-' }}</strong></td></tr>
-      <tr><th>Endereço</th><td>{{ entrega.endereco }} {{ entrega.numero }} {{ entrega.complemento }}<br>{{ entrega.bairro }} — {{ entrega.cidade }}/{{ entrega.estado }} (CEP {{ entrega.cep }})</td></tr>
-      <tr><th>Roteiro / Região</th><td><span class="badge badge-orange">{{ entrega.roteiro or '-' }}</span> {{ entrega.regiao }}</td></tr>
-      <tr><th>Distribuidor / Entreg.</th><td>{{ entrega.distribuidor.nome if entrega.distribuidor else '-' }}<br><small>{{ entrega.entregador.nome if entrega.entregador else 'Sem entregador' }}</small></td></tr>
-      <tr><th>Cód. Postagem AR</th><td><code>{{ entrega.codigo_postagem_ar or '-' }}</code></td></tr>
-      <tr><th>Lote / Lista</th><td>{{ entrega.lote.codigo if entrega.lote else '-' }} / {{ entrega.lista_atual.codigo if entrega.lista_atual else '-' }}</td></tr>
-      <tr><th>Datas</th><td>Mov.: {{ entrega.data_movimento.strftime('%d/%m/%Y') }} | Coleta: {{ entrega.data_coleta.strftime('%d/%m/%Y') if entrega.data_coleta else '-' }} | Baixa: {{ entrega.data_baixa.strftime('%d/%m/%Y') if entrega.data_baixa else '-' }}</td></tr>
-      {% if entrega.recebedor_nome %}<tr><th>Recebedor</th><td>{{ entrega.recebedor_nome }} ({{ entrega.recebedor_doc }})</td></tr>{% endif %}
-      {% if entrega.motivo_ocorrencia %}<tr><th>Ocorrência</th><td style="color:var(--fm-danger);font-weight:600;">{{ entrega.motivo_ocorrencia }}</td></tr>{% endif %}
+<div class="legacy-panel">
+  <!-- ABA 1: ENTREGA (IDÊNTICA AO SISTEMA ANTIGO) -->
+  <div id="tab-entrega" class="legacy-tab-pane active">
+    <!-- REMETENTE -->
+    <table class="legacy-section-table">
+      <tr>
+        <th colspan="6" class="legacy-section-header">Remetente</th>
+      </tr>
+      <tr>
+        <td colspan="2" style="width:36%;">
+          <span class="legacy-lbl">Remetente:</span>
+          <span class="legacy-val">
+            {% if entrega.cliente %}{{ entrega.cliente.codigo }} - {{ entrega.cliente.nome }}{% else %}-{% endif %}
+          </span>
+        </td>
+        <td colspan="2" style="width:40%;">
+          <span class="legacy-lbl">Produto:</span>
+          <span class="legacy-val">
+            {% if entrega.produto %}{{ entrega.produto.codigo }} - {{ entrega.produto.nome }}{% else %}-{% endif %}
+          </span>
+        </td>
+        <td colspan="2" style="width:24%;">
+          <span class="legacy-lbl">Edição:</span>
+          <span class="legacy-val">
+            {% if entrega.edicao %}[{{ entrega.edicao.codigo }}] - {{ entrega.edicao.nome }}{% else %}[] -{% endif %}
+          </span>
+        </td>
+      </tr>
+      <tr>
+        <td colspan="4">
+          <span class="legacy-lbl">Endereço:</span>
+          <span class="legacy-val">{{ entrega.distribuidor.cidade ~ '/' ~ entrega.distribuidor.estado if entrega.distribuidor and entrega.distribuidor.cidade else '' }}</span>
+        </td>
+        <td colspan="2">
+          <span class="legacy-lbl">Cep:</span>
+          <span class="legacy-val"></span>
+        </td>
+      </tr>
+      <tr>
+        <td colspan="2"><span class="legacy-lbl">Bairro:</span> <span class="legacy-val"></span></td>
+        <td colspan="2"><span class="legacy-lbl">Cidade:</span> <span class="legacy-val">{{ entrega.distribuidor.cidade if entrega.distribuidor else '' }}</span></td>
+        <td colspan="2"><span class="legacy-lbl">Estado:</span> <span class="legacy-val">{{ entrega.distribuidor.estado if entrega.distribuidor else '' }}</span></td>
+      </tr>
+    </table>
+
+    <!-- DESTINATÁRIO -->
+    <table class="legacy-section-table">
+      <tr>
+        <th colspan="6" class="legacy-section-header">Destinatário</th>
+      </tr>
+      <tr>
+        <td style="width:18%;"><span class="legacy-lbl">Cod. Entrega:</span> <span class="legacy-val">{{ entrega.codigo_entrega }}</span></td>
+        <td colspan="2" style="width:28%;"><span class="legacy-lbl">Cod. Barras:</span> <span class="legacy-val">{{ entrega.codigo_barras }}</span></td>
+        <td style="width:20%;"><span class="legacy-lbl">Cod. Externo:</span> <span class="legacy-val">{{ entrega.identificacao or '' }}</span></td>
+        <td colspan="2" style="width:34%;"><span class="legacy-lbl">Destinatário:</span> <span class="legacy-val">{{ entrega.destinatario_nome or '' }}</span></td>
+      </tr>
+      <tr>
+        <td colspan="2"><span class="legacy-lbl">Empresa:</span> <span class="legacy-val"></span></td>
+        <td colspan="2"><span class="legacy-lbl">Tratamento:</span> <span class="legacy-val"></span></td>
+        <td colspan="2"><span class="legacy-lbl">Cargo:</span> <span class="legacy-val"></span></td>
+      </tr>
+      <tr>
+        <td colspan="4">
+          <span class="legacy-lbl">Endereço:</span>
+          <span class="legacy-val">{{ entrega.endereco }}{% if entrega.numero %} {{ entrega.numero }}{% endif %}{% if entrega.complemento %} {{ entrega.complemento }}{% endif %}</span>
+        </td>
+        <td colspan="2"><span class="legacy-lbl">Cep:</span> <span class="legacy-val">{{ entrega.cep or '' }}</span></td>
+      </tr>
+      <tr>
+        <td colspan="2"><span class="legacy-lbl">Bairro:</span> <span class="legacy-val">{{ entrega.bairro or '' }}</span></td>
+        <td colspan="2"><span class="legacy-lbl">Cidade:</span> <span class="legacy-val">{{ entrega.cidade or '' }}</span></td>
+        <td colspan="2"><span class="legacy-lbl">Estado:</span> <span class="legacy-val">{{ entrega.estado or '' }}</span></td>
+      </tr>
+      <tr>
+        <td colspan="4"><span class="legacy-lbl">Referência:</span> <span class="legacy-val"></span></td>
+        <td colspan="2"><span class="legacy-lbl">Chave:</span> <span class="legacy-val">{{ entrega.chave or '' }}</span></td>
+      </tr>
+      <tr>
+        <td colspan="6"><span class="legacy-lbl">Telefone:</span> <span class="legacy-val">{{ entrega.telefone or '' }}</span></td>
+      </tr>
+    </table>
+
+    <!-- SITUAÇÃO DA ENCOMENDA -->
+    <table class="legacy-section-table">
+      <tr>
+        <th colspan="6" class="legacy-section-header">Situação da Encomenda</th>
+      </tr>
+      <tr>
+        <td colspan="2" style="width:26%;">
+          <span class="legacy-lbl">Dt. Movimento:</span>
+          <span class="legacy-val">{{ entrega.data_movimento.strftime('%d/%m/%Y') if entrega.data_movimento else '' }}</span>
+        </td>
+        <td style="width:25%;">
+          <span class="legacy-lbl">Dt. Cadastro:</span>
+          <span class="legacy-val">{{ entrega.data_cadastro.strftime('%d/%m/%Y') if entrega.data_cadastro else '' }}</span>
+        </td>
+        <td style="width:24%;">
+          <span class="legacy-lbl">Dt. Coleta:</span>
+          <span class="legacy-val">{{ entrega.data_coleta.strftime('%d/%m/%Y') if entrega.data_coleta else '' }}</span>
+        </td>
+        <td colspan="2" style="width:25%;">
+          <span class="legacy-lbl">Dt. Coleta Ponta:</span>
+          <span class="legacy-val">{{ entrega.data_coleta.strftime('%d/%m/%Y') if entrega.data_coleta else '' }}</span>
+        </td>
+      </tr>
+      <tr>
+        <td colspan="2">
+          <span class="legacy-lbl">Dt. Entrega:</span>
+          <span class="legacy-val">{{ entrega.data_baixa.strftime('%d/%m/%Y') if entrega.status_codigo == 'ENTREGUE' and entrega.data_baixa else '' }}</span>
+        </td>
+        <td>
+          <span class="legacy-lbl">Dt. Baixa:</span>
+          <span class="legacy-val">{{ entrega.data_baixa.strftime('%d/%m/%Y') if entrega.data_baixa else '' }}</span>
+        </td>
+        <td><span class="legacy-lbl">Dt. Limite:</span> <span class="legacy-val"></span></td>
+        <td colspan="2">
+          <span class="legacy-lbl">Dt. Vencimento:</span>
+          <span class="legacy-val">{{ entrega.data_vencimento.strftime('%d/%m/%Y') if entrega.data_vencimento else '' }}</span>
+        </td>
+      </tr>
+      <tr>
+        <td colspan="2"><span class="legacy-lbl">Dt. Validade:</span> <span class="legacy-val"></span></td>
+        <td>
+          <span class="legacy-lbl">Dt. Emissão:</span>
+          <span class="legacy-val">{{ entrega.created_at.strftime('%d/%m/%Y') if entrega.created_at else '' }}</span>
+        </td>
+        <td></td>
+        <td colspan="2"></td>
+      </tr>
+      <tr>
+        <td colspan="2">
+          <span class="legacy-lbl">Finalização:</span>
+          <span class="legacy-val">{{ entrega.status_label if entrega.finalizado else '' }}</span>
+        </td>
+        <td>
+          <span class="legacy-lbl">Situação:</span>
+          <span class="legacy-val">{{ entrega.status_label }}</span>
+        </td>
+        <td>
+          <span class="legacy-lbl">Complemento:</span>
+          <span class="legacy-val">{{ entrega.motivo_ocorrencia or '' }}</span>
+        </td>
+        <td colspan="2"><span class="legacy-lbl">Solic. Devol:</span> <span class="legacy-val"></span></td>
+      </tr>
+      <tr>
+        <td colspan="3">
+          <span class="legacy-lbl">Base Responsável:</span>
+          <span class="legacy-val">{{ entrega.distribuidor.nome if entrega.distribuidor else 'Fast Mail' }}</span>
+        </td>
+        <td colspan="3">
+          <span class="legacy-lbl">Base Atual:</span>
+          <span class="legacy-val">{{ entrega.distribuidor.nome if entrega.distribuidor else 'Fast Mail' }}</span>
+        </td>
+      </tr>
+      <tr>
+        <td colspan="2"><span class="legacy-lbl">NF's:</span> <span class="legacy-val">{{ entrega.nf_numero or '' }}</span></td>
+        <td><span class="legacy-lbl">Lote:</span> <span class="legacy-val">{{ entrega.lote.codigo if entrega.lote else '' }}</span></td>
+        <td><span class="legacy-lbl">Lote de Baixa:</span> <span class="legacy-val">{{ entrega.lote.codigo if entrega.lote and entrega.lote.tipo == 'BAIXA' else '' }}</span></td>
+        <td colspan="2"><span class="legacy-lbl">Posição no lote:</span> <span class="legacy-val">{{ entrega.protocolo or '' }}</span></td>
+      </tr>
+      <tr>
+        <td colspan="2"><span class="legacy-lbl">Tentativa:</span> <span class="legacy-val">1</span></td>
+        <td><span class="legacy-lbl">Peso:</span> <span class="legacy-val">{{ "%.3f"|format(entrega.peso or 0) }}</span></td>
+        <td><span class="legacy-lbl">Quantidade:</span> <span class="legacy-val">{{ entrega.quantidade or 1 }}</span></td>
+        <td><span class="legacy-lbl">Volumes:</span> <span class="legacy-val">{{ entrega.quantidade or 1 }}</span></td>
+        <td><span class="legacy-lbl">Ordem:</span> <span class="legacy-val">{{ entrega.protocolo or '' }}</span></td>
+      </tr>
+      <tr>
+        <td colspan="2"><span class="legacy-lbl">Cód Dest:</span> <span class="legacy-val">{{ entrega.destinatario_id or entrega.identificacao or '' }}</span></td>
+        <td><span class="legacy-lbl">Reclamações:</span> <span class="legacy-val">{{ entrega.sac_ocorrencias|length if entrega.sac_ocorrencias else '' }}</span></td>
+        <td><span class="legacy-lbl">Reclamações Seq.:</span> <span class="legacy-val"></span></td>
+        <td><span class="legacy-lbl">Procon?:</span> <span class="legacy-val">N</span></td>
+        <td><span class="legacy-lbl">Roteiro:</span> <span class="legacy-val">{{ entrega.roteiro or '' }}</span></td>
+      </tr>
     </table>
   </div>
 
-  <!-- LINHA DO TEMPO + AÇÕES -->
-  <div class="fm-grid" style="grid-column:span 2;align-content:start;">
-    <div class="fm-card">
-      <div class="fm-card-title">🕒 Linha do Tempo / Ciclo de Vida</div>
-      <ul class="fm-timeline">
-        {% for ev in entrega.eventos %}
-        <li>
-          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-            <div>{{ status_badge(ev.status_codigo, ev.status_label) }} <strong>{{ ev.local or '' }}</strong></div>
-            <small style="color:var(--fm-muted);">{{ ev.created_at.strftime('%d/%m/%Y %H:%M') }} • {{ ev.usuario_nome }}</small>
-          </div>
-          <div style="margin-top:4px;font-size:13px;">{{ ev.descricao }}</div>
-        </li>
-        {% endfor %}
-      </ul>
-    </div>
-
-    <div class="fm-grid fm-cols-2">
-      <div class="fm-card">
-        <div class="fm-card-title">🔄 Atualizar Situação Manualmente</div>
-        <form method="post" action="{{ url_for('consulta.entrega_registrar_evento', eid=entrega.id) }}" class="fm-grid">
-          <div class="fm-field">
-            <label>Nova Situação</label>
-            <select name="status_codigo" class="fm-select">
-              <option value="COLETADA">Coletada</option>
-              <option value="EM_ROTA">Em Rota</option>
-              <option value="POSTADA">Postada</option>
-              <option value="ENTREGUE">Entregue</option>
-              <option value="PENDENTE">Pendente</option>
-              <option value="DEVOLVIDA">Devolvida</option>
-              <option value="CUSTODIA">Custódia</option>
-            </select>
-          </div>
-          <div class="fm-field"><label>Descrição / Observação</label><input type="text" name="descricao" class="fm-input" placeholder="Detalhes da ocorrência..."></div>
-          <button type="submit" class="btn btn-primary">Registrar Evento</button>
-        </form>
-      </div>
-
-      {% if current_user.has_role('Administrador', 'Operador Logístico') %}
-      <div class="fm-card" style="border-color:#fecaca;">
-        <div class="fm-card-title" style="color:var(--fm-danger);">⚠️ Cancelamento / Exclusão Auditada</div>
-        <form method="post" action="{{ url_for('consulta.entrega_cancelar', eid=entrega.id) }}" class="fm-grid" onsubmit="return confirm('Atenção: esta ação crítica ficará gravada permanentemente na trilha de auditoria. Deseja prosseguir?');">
-          <div class="fm-field"><label>Motivo obrigatório *</label><input type="text" name="motivo" class="fm-input" placeholder="Ex.: Cancelado a pedido do cliente" required></div>
-          <div class="fm-field">
-            <label>Ação</label>
-            <select name="modo" class="fm-select">
-              <option value="cancelar">Cancelar Entrega (mantém histórico)</option>
-              {% if current_user.has_role('Administrador') %}
-              <option value="excluir">Excluir Definitivamente (Admin)</option>
-              {% endif %}
-            </select>
-          </div>
-          <button type="submit" class="btn btn-danger">Confirmar Ação Crítica</button>
-        </form>
-      </div>
+  <!-- ABA 2: MOVIMENTAÇÃO DO DOCUMENTO (IDÊNTICA AO SISTEMA ANTIGO) -->
+  <div id="tab-movimentacao" class="legacy-tab-pane">
+    <!-- TENTATIVAS DE ENTREGA -->
+    <table class="legacy-section-table">
+      <tr>
+        <th colspan="7" class="legacy-section-header">Tentativas de Entrega</th>
+      </tr>
+      <tr style="background:#9ca3af;color:#fff;font-weight:700;text-align:center;">
+        <td style="background:#a3aab5;color:#fff;font-weight:700;width:6%;">Tent.</td>
+        <td style="background:#a3aab5;color:#fff;font-weight:700;width:14%;">Data</td>
+        <td style="background:#a3aab5;color:#fff;font-weight:700;width:16%;">Tipo Baixa</td>
+        <td style="background:#a3aab5;color:#fff;font-weight:700;width:18%;">Alegação</td>
+        <td style="background:#a3aab5;color:#fff;font-weight:700;width:20%;">Recebedor</td>
+        <td style="background:#a3aab5;color:#fff;font-weight:700;width:14%;">Documento</td>
+        <td style="background:#a3aab5;color:#fff;font-weight:700;width:12%;">Afinidade</td>
+      </tr>
+      {% if entrega.data_baixa or entrega.finalizado or entrega.motivo_ocorrencia %}
+      <tr>
+        <td style="text-align:center;">1</td>
+        <td style="text-align:center;">{{ entrega.data_baixa.strftime('%d/%m/%Y') if entrega.data_baixa else (entrega.updated_at.strftime('%d/%m/%Y') if entrega.updated_at else '') }}</td>
+        <td>{{ entrega.status_label }}</td>
+        <td>{{ entrega.motivo_ocorrencia or '' }}</td>
+        <td>{{ entrega.recebedor_nome or '' }}</td>
+        <td>{{ entrega.recebedor_doc or '' }}</td>
+        <td></td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="7" style="text-align:center;color:#64748b;">Nenhuma tentativa/baixa registrada até o momento.</td>
+      </tr>
       {% endif %}
-    </div>
+      <tr>
+        <td colspan="7"><span class="legacy-val">Observações:</span> {{ entrega.observacoes or '' }}</td>
+      </tr>
+    </table>
 
-    <div class="fm-card">
-      <div class="fm-card-title">📜 Trilha de Auditoria desta Entrega</div>
-      {% if auditoria %}
-      <div class="fm-table-wrap">
-        <table class="fm-table">
-          <thead><tr><th>Data/Hora</th><th>Usuário</th><th>Ação</th><th>Resumo</th></tr></thead>
-          <tbody>
-            {% for a in auditoria %}
-            <tr>
-              <td><small>{{ a.created_at.strftime('%d/%m/%Y %H:%M') }}</small></td>
-              <td><strong>{{ a.usuario_nome }}</strong></td>
-              <td><code>{{ a.acao }}</code></td>
-              <td>{{ a.resumo }}</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+    <!-- MOVIMENTAÇÃO DO DOCUMENTO (LISTAS) -->
+    <table class="legacy-section-table">
+      <tr>
+        <th colspan="6" class="legacy-section-header">Movimentação do Documento</th>
+      </tr>
+      <tr>
+        <td style="background:#a3aab5;color:#fff;font-weight:700;width:10%;">Lista</td>
+        <td style="background:#a3aab5;color:#fff;font-weight:700;width:20%;">Tipo de Lista</td>
+        <td style="background:#a3aab5;color:#fff;font-weight:700;width:18%;">Origem</td>
+        <td style="background:#a3aab5;color:#fff;font-weight:700;width:24%;">Destino</td>
+        <td style="background:#a3aab5;color:#fff;font-weight:700;width:14%;">Criação</td>
+        <td style="background:#a3aab5;color:#fff;font-weight:700;width:14%;">Expedição</td>
+      </tr>
+      {% if entrega.lista_itens %}
+        {% for li in entrega.lista_itens %}
+        <tr>
+          <td><a href="{{ url_for('operacao.lista_detalhe', lid=li.lista_id) }}"><strong>{{ li.lista.codigo }}</strong></a></td>
+          <td>Lista De {{ li.lista.tipo.title() }}</td>
+          <td>{{ li.lista.distribuidor.nome if li.lista.distribuidor else 'Fast Mail' }}</td>
+          <td>
+            {% if li.lista.entregador %}{{ li.lista.entregador.codigo }}-{{ li.lista.entregador.nome }}
+            {% elif li.lista.transportadora %}{{ li.lista.transportadora.nome }}
+            {% else %}-{% endif %}
+          </td>
+          <td>{{ li.lista.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+          <td>{{ li.adicionado_em.strftime('%d/%m/%Y %H:%M') }}</td>
+        </tr>
+        {% endfor %}
+      {% else %}
+      <tr>
+        <td colspan="6" style="text-align:center;color:#64748b;">Documento ainda não incluído em listas.</td>
+      </tr>
+      {% endif %}
+    </table>
+
+    <!-- TRACKING DO DOCUMENTO -->
+    <table class="legacy-section-table">
+      <tr>
+        <th colspan="4" class="legacy-section-header">Tracking do Documento</th>
+      </tr>
+      <tr>
+        <td style="background:#a3aab5;color:#fff;font-weight:700;width:16%;">Base</td>
+        <td style="background:#a3aab5;color:#fff;font-weight:700;width:18%;">Usuario</td>
+        <td style="background:#a3aab5;color:#fff;font-weight:700;width:48%;">Ação</td>
+        <td style="background:#a3aab5;color:#fff;font-weight:700;width:18%;">Momento</td>
+      </tr>
+      {% for ev in entrega.eventos|reverse %}
+      <tr>
+        <td>{{ entrega.distribuidor.nome if entrega.distribuidor else 'Fast Mail' }}</td>
+        <td>{{ ev.usuario_nome }}</td>
+        <td>{{ ev.descricao or ev.status_label }}</td>
+        <td>{{ ev.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+
+  <!-- ABA 3: DIGITALIZAÇÃO (EM ABERTO ATÉ SUBIR A.R DIGITALIZADO) -->
+  <div id="tab-digitalizacao" class="legacy-tab-pane">
+    <form method="post" action="{{ url_for('consulta.entrega_upload_digitalizacao', eid=entrega.id) }}" enctype="multipart/form-data" style="display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid #cbd5e1;flex-wrap:wrap;">
+      <label for="digImagem" style="font-weight:600;font-size:13px;">Enviar imagem:</label>
+      <input type="file" id="digImagem" name="imagem" accept="image/*,.pdf" class="fm-input" style="max-width:360px;padding:4px 8px;" required>
+      <button type="submit" class="btn btn-outline btn-sm">{{ icon_img('check') }} Enviar</button>
+    </form>
+
+    {% if entrega.digitalizacoes %}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-top:14px;">
+      {% for dig in entrega.digitalizacoes %}
+      <div style="border:1px solid #cbd5e1;border-radius:6px;padding:10px;background:#f8fafc;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;">
+          <small><strong>{{ dig.nome_arquivo }}</strong><br>{{ dig.created_at.strftime('%d/%m/%Y %H:%M') }} • {{ dig.origem }}</small>
+          <form method="post" action="{{ url_for('consulta.digitalizacao_excluir', did=dig.id) }}" onsubmit="return confirm('Remover esta digitalização?');">
+            <button type="submit" class="btn btn-danger btn-sm" title="Excluir digitalização">{{ icon_img('cross') }}</button>
+          </form>
+        </div>
+        {% if dig.mime_type == 'application/pdf' %}
+        <a href="{{ url_for('consulta.digitalizacao_arquivo', did=dig.id) }}" target="_blank" class="btn btn-primary btn-sm">{{ icon_img('document') }} Abrir PDF Digitalizado</a>
+        {% else %}
+        <a href="{{ url_for('consulta.digitalizacao_arquivo', did=dig.id) }}" target="_blank">
+          <img src="{{ url_for('consulta.digitalizacao_arquivo', did=dig.id) }}" alt="A.R Digitalizado" style="width:100%;max-height:360px;object-fit:contain;border:1px solid #cbd5e1;background:#fff;">
+        </a>
+        {% endif %}
       </div>
-      {% else %}<small style="color:var(--fm-muted);">Sem alterações administrativas registradas após a criação.</small>{% endif %}
+      {% endfor %}
     </div>
+    {% endif %}
+  </div>
+
+  <!-- ABA 4: MAPA -->
+  <div id="tab-mapa" class="legacy-tab-pane">
+    <h3 style="margin:0 0 10px;">{{ icon_img('map') }} Localização do Destinatário</h3>
+    <p>
+      <strong>Endereço:</strong> {{ entrega.endereco }} {{ entrega.numero }} {{ entrega.complemento }}<br>
+      <strong>Bairro:</strong> {{ entrega.bairro or '-' }} • <strong>Cidade/UF:</strong> {{ entrega.cidade }}/{{ entrega.estado }} • <strong>CEP:</strong> {{ entrega.cep or '-' }}
+    </p>
+    {% set map_q = (entrega.endereco ~ ' ' ~ entrega.numero ~ ' ' ~ entrega.cidade ~ ' ' ~ entrega.estado ~ ' ' ~ entrega.cep)|urlencode %}
+    <a href="https://www.google.com/maps/search/?api=1&query={{ map_q }}" target="_blank" rel="noopener" class="btn btn-primary">{{ icon_img('map') }} Abrir Endereço no Google Maps</a>
+  </div>
+
+  <!-- ABA 5: SAC -->
+  <div id="tab-sac" class="legacy-tab-pane">
+    <h3 style="margin:0 0 10px;">{{ icon_img('headset') }} Ocorrências SAC desta Entrega</h3>
+    {% if entrega.sac_ocorrencias %}
+    <table class="fm-table">
+      <thead><tr><th>Protocolo</th><th>Motivo</th><th>Status</th><th>Descrição</th><th>Data</th></tr></thead>
+      <tbody>
+        {% for o in entrega.sac_ocorrencias %}
+        <tr>
+          <td><strong>{{ o.protocolo }}</strong></td>
+          <td>{{ o.motivo }}</td>
+          <td>{{ o.status }}</td>
+          <td>{{ o.descricao }}</td>
+          <td>{{ o.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p style="color:var(--fm-muted);">Nenhuma ocorrência registrada para esta entrega.</p>
+    {% endif %}
+  </div>
+
+  <!-- ABA 6: LANÇAMENTOS (COM BOTÃO X VERMELHO PARA ESTORNAR BAIXA OU TIRAR DA LISTA) -->
+  <div id="tab-lancamentos" class="legacy-tab-pane">
+    <table class="legacy-section-table">
+      <tr>
+        <td style="background:#a3aab5;color:#fff;font-weight:700;width:14%;text-align:center;">Lançamento</td>
+        <td style="background:#a3aab5;color:#fff;font-weight:700;width:20%;text-align:center;">Usuário</td>
+        <td style="background:#a3aab5;color:#fff;font-weight:700;width:22%;text-align:center;">Data</td>
+        <td style="background:#a3aab5;color:#fff;font-weight:700;width:36%;text-align:center;">Evento</td>
+        <td style="background:#a3aab5;color:#fff;font-weight:700;width:8%;text-align:center;">Ação</td>
+      </tr>
+      {% for ev in entrega.eventos|reverse %}
+      <tr>
+        <td style="text-align:center;">{{ ev.id }}</td>
+        <td>{{ ev.usuario_nome }}</td>
+        <td style="text-align:center;">{{ ev.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+        <td>
+          {% if ev.lista_id %}LISTA DE ENTREGA (#{{ ev.lista.codigo if ev.lista else ev.lista_id }})
+          {% else %}{{ ev.status_label|upper }}{% endif %}
+        </td>
+        <td style="text-align:center;">
+          {% if not loop.first or entrega.eventos|length == 1 %}
+          <form method="post" action="{{ url_for('consulta.entrega_excluir_lancamento', eid=entrega.id, ev_id=ev.id) }}" style="display:inline;" onsubmit="return confirm('Remover este lançamento ({{ ev.status_label }})? Se for uma baixa, a situação será estornada; se for lista, o A.R sairá da lista.');">
+            <button type="submit" title="Apagar lançamento / estornar" style="border:none;background:transparent;padding:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">{{ icon_img('cross', 'Excluir', 20) }}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+
+    {% if current_user.has_role('Administrador', 'Operador Logístico') %}
+    <details style="margin-top:14px;">
+      <summary style="cursor:pointer;font-size:12.5px;color:#64748b;font-weight:600;">{{ icon_img('gear') }} Ações Administrativas (Histórico / Cancelamento Auditado)</summary>
+      <div class="fm-grid fm-cols-2" style="margin-top:10px;">
+        <div>
+          <form method="post" action="{{ url_for('consulta.entrega_arquivar', eid=entrega.id) }}">
+            <button type="submit" class="btn btn-secondary btn-sm">
+              {% if entrega.arquivada_historico %}{{ icon_img('refresh') }} Restaurar p/ Ativas{% else %}{{ icon_img('disk') }} Mover p/ Histórico{% endif %}
+            </button>
+          </form>
+        </div>
+        <div class="fm-card" style="border-color:#fecaca;margin-bottom:0;">
+          <div class="fm-card-title" style="color:var(--fm-danger);">{{ icon_img('warning') }} Cancelamento / Exclusão Auditada</div>
+          <form method="post" action="{{ url_for('consulta.entrega_cancelar', eid=entrega.id) }}" class="fm-grid" onsubmit="return confirm('Atenção: esta ação crítica ficará gravada permanentemente na trilha de auditoria. Deseja prosseguir?');">
+            <div class="fm-field"><label>Motivo obrigatório *</label><input type="text" name="motivo" class="fm-input" placeholder="Ex.: Cancelado a pedido do cliente" required></div>
+            <div class="fm-field">
+              <label>Ação</label>
+              <select name="modo" class="fm-select">
+                <option value="cancelar">Cancelar Entrega (mantém histórico)</option>
+                {% if current_user.has_role('Administrador') %}
+                <option value="excluir">Excluir Definitivamente (Admin)</option>
+                {% endif %}
+              </select>
+            </div>
+            <button type="submit" class="btn btn-danger btn-sm">Confirmar Ação Crítica</button>
+          </form>
+        </div>
+      </div>
+    </details>
+    {% endif %}
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function activateLegacyTab(tabId) {
+  document.querySelectorAll('.legacy-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+  document.querySelectorAll('.legacy-tab-pane').forEach(p => p.classList.toggle('active', p.id === tabId));
+}
+document.querySelectorAll('.legacy-tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => activateLegacyTab(btn.dataset.tab));
+});
+const initialTab = new URLSearchParams(window.location.search).get('tab');
+if (initialTab && document.getElementById(initialTab)) {
+  activateLegacyTab(initialTab);
+}
+</script>
 {% endblock %}

@@ -3,7 +3,7 @@
 {% block title %}Estrutura: Cliente, Produto, Edição e Faixa{% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">🧭 Como Cliente, Produto, Edição e Faixa se Relacionam</h1>
+  <h1 class="fm-page-title">{{ icon_img('map') }} Como Cliente, Produto, Edição e Faixa se Relacionam</h1>
   <a href="{{ url_for('cadastro.entrega_nova') }}" class="btn btn-primary">Ir para Nova Entrega</a>
 </div>
 
@@ -21,22 +21,22 @@
 
 <div class="fm-grid fm-cols-4">
   <div class="fm-card" style="border-top:4px solid var(--fm-orange);">
-    <div class="fm-card-title">1️⃣ Cliente <span class="badge badge-orange">{{ clientes_count }} ativos</span></div>
+    <div class="fm-card-title">1. Cliente <span class="badge badge-orange">{{ clientes_count }} ativos</span></div>
     <p>Empresa contratante que envia encomendas, boletos ou revistas pela Fast Mail (ex.: <em>União Médica de FSA</em>).</p>
     <a href="{{ url_for('cadastro.clientes') }}" class="btn btn-outline btn-sm">Gerenciar Clientes →</a>
   </div>
   <div class="fm-card" style="border-top:4px solid var(--fm-info);">
-    <div class="fm-card-title">2️⃣ Produto <span class="badge badge-info">{{ produtos_count }} ativos</span></div>
+    <div class="fm-card-title">2. Produto <span class="badge badge-info">{{ produtos_count }} ativos</span></div>
     <p>Tipo de serviço/item do cliente (ou <em>Modelo de Produto</em>). Define <strong>Modalidade</strong>, <strong>Ciclo de Vida</strong> e <strong>Faixa</strong> padrão.</p>
     <a href="{{ url_for('cadastro.produtos') }}" class="btn btn-outline btn-sm">Gerenciar Produtos →</a>
   </div>
   <div class="fm-card" style="border-top:4px solid var(--fm-indigo);">
-    <div class="fm-card-title">3️⃣ Edição <span class="badge badge-indigo">{{ edicoes_count }} ativas</span></div>
+    <div class="fm-card-title">3. Edição <span class="badge badge-indigo">{{ edicoes_count }} ativas</span></div>
     <p>Lote periódico ou tiragem de um Produto (ex.: <em>Edição 11/2026</em>), com datas de movimento e vencimento.</p>
     <a href="{{ url_for('cadastro.produtos') }}" class="btn btn-outline btn-sm">Abrir Produtos &amp; Edições →</a>
   </div>
   <div class="fm-card" style="border-top:4px solid var(--fm-success);">
-    <div class="fm-card-title">4️⃣ Faixa de CEP <span class="badge badge-success">{{ faixas_count }} ativas</span></div>
+    <div class="fm-card-title">4. Faixa de CEP <span class="badge badge-success">{{ faixas_count }} ativas</span></div>
     <p>Mapeia CEPs para <strong>Roteiro</strong>, <strong>Cidade/UF</strong>, <strong>Região</strong>, <strong>Distribuidor</strong> e <strong>Prazo SLA</strong>.</p>
     <a href="{{ url_for('cadastro.faixas_cep') }}" class="btn btn-outline btn-sm">Gerenciar Faixas de CEP →</a>
   </div>

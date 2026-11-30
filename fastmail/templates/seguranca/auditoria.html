@@ -3,8 +3,8 @@
 {% block title %}Trilha de Auditoria{% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">📜 Trilha de Auditoria (Audit Log)</h1>
-  <a href="{{ url_for('seguranca.usuarios') }}" class="btn btn-outline">👤 Usuários</a>
+  <h1 class="fm-page-title">{{ icon_img('document') }} Trilha de Auditoria (Audit Log)</h1>
+  <a href="{{ url_for('seguranca.usuarios') }}" class="btn btn-outline">{{ icon_img('user') }} Usuários</a>
 </div>
 {{ guide_card('seg_auditoria', 'Trilha de Auditoria', 'Registro imutável de login, alterações cadastrais, coletas, baixas, cancelamentos e exclusões.', ['Filtre por Usuário, Entidade ou Ação para rastrear qualquer operação crítica.']) }}
 <div class="fm-card">
@@ -18,7 +18,7 @@
       </select>
     </div>
     <div class="fm-field"><label>Ação</label><input type="text" name="acao" value="{{ filtro.acao }}" class="fm-input" placeholder="Ex.: CANCELAR, LOGIN..."></div>
-    <div style="display:flex;gap:8px;"><button type="submit" class="btn btn-dark">🔍 Atualizar</button><a href="{{ url_for('seguranca.auditoria') }}" class="btn btn-outline">Limpar</a></div>
+    <div style="display:flex;gap:8px;"><button type="submit" class="btn btn-dark">{{ icon_img('search') }} Atualizar</button><a href="{{ url_for('seguranca.auditoria') }}" class="btn btn-outline">Limpar</a></div>
   </form>
 </div>
 <div class="fm-card">

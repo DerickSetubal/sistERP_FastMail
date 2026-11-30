@@ -3,8 +3,8 @@
 {% block title %}Destinatários{% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">👥 Cadastro de Destinatários</h1>
-  <button type="button" class="btn btn-primary" onclick="openDestModal()">➕ Novo Destinatário</button>
+  <h1 class="fm-page-title">{{ icon_img('users') }} Cadastro de Destinatários</h1>
+  <button type="button" class="btn btn-primary" onclick="openDestModal()">{{ icon_img('add') }} Novo Destinatário</button>
 </div>
 
 {{ guide_card('destinatarios', 'Destinatários Frequentes', 'Mantenha um catálogo de destinatários com endereço completo e CEP para agilizar o lançamento de novas entregas.', ['Pesquise por nome, CEP ou cidade.', 'Ao informar o CEP, o sistema identifica automaticamente o Roteiro pelas Faixas de CEP cadastradas.']) }}
@@ -12,7 +12,7 @@
 <div class="fm-card">
   <form method="get" style="display:flex;gap:8px;flex-wrap:wrap;">
     <input type="text" name="q" value="{{ q }}" class="fm-input" style="max-width:360px;" placeholder="Buscar por nome, CEP ou cidade...">
-    <button type="submit" class="btn btn-dark">🔍 Atualizar</button>
+    <button type="submit" class="btn btn-dark">{{ icon_img('search') }} Atualizar</button>
     {% if q %}<a href="{{ url_for('cadastro.destinatarios') }}" class="btn btn-outline">Limpar</a>{% endif %}
   </form>
 </div>
@@ -35,9 +35,9 @@
           <td>{{ d.telefone or '-' }}</td>
           <td style="text-align:right;white-space:nowrap;">
             <button type="button" class="btn btn-secondary btn-sm"
-              onclick='openDestModal({{ {"id": d.id, "nome": d.nome, "cpf_cnpj": d.cpf_cnpj, "cep": d.cep, "endereco": d.endereco, "numero": d.numero, "complemento": d.complemento, "bairro": d.bairro, "cidade": d.cidade, "estado": d.estado, "telefone": d.telefone, "email": d.email, "roteiro": d.roteiro}|tojson }})'>✏️</button>
+              onclick='openDestModal({{ {"id": d.id, "nome": d.nome, "cpf_cnpj": d.cpf_cnpj, "cep": d.cep, "endereco": d.endereco, "numero": d.numero, "complemento": d.complemento, "bairro": d.bairro, "cidade": d.cidade, "estado": d.estado, "telefone": d.telefone, "email": d.email, "roteiro": d.roteiro}|tojson }})'>{{ icon_img('edit') }}</button>
             <form method="post" action="{{ url_for('cadastro.destinatario_excluir', did=d.id) }}" style="display:inline;" onsubmit="return confirm('Remover destinatário {{ d.nome }}?');">
-              <button type="submit" class="btn btn-danger btn-sm">🗑️</button>
+              <button type="submit" class="btn btn-danger btn-sm">{{ icon_img('delete') }}</button>
             </form>
           </td>
         </tr>
@@ -54,7 +54,7 @@
   <div class="fm-modal">
     <div class="fm-modal-head">
       <h3 style="margin:0;" id="destModalTitle">Novo Destinatário</h3>
-      <button type="button" class="btn btn-outline btn-sm" data-modal-close>✕</button>
+      <button type="button" class="btn btn-outline btn-sm" data-modal-close>&times;</button>
     </div>
     <form method="post" class="fm-grid fm-cols-3">
       <input type="hidden" name="id" id="d_id">
@@ -72,7 +72,7 @@
       <div class="fm-field" style="grid-column:span 2;"><label>E-mail</label><input type="email" name="email" id="d_email" class="fm-input"></div>
       <div style="grid-column:span 3;display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
         <button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button>
-        <button type="submit" class="btn btn-primary">💾 Salvar</button>
+        <button type="submit" class="btn btn-primary">{{ icon_img('disk') }} Salvar</button>
       </div>
     </form>
   </div>

@@ -30,6 +30,130 @@ from fastmail.models import (
 )
 
 
+UNM_CARTA_COB_PRODUTOS = [
+    ("UNM-PF-01", "UNM Carta Cob PF CP VCT 01"),
+    ("UNM-PF-05", "UNM Carta Cob PF CP VCT 05"),
+    ("UNM-PF-10", "UNM Carta Cob PF CP VCT 10"),
+    ("UNM-PF-15", "UNM Carta Cob PF CP VCT 15"),
+    ("UNM-PF-20", "UNM Carta Cob PF CP VCT 20"),
+    ("UNM-PF-25", "UNM Carta Cob PF CP VCT 25"),
+    ("UNM-PF-28", "UNM Carta Cob PF CP VCT 28"),
+    ("UNM-PF-30", "UNM Carta Cob PF CP VCT 30"),
+    ("UNM-PJ-01", "UNM Carta Cob PJ CP VCT 01"),
+    ("UNM-PJ-05", "UNM Carta Cob PJ CP VCT 05"),
+    ("UNM-PJ-10", "UNM Carta Cob PJ CP VCT 10"),
+    ("UNM-PJ-15", "UNM Carta Cob PJ CP VCT 15"),
+    ("UNM-PJ-20", "UNM Carta Cob PJ CP VCT 20"),
+    ("UNM-PJ-25", "UNM Carta Cob PJ CP VCT 25"),
+    ("UNM-PJ-28", "UNM Carta Cob PJ CP VCT 28"),
+    ("UNM-PJ-30", "UNM Carta Cob PJ CP VCT 30"),
+]
+
+VILA_RICA_PRODUTOS = [
+    ("VR-01", "CD Atlantic Ville"),
+    ("VR-02", "CD Cidade Universitária"),
+    ("VR-03", "CD Delta Ville"),
+    ("VR-04", "CD Diplomata"),
+    ("VR-05", "CD Garden Ville"),
+    ("VR-06", "CD Golden Ville Vcto 05"),
+    ("VR-07", "CD Jardim Residencial"),
+    ("VR-08", "CD Loft Goya Vcto 05"),
+    ("VR-09", "CD Mansão Orion"),
+    ("VR-10", "CD Morada das Cores"),
+    ("VR-11", "CD Novo Milenio"),
+    ("VR-12", "CD Parque das Azaléias"),
+    ("VR-13", "CD Portal da Praça"),
+    ("VR-14", "CD Primula"),
+    ("VR-15", "CD Residencial Maya"),
+    ("VR-16", "CD Rosangela Carvalho"),
+    ("VR-17", "CD Rose Mary Vcto 05"),
+    ("VR-18", "CD San Diego"),
+    ("VR-19", "CD Tito Barreiros"),
+    ("VR-20", "CD Versatto Senador"),
+    ("VR-21", "CD Victoria Residence"),
+    ("VR-22", "CD Vila Amália"),
+    ("VR-23", "CD Vila Bella"),
+    ("VR-24", "CD Vila Imperial"),
+    ("VR-25", "CD Villa Emilia Vcto 10"),
+    ("VR-26", "CD Villa Felicitá"),
+    ("VR-27", "CD Volare"),
+    ("VR-28", "Cd Artemia Premium"),
+    ("VR-29", "Cd Down Town Flat"),
+    ("VR-30", "Cd Palm Garden"),
+    ("VR-31", "Cd Quinta do Sol Ville II"),
+    ("VR-32", "Cd Reserva Buriti"),
+    ("VR-33", "Cd Seletto"),
+    ("VR-34", "Cd Vivenda Solares CP"),
+    ("VR-35", "Vila Rica - Entrega urgente"),
+]
+
+
+def _ensure_catalog_products(items: list[tuple[str, str]], cliente_id: int | None = None) -> int:
+    created = 0
+    today = date.today()
+    for cod, nome in items:
+        exists = Produto.query.filter((Produto.codigo == cod) | (Produto.nome == nome)).first()
+        if exists:
+            if cliente_id is not None and exists.cliente_id is None:
+                exists.cliente_id = cliente_id
+            continue
+        p = Produto(
+            codigo=cod,
+            cliente_id=cliente_id,
+            nome=nome,
+            peso_padrao=0.08,
+            valor_unitario=8.50,
+            ativo=True,
+        )
+        db.session.add(p)
+        db.session.flush()
+        db.session.add(
+            Edicao(
+                produto_id=p.id,
+                codigo=f"ED-{today.strftime('%Y%m')}",
+                nome=f"Edição {today.strftime('%m/%Y')}",
+                data_movimento=today,
+                ativa=True,
+            )
+        )
+        created += 1
+    db.session.commit()
+    return created
+
+
+def ensure_unm_carta_cob_products(cliente_id: int | None = None) -> int:
+    """Garante os produtos UNM Carta Cob PF/PJ CP VCT."""
+    if cliente_id is None:
+        cli = Cliente.query.filter(Cliente.nome.ilike("%união médica%")).first()
+        cliente_id = cli.id if cli else None
+    return _ensure_catalog_products(UNM_CARTA_COB_PRODUTOS, cliente_id=cliente_id)
+
+
+def ensure_vila_rica_products(cliente_id: int | None = None) -> int:
+    """Garante os produtos do cliente Vila Rica Adm de Condomínios."""
+    if cliente_id is None:
+        cli = Cliente.query.filter(Cliente.nome.ilike("%vila rica%")).first()
+        cliente_id = cli.id if cli else None
+    return _ensure_catalog_products(VILA_RICA_PRODUTOS, cliente_id=cliente_id)
+
+
+def ensure_fast_lote_baixa(codigo: str = "FAST000547") -> Lote:
+    """Garante a existência do lote padrão de baixa (entregues e devolvidos)."""
+    lt = Lote.query.filter_by(codigo=codigo).first()
+    if lt:
+        return lt
+    lt = Lote(
+        codigo=codigo,
+        tipo="BAIXA",
+        situacao="ABERTO",
+        observacao="Lote padrão de baixa (Entregues e Devolvidos)",
+        criado_por="ANA.SETUBAL",
+    )
+    db.session.add(lt)
+    db.session.commit()
+    return lt
+
+
 def seed_database(include_demo: bool = False) -> None:
     if Usuario.query.first() is not None:
         return
@@ -61,6 +185,8 @@ def seed_database(include_demo: bool = False) -> None:
     )
     u_admin.set_password("fastmail123")
     db.session.add(u_admin)
+    db.session.flush()
+    ensure_unm_carta_cob_products()
 
     if not include_demo:
         db.session.commit()
@@ -251,6 +377,8 @@ def seed_database(include_demo: bool = False) -> None:
     db.session.flush()
 
     # 10. Produtos & Edições (baseado na tela 04_cadastro_produtos.png)
+    ensure_unm_carta_cob_products(clientes["70"].id)
+    ensure_vila_rica_products(clientes["21"].id)
     produtos_seed = [
         ("719", None, "AG-Augusto Renoir SP", m_enc.id, cv3.id, faixa_padrao.id, 0.35),
         ("491", None, "AII-Alegria II CP", m_ed3.id, cv1.id, faixa_padrao.id, 0.25),
@@ -343,7 +471,16 @@ def seed_database(include_demo: bool = False) -> None:
         observacao="Lote de baixa conferido",
         criado_por="OPERADOR.FSA",
     )
-    db.session.add_all([lote1, lote2])
+    lote_fast = Lote(
+        codigo="FAST000547",
+        tipo="BAIXA",
+        cliente_id=clientes["70"].id,
+        distribuidor_id=d1.id,
+        situacao="ABERTO",
+        observacao="Lote padrão de baixa (Entregues e Devolvidos)",
+        criado_por="ANA.SETUBAL",
+    )
+    db.session.add_all([lote1, lote2, lote_fast])
     db.session.flush()
 
     lista_entrega = Lista(

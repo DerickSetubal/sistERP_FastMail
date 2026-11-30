@@ -3,8 +3,8 @@
 {% block title %}Faixas de CEP{% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">🗺️ Faixas de CEP (Tabelas de Roteiro)</h1>
-  <button type="button" class="btn btn-primary" onclick="openFaixaModal()">➕ Nova Faixa de CEP</button>
+  <h1 class="fm-page-title">{{ icon_img('map') }} Faixas de CEP (Tabelas de Roteiro)</h1>
+  <button type="button" class="btn btn-primary" onclick="openFaixaModal()">{{ icon_img('add') }} Nova Faixa de CEP</button>
 </div>
 
 {{ guide_card('cad_faixas', 'Faixas de CEP', 'Cada Faixa agrupa intervalos de CEP (CEP Inicial até CEP Final) associando Roteiro, Cidade/UF, Região, Distribuidor e Prazo SLA.', ['Clique em "Intervalos / Roteiros" na linha da faixa para cadastrar ou editar intervalos de CEP.', 'Use o botão Exportar CSV para baixar a tabela de roteiros em Excel.']) }}
@@ -13,7 +13,7 @@
   <form method="get" class="fm-grid fm-cols-4" style="align-items:end;">
     <div class="fm-field"><label>Código</label><input type="text" name="codigo" value="{{ filtro.codigo }}" class="fm-input"></div>
     <div class="fm-field" style="grid-column:span 2;"><label>Faixa {{ help_tip('Faixa', 'Tabela de cobertura de CEPs (ex.: PADRAO). Vinculada aos Produtos.') }}</label><input type="text" name="faixa" value="{{ filtro.faixa }}" class="fm-input"></div>
-    <div style="display:flex;gap:8px;"><button type="submit" class="btn btn-dark">🔍 Atualizar</button><a href="{{ url_for('cadastro.faixas_cep') }}" class="btn btn-outline">Limpar</a></div>
+    <div style="display:flex;gap:8px;"><button type="submit" class="btn btn-dark">{{ icon_img('search') }} Atualizar</button><a href="{{ url_for('cadastro.faixas_cep') }}" class="btn btn-outline">Limpar</a></div>
   </form>
 </div>
 
@@ -30,9 +30,9 @@
           <td>{{ f.descricao or '-' }}</td>
           <td><span class="badge badge-info">{{ f.itens|length }} faixa(s)</span></td>
           <td style="text-align:right;white-space:nowrap;">
-            <a href="{{ url_for('cadastro.faixa_cep_itens', fid=f.id) }}" class="btn btn-primary btn-sm">📋 Intervalos / Roteiros</a>
-            <a href="{{ url_for('cadastro.faixa_cep_exportar', fid=f.id) }}" class="btn btn-outline btn-sm">📊 Exportar CSV</a>
-            <button type="button" class="btn btn-secondary btn-sm" onclick='openFaixaModal({{ {"id": f.id, "codigo": f.codigo, "nome": f.nome, "descricao": f.descricao, "ativo": f.ativo}|tojson }})'>✏️</button>
+            <a href="{{ url_for('cadastro.faixa_cep_itens', fid=f.id) }}" class="btn btn-primary btn-sm">{{ icon_img('list') }} Intervalos / Roteiros</a>
+            <a href="{{ url_for('cadastro.faixa_cep_exportar', fid=f.id) }}" class="btn btn-outline btn-sm">{{ icon_img('chart') }} Exportar CSV</a>
+            <button type="button" class="btn btn-secondary btn-sm" onclick='openFaixaModal({{ {"id": f.id, "codigo": f.codigo, "nome": f.nome, "descricao": f.descricao, "ativo": f.ativo}|tojson }})'>{{ icon_img('edit') }}</button>
           </td>
         </tr>
         {% endfor %}
@@ -46,13 +46,13 @@
 
 <div class="fm-modal-backdrop" id="faixaModal">
   <div class="fm-modal">
-    <div class="fm-modal-head"><h3 style="margin:0;" id="faixaTitle">Nova Faixa de CEP</h3><button type="button" class="btn btn-outline btn-sm" data-modal-close>✕</button></div>
+    <div class="fm-modal-head"><h3 style="margin:0;" id="faixaTitle">Nova Faixa de CEP</h3><button type="button" class="btn btn-outline btn-sm" data-modal-close>&times;</button></div>
     <form method="post" class="fm-grid fm-cols-2">
       <input type="hidden" name="id" id="fx_id">
       <div class="fm-field"><label>Código</label><input type="text" name="codigo" id="fx_cod" class="fm-input" placeholder="Auto"></div>
       <div class="fm-field"><label>Nome da Faixa *</label><input type="text" name="nome" id="fx_nome" class="fm-input" required></div>
       <div class="fm-field" style="grid-column:span 2;"><label>Descrição</label><input type="text" name="descricao" id="fx_desc" class="fm-input"></div>
-      <div style="grid-column:span 2;display:flex;justify-content:flex-end;gap:8px;"><button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button><button type="submit" class="btn btn-primary">💾 Salvar</button></div>
+      <div style="grid-column:span 2;display:flex;justify-content:flex-end;gap:8px;"><button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button><button type="submit" class="btn btn-primary">{{ icon_img('disk') }} Salvar</button></div>
     </form>
   </div>
 </div>

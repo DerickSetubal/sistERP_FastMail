@@ -3,11 +3,11 @@
 {% block title %}Segurança — Usuários{% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">👤 Gestão de Usuários</h1>
+  <h1 class="fm-page-title">{{ icon_img('user') }} Gestão de Usuários</h1>
   <div style="display:flex;gap:8px;">
-    <a href="{{ url_for('seguranca.perfis') }}" class="btn btn-outline">🛡️ Perfis</a>
-    <a href="{{ url_for('seguranca.auditoria') }}" class="btn btn-outline">📜 Auditoria</a>
-    <button type="button" class="btn btn-primary" onclick="openUserModal()">➕ Novo Usuário</button>
+    <a href="{{ url_for('seguranca.perfis') }}" class="btn btn-outline">{{ icon_img('shield') }} Perfis</a>
+    <a href="{{ url_for('seguranca.auditoria') }}" class="btn btn-outline">{{ icon_img('document') }} Auditoria</a>
+    <button type="button" class="btn btn-primary" onclick="openUserModal()">{{ icon_img('add') }} Novo Usuário</button>
   </div>
 </div>
 
@@ -42,7 +42,7 @@
       </select>
     </div>
     <div style="display:flex;gap:8px;">
-      <button type="submit" class="btn btn-dark">🔍 Atualizar</button>
+      <button type="submit" class="btn btn-dark">{{ icon_img('search') }} Atualizar</button>
       <a href="{{ url_for('seguranca.usuarios') }}" class="btn btn-outline">Limpar</a>
     </div>
   </form>
@@ -64,9 +64,9 @@
           <td>{% if u.ativo %}<span class="badge badge-success">Ativo</span>{% else %}<span class="badge badge-secondary">Inativo</span>{% endif %}</td>
           <td style="text-align:right;white-space:nowrap;">
             <button type="button" class="btn btn-secondary btn-sm"
-              onclick='openUserModal({{ {"id": u.id, "codigo": u.codigo, "username": u.username, "nome_completo": u.nome_completo, "email": u.email, "perfil_id": u.perfil_id, "distribuidor_id": u.distribuidor_id or "", "cliente_id": u.cliente_id or "", "ativo": u.ativo}|tojson }})'>✏️ Editar</button>
+              onclick='openUserModal({{ {"id": u.id, "codigo": u.codigo, "username": u.username, "nome_completo": u.nome_completo, "email": u.email, "perfil_id": u.perfil_id, "distribuidor_id": u.distribuidor_id or "", "cliente_id": u.cliente_id or "", "ativo": u.ativo}|tojson }})'>{{ icon_img('edit') }} Editar</button>
             <form method="post" action="{{ url_for('seguranca.usuario_toggle', uid=u.id) }}" style="display:inline;" onsubmit="return confirm('Alterar status do usuário {{ u.username }}?');">
-              <button type="submit" class="btn btn-outline btn-sm">{% if u.ativo %}🚫 Inativar{% else %}✔ Ativar{% endif %}</button>
+              <button type="submit" class="btn btn-outline btn-sm">{% if u.ativo %}{{ icon_img('cross') }} Inativar{% else %}{{ icon_img('check') }} Ativar{% endif %}</button>
             </form>
           </td>
         </tr>
@@ -79,7 +79,7 @@
 
 <div class="fm-modal-backdrop" id="userModal">
   <div class="fm-modal">
-    <div class="fm-modal-head"><h3 style="margin:0;" id="userTitle">Novo Usuário</h3><button type="button" class="btn btn-outline btn-sm" data-modal-close>✕</button></div>
+    <div class="fm-modal-head"><h3 style="margin:0;" id="userTitle">Novo Usuário</h3><button type="button" class="btn btn-outline btn-sm" data-modal-close>&times;</button></div>
     <form method="post" class="fm-grid fm-cols-2">
       <input type="hidden" name="id" id="u_id">
       <div class="fm-field"><label>Código</label><input type="text" name="codigo" id="u_cod" class="fm-input" placeholder="Auto"></div>
@@ -91,7 +91,7 @@
       <div class="fm-field"><label>Cliente (se portal)</label><select name="cliente_id" id="u_cli" class="fm-select"><option value="">Nenhum</option>{% for c in clientes %}<option value="{{ c.id }}">{{ c.nome }}</option>{% endfor %}</select></div>
       <div class="fm-field"><label>Senha (deixe vazio p/ manter na edição)</label><input type="password" name="password" id="u_pass" class="fm-input" minlength="6"></div>
       <div class="fm-field"><label>Ativo</label><select name="ativo" id="u_ativo" class="fm-select"><option value="1">Ativo</option><option value="0">Inativo</option></select></div>
-      <div style="grid-column:span 2;display:flex;justify-content:flex-end;gap:8px;"><button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button><button type="submit" class="btn btn-primary">💾 Salvar Usuário</button></div>
+      <div style="grid-column:span 2;display:flex;justify-content:flex-end;gap:8px;"><button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button><button type="submit" class="btn btn-primary">{{ icon_img('disk') }} Salvar Usuário</button></div>
     </form>
   </div>
 </div>

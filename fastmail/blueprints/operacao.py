@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import date, datetime
 
-from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from fastmail.blueprints import get_active_distribuidor, next_numeric_code
@@ -229,7 +229,9 @@ def listas():
     query = Lista.query
     if entregador_f:
         query = query.filter(Lista.entregador_id == entregador_f)
-    if situacao_f:
+    if situacao_f == "LIBERADA":
+        query = query.filter(Lista.situacao.in_(["LIBERADA", "FECHADA"]))
+    elif situacao_f:
         query = query.filter(Lista.situacao == situacao_f)
 
     return render_template(
@@ -246,10 +248,10 @@ def listas():
 def lista_toggle_status(lid: int):
     lst = Lista.query.get_or_404(lid)
     if lst.situacao == "ABERTA":
-        lst.situacao = "FECHADA"
+        lst.situacao = "LIBERADA"
         lst.fechada_at = now_local()
-        log_audit("LISTA_FECHAR", "Lista", f"Lista {lst.codigo} fechada com {len(lst.itens)} A.R(s)", lst.id)
-        flash(f"Lista {lst.codigo} fechada.", "success")
+        log_audit("LISTA_LIBERAR", "Lista", f"Lista {lst.codigo} liberada com {len(lst.itens)} A.R(s)", lst.id)
+        flash(f"Lista {lst.codigo} liberada! Os A.Rs desta lista já podem receber baixa.", "success")
     else:
         lst.situacao = "ABERTA"
         lst.fechada_at = None
@@ -281,13 +283,12 @@ def lista_ler_codigo(lid: int):
         return jsonify({
             "ok": False,
             "added": [],
-            "errors": [{"codigo": "-", "motivo": f"A lista {lst.codigo} está FECHADA. Reabra para continuar lendo."}],
+            "errors": [{"codigo": "-", "motivo": f"A lista {lst.codigo} está {lst.situacao}. Reabra para continuar lendo."}],
             "total_documentos": len(lst.itens),
         }), 409
 
     payload = request.get_json(silent=True) or request.form
     raw = payload.get("codigo") or ""
-    cadastrar_ao_ler = str(payload.get("cadastrar_ao_ler", "1")) in ("1", "true", "True", "on")
 
     parsed = parse_bulk_codes(raw)
     codes: list[str] = parsed["codes"]  # type: ignore[assignment]
@@ -314,26 +315,11 @@ def lista_ler_codigo(lid: int):
         ).first()
 
         if not ent:
-            if not cadastrar_ao_ler:
-                errors.append({"codigo": code, "motivo": "Código não cadastrado (marque 'Cadastrar ao Ler' para criar automaticamente)."})
-                continue
-            cod_ent = next_numeric_code(Entrega, "codigo_entrega", 100001)
-            ent = Entrega(
-                codigo_entrega=cod_ent,
-                codigo_barras=code,
-                codigo_postagem_ar=code,
-                identificacao=f"AR-{cod_ent}",
-                pre_nota=True,
-                distribuidor_id=lst.distribuidor_id,
-                entregador_id=lst.entregador_id,
-                destinatario_nome="A.R cadastrado na leitura",
-                status_codigo=target_status,
-                status_label=st_lbl,
-                data_movimento=date.today(),
-                data_cadastro=date.today(),
-            )
-            db.session.add(ent)
-            db.session.flush()
+            errors.append({
+                "codigo": code,
+                "motivo": f"A.R {code} não cadastrado. Realize o Cadastro de A.R antes de incluir em lista.",
+            })
+            continue
 
         exists = ListaItem.query.filter_by(lista_id=lst.id, entrega_id=ent.id).first()
         if exists:
@@ -401,12 +387,13 @@ def lista_detalhe(lid: int):
     if request.method == "POST":
         action = request.form.get("action") or "add_code"
         if action == "add_code":
+            if lst.situacao != "ABERTA":
+                flash(f"A lista {lst.codigo} está {lst.situacao}. Reabra antes de adicionar novos A.Rs.", "warning")
+                return redirect(url_for("operacao.lista_detalhe", lid=lst.id))
             raw = request.form.get("codigo") or ""
-            criar_auto = request.form.get("criar_auto") == "1"
             parsed = parse_bulk_codes(raw)
             codes: list[str] = parsed["codes"]  # type: ignore[assignment]
             added = 0
-            created_auto = 0
             not_found: list[str] = []
             target_status = STATUS_LISTA_MAP.get(lst.tipo, "EM_ROTA")
             st_lbl, st_var, st_fin = get_status_meta(target_status)
@@ -419,27 +406,8 @@ def lista_detalhe(lid: int):
                     | (Entrega.codigo_postagem_ar == code)
                 ).first()
                 if not ent:
-                    if not criar_auto:
-                        not_found.append(code)
-                        continue
-                    cod_ent = next_numeric_code(Entrega, "codigo_entrega", 100001)
-                    ent = Entrega(
-                        codigo_entrega=cod_ent,
-                        codigo_barras=code,
-                        codigo_postagem_ar=code,
-                        identificacao=f"AR-{cod_ent}",
-                        pre_nota=True,
-                        distribuidor_id=lst.distribuidor_id,
-                        entregador_id=lst.entregador_id,
-                        destinatario_nome="A.R lançado na Lista de Entregues",
-                        status_codigo=target_status,
-                        status_label=st_lbl,
-                        data_movimento=date.today(),
-                        data_cadastro=date.today(),
-                    )
-                    db.session.add(ent)
-                    db.session.flush()
-                    created_auto += 1
+                    not_found.append(code)
+                    continue
 
                 exists = ListaItem.query.filter_by(lista_id=lst.id, entrega_id=ent.id).first()
                 if not exists:
@@ -477,12 +445,9 @@ def lista_detalhe(lid: int):
             log_audit("LISTA_ADD_ITENS", "Lista", f"{added} A.R(s) adicionado(s) na lista {lst.codigo}", lst.id)
             db.session.commit()
             if added:
-                msg = f"{added} A.R(s) adicionado(s) à lista {lst.codigo}!"
-                if created_auto:
-                    msg += f" ({created_auto} criado(s) automaticamente)"
-                flash(msg, "success")
+                flash(f"{added} A.R(s) adicionado(s) à lista {lst.codigo}!", "success")
             if not_found:
-                flash(f"A.Rs não encontrados: {', '.join(not_found)}", "warning")
+                flash(f"A.R(s) não cadastrado(s) não podem entrar na lista: {', '.join(not_found)}", "danger")
             return redirect(url_for("operacao.lista_detalhe", lid=lst.id))
 
         elif action == "remove_item":
@@ -495,12 +460,12 @@ def lista_detalhe(lid: int):
                 flash("A.R removido da lista.", "info")
             return redirect(url_for("operacao.lista_detalhe", lid=lst.id))
 
-        elif action == "fechar":
-            lst.situacao = "FECHADA"
+        elif action in ("fechar", "liberar"):
+            lst.situacao = "LIBERADA"
             lst.fechada_at = now_local()
-            log_audit("LISTA_FECHAR", "Lista", f"Lista {lst.codigo} fechada com {len(lst.itens)} itens", lst.id)
+            log_audit("LISTA_LIBERAR", "Lista", f"Lista {lst.codigo} liberada com {len(lst.itens)} itens", lst.id)
             db.session.commit()
-            flash(f"Lista {lst.codigo} fechada com sucesso!", "success")
+            flash(f"Lista {lst.codigo} liberada com sucesso!", "success")
             return redirect(url_for("operacao.lista_detalhe", lid=lst.id))
 
     elegiveis = (
@@ -592,71 +557,268 @@ def listas_automaticas():
 # =====================================================================
 # BAIXA DE ENTREGAS, LOTES E PRESTAÇÃO DE CONTAS
 # =====================================================================
+def _executar_baixa_codigos(
+    raw: str,
+    novo_status: str,
+    dt_baixa: date,
+    recebedor: str,
+    recebedor_doc: str,
+    motivo: str,
+    lote_id: int | None,
+) -> dict[str, object]:
+    """Processa a baixa de um ou mais códigos aplicando as regras de negócio."""
+    st_lbl, _, st_fin = get_status_meta(novo_status)
+    parsed = parse_bulk_codes(raw)
+    codes: list[str] = parsed["codes"]  # type: ignore[assignment]
+
+    baixadas = 0
+    atualizadas: list[dict[str, object]] = []
+    nao_encontradas: list[str] = []
+    erros_baixa: list[dict[str, str]] = []
+
+    for code in codes:
+        ent = Entrega.query.filter(
+            (Entrega.codigo_barras == code)
+            | (Entrega.codigo_entrega == code)
+            | (Entrega.chave == code)
+            | (Entrega.codigo_postagem_ar == code)
+        ).first()
+        # Regra 1: A.R deve estar cadastrado
+        if not ent:
+            nao_encontradas.append(code)
+            erros_baixa.append({
+                "codigo": code,
+                "motivo": "A.R não cadastrado no sistema. Cadastre o A.R antes de incluir em lista ou dar baixa.",
+            })
+            continue
+
+        # Regra 2: A.R deve ter saído em alguma lista e essa lista deve ter sido liberada
+        listas_vinculadas = [
+            li.lista for li in ListaItem.query.filter_by(entrega_id=ent.id).all() if li.lista
+        ]
+        if ent.lista_atual and ent.lista_atual not in listas_vinculadas:
+            listas_vinculadas.append(ent.lista_atual)
+
+        if not listas_vinculadas:
+            erros_baixa.append({
+                "codigo": code,
+                "motivo": "A.R não saiu em nenhuma lista. Inclua o A.R em uma Lista de Entregues e libere-a antes de dar baixa.",
+            })
+            continue
+
+        if ent.lista_atual and ent.lista_atual.situacao not in ("LIBERADA", "FECHADA"):
+            erros_baixa.append({
+                "codigo": code,
+                "motivo": f"A lista {ent.lista_atual.codigo} ainda não foi liberada (situação atual: {ent.lista_atual.situacao}).",
+            })
+            continue
+
+        if not any(lst_ref.situacao in ("LIBERADA", "FECHADA") for lst_ref in listas_vinculadas):
+            erros_baixa.append({
+                "codigo": code,
+                "motivo": "Nenhuma lista vinculada a este A.R foi liberada ainda.",
+            })
+            continue
+
+        # Regra 3: Data da baixa não pode ser anterior à data de cadastro do A.R
+        dt_cad = ent.data_cadastro or ent.created_at.date()
+        if dt_baixa < dt_cad:
+            erros_baixa.append({
+                "codigo": code,
+                "motivo": (
+                    f"Data da baixa ({dt_baixa.strftime('%d/%m/%Y')}) não pode ser anterior "
+                    f"à data de cadastro ({dt_cad.strftime('%d/%m/%Y')})."
+                ),
+            })
+            continue
+
+        ent.status_codigo = novo_status
+        ent.status_label = st_lbl
+        ent.finalizado = st_fin
+        ent.data_baixa = dt_baixa if st_fin else None
+        if recebedor:
+            ent.recebedor_nome = recebedor
+        if recebedor_doc:
+            ent.recebedor_doc = recebedor_doc
+        if motivo:
+            ent.motivo_ocorrencia = motivo
+        if lote_id:
+            ent.lote_id = lote_id
+
+        desc = f"Baixa operacional: {st_lbl}"
+        if lote_id:
+            lt_ref = db.session.get(Lote, lote_id)
+            if lt_ref:
+                desc += f" — Lote: {lt_ref.codigo}"
+        if recebedor:
+            desc += f" — Recebedor: {recebedor}"
+        if motivo:
+            desc += f" — Complemento: {motivo}"
+
+        db.session.add(
+            EntregaEvento(
+                entrega_id=ent.id,
+                status_codigo=novo_status,
+                status_label=st_lbl,
+                descricao=desc,
+                lote_id=lote_id,
+                usuario_nome=current_user.username,
+            )
+        )
+        baixadas += 1
+        atualizadas.append({
+            "entrega_id": ent.id,
+            "codigo_barras": ent.codigo_barras,
+            "status_label": st_lbl,
+        })
+
+    log_audit("BAIXA_ENTREGAS", "Entrega", f"Baixa ({st_lbl}): {baixadas} atualizada(s), {len(erros_baixa)} bloqueada(s)")
+    db.session.commit()
+    return {
+        "baixadas": baixadas,
+        "atualizadas": atualizadas,
+        "nao_encontradas": nao_encontradas,
+        "erros": erros_baixa,
+        "status": st_lbl,
+    }
+
+
+@operacao_bp.route("/baixa/bipar", methods=["POST"])
+@login_required
+def baixa_bipar():
+    payload = request.get_json(silent=True) or request.form
+    raw = payload.get("codigos") or payload.get("codigo") or ""
+    novo_status = (payload.get("novo_status") or "ENTREGUE").strip().upper()
+    if novo_status not in ("ENTREGUE", "DEVOLVIDA"):
+        novo_status = "ENTREGUE"
+    dt_baixa = parse_date(payload.get("data_baixa"), date.today()) or date.today()
+    recebedor = (payload.get("recebedor_nome") or "").strip()
+    recebedor_doc = (payload.get("recebedor_doc") or "").strip()
+    motivo = (payload.get("motivo_ocorrencia") or "").strip()
+    lote_id = parse_int(payload.get("lote_id"))
+    lote_codigo = (payload.get("lote_codigo") or "").strip().upper()
+    if not lote_id and lote_codigo:
+        lt_match = Lote.query.filter_by(codigo=lote_codigo).first()
+        if lt_match:
+            lote_id = lt_match.id
+
+    res = _executar_baixa_codigos(raw, novo_status, dt_baixa, recebedor, recebedor_doc, motivo, lote_id)
+    lote_itens = {
+        str(lt.id): len(lt.entregas)
+        for lt in Lote.query.filter(Lote.tipo == "BAIXA").all()
+    }
+    res["ok"] = bool(res["baixadas"])
+    res["lote_itens"] = lote_itens
+    return jsonify(res)
+
+
 @operacao_bp.route("/baixa", methods=["GET", "POST"])
 @login_required
 def baixa():
+    def _next_fast_lote_code() -> str:
+        if not Lote.query.filter_by(codigo="FAST000547").first():
+            return "FAST000547"
+        num = 548
+        while Lote.query.filter_by(codigo=f"FAST{num:06d}").first():
+            num += 1
+        return f"FAST{num:06d}"
+
+    if not current_app.testing and Lote.query.filter_by(tipo="BAIXA").count() == 0:
+        db.session.add(
+            Lote(
+                codigo="FAST000547",
+                tipo="BAIXA",
+                situacao="ABERTO",
+                observacao="Lote padrão de baixa (Entregues e Devolvidos)",
+                criado_por=current_user.username,
+            )
+        )
+        db.session.commit()
+
     resultado = None
+    selected_status = (request.args.get("status") or "ENTREGUE").strip().upper()
+    selected_lote_id = parse_int(request.args.get("lote_id"))
+    lendo_limite = parse_int(request.args.get("lendo_limite"), 100) or 100
+
     if request.method == "POST":
+        action = (request.form.get("action") or "baixar").strip().lower()
+
+        if action == "novo_lote":
+            cod = (request.form.get("novo_lote_codigo") or "").strip().upper() or _next_fast_lote_code()
+            if Lote.query.filter_by(codigo=cod).first():
+                flash(f"Já existe um lote com o código {cod}.", "warning")
+                return redirect(url_for("operacao.baixa"))
+            lt = Lote(
+                codigo=cod,
+                tipo="BAIXA",
+                situacao="ABERTO",
+                observacao="Lote de baixa (Entregues e Devolvidos)",
+                criado_por=current_user.username,
+            )
+            db.session.add(lt)
+            db.session.flush()
+            log_audit("LOTE_CRIAR", "Lote", f"Lote de baixa {lt.codigo} criado", lt.id)
+            db.session.commit()
+            flash(f"Lote {lt.codigo} criado e pronto para uso!", "success")
+            return redirect(url_for("operacao.baixa", lote_id=lt.id))
+
+        if action == "excluir_lote":
+            lid = parse_int(request.form.get("lote_id"))
+            lt = Lote.query.get_or_404(lid)
+            if lt.entregas:
+                flash(f"O lote {lt.codigo} possui {len(lt.entregas)} entrega(s) vinculada(s) e não pode ser excluído.", "warning")
+                return redirect(url_for("operacao.baixa", lote_id=lt.id))
+            cod = lt.codigo
+            db.session.delete(lt)
+            log_audit("LOTE_EXCLUIR", "Lote", f"Lote {cod} excluído", lid)
+            db.session.commit()
+            flash(f"Lote {cod} excluído.", "info")
+            return redirect(url_for("operacao.baixa"))
+
         raw = request.form.get("codigos") or ""
         novo_status = (request.form.get("novo_status") or "ENTREGUE").strip().upper()
+        if novo_status not in ("ENTREGUE", "DEVOLVIDA"):
+            novo_status = "ENTREGUE"
+        selected_status = novo_status
         dt_baixa = parse_date(request.form.get("data_baixa"), date.today()) or date.today()
         recebedor = (request.form.get("recebedor_nome") or "").strip()
         recebedor_doc = (request.form.get("recebedor_doc") or "").strip()
         motivo = (request.form.get("motivo_ocorrencia") or "").strip()
         lote_id = parse_int(request.form.get("lote_id"))
+        lote_codigo = (request.form.get("lote_codigo") or "").strip().upper()
+        lendo_limite = parse_int(request.form.get("lendo_limite"), 100) or 100
 
-        st_lbl, _, st_fin = get_status_meta(novo_status)
-        parsed = parse_bulk_codes(raw)
-        codes: list[str] = parsed["codes"]  # type: ignore[assignment]
+        if not lote_id and lote_codigo:
+            lt_match = Lote.query.filter_by(codigo=lote_codigo).first()
+            if lt_match:
+                lote_id = lt_match.id
+        selected_lote_id = lote_id
 
-        baixadas = 0
-        nao_encontradas: list[str] = []
+        resultado = _executar_baixa_codigos(raw, novo_status, dt_baixa, recebedor, recebedor_doc, motivo, lote_id)
+        baixadas = int(resultado["baixadas"])  # type: ignore[arg-type]
+        erros_baixa: list[dict[str, str]] = resultado["erros"]  # type: ignore[assignment]
+        st_lbl = str(resultado["status"])
+        if baixadas and not erros_baixa:
+            flash(f"{baixadas} entrega(s) atualizada(s) para '{st_lbl}'!", "success")
+        elif baixadas and erros_baixa:
+            flash(f"{baixadas} entrega(s) atualizada(s) para '{st_lbl}', mas {len(erros_baixa)} foi(ram) bloqueada(s) pelas regras de baixa.", "warning")
+        elif erros_baixa:
+            flash(f"Baixa não realizada ({len(erros_baixa)} ocorrência(s)): {erros_baixa[0]['codigo']} — {erros_baixa[0]['motivo']}", "danger")
+        else:
+            flash("Nenhum código informado para baixa.", "warning")
 
-        for code in codes:
-            ent = Entrega.query.filter(
-                (Entrega.codigo_barras == code)
-                | (Entrega.codigo_entrega == code)
-                | (Entrega.chave == code)
-            ).first()
-            if not ent:
-                nao_encontradas.append(code)
-                continue
-
-            ent.status_codigo = novo_status
-            ent.status_label = st_lbl
-            ent.finalizado = st_fin
-            ent.data_baixa = dt_baixa if st_fin else None
-            if recebedor:
-                ent.recebedor_nome = recebedor
-            if recebedor_doc:
-                ent.recebedor_doc = recebedor_doc
-            if motivo:
-                ent.motivo_ocorrencia = motivo
-            if lote_id:
-                ent.lote_id = lote_id
-
-            desc = f"Baixa operacional: {st_lbl}"
-            if recebedor:
-                desc += f" — Recebedor: {recebedor}"
-            if motivo:
-                desc += f" — Motivo: {motivo}"
-
-            db.session.add(
-                EntregaEvento(
-                    entrega_id=ent.id,
-                    status_codigo=novo_status,
-                    status_label=st_lbl,
-                    descricao=desc,
-                    lote_id=lote_id,
-                    usuario_nome=current_user.username,
-                )
-            )
-            baixadas += 1
-
-        log_audit("BAIXA_ENTREGAS", "Entrega", f"Baixa em lote ({st_lbl}): {baixadas} atualizada(s)")
-        db.session.commit()
-        resultado = {"baixadas": baixadas, "nao_encontradas": nao_encontradas, "status": st_lbl}
-        flash(f"{baixadas} entrega(s) atualizada(s) para '{st_lbl}'!", "success" if baixadas else "warning")
+    lotes_baixa = (
+        Lote.query.filter(Lote.tipo == "BAIXA")
+        .order_by(Lote.created_at.desc(), Lote.id.desc())
+        .all()
+    )
+    lotes_todos = Lote.query.order_by(Lote.created_at.desc(), Lote.id.desc()).all()
+    if not selected_lote_id:
+        fast_lt = next((lt for lt in lotes_baixa if lt.codigo == "FAST000547"), None)
+        if fast_lt:
+            selected_lote_id = fast_lt.id
+        elif lotes_baixa:
+            selected_lote_id = lotes_baixa[0].id
 
     em_aberto = (
         Entrega.query.filter(Entrega.arquivada_historico.is_(False), Entrega.finalizado.is_(False))
@@ -666,7 +828,11 @@ def baixa():
     )
     return render_template(
         "operacao/baixa.html",
-        lotes=Lote.query.order_by(Lote.created_at.desc()).all(),
+        lotes=lotes_todos,
+        lotes_baixa=lotes_baixa,
+        selected_lote_id=selected_lote_id,
+        selected_status=selected_status,
+        lendo_limite=lendo_limite,
         em_aberto=em_aberto,
         hoje=date.today().isoformat(),
         resultado=resultado,

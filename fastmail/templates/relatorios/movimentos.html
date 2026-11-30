@@ -3,10 +3,10 @@
 {% block title %}{{ report.title }}{% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">🔄 {{ report.title }}</h1>
+  <h1 class="fm-page-title">{{ icon_img('refresh') }} {{ report.title }}</h1>
   <div style="display:flex;gap:8px;" class="no-print">
-    <a href="{{ url_for('relatorios.movimentos', tipo=tipo, export='csv', **params) }}" class="btn btn-outline">📊 Exportar CSV</a>
-    <button type="button" class="btn btn-dark" onclick="window.print()">🖨️ Imprimir</button>
+    <a href="{{ url_for('relatorios.movimentos', tipo=tipo, export='csv', **params) }}" class="btn btn-outline">{{ icon_img('chart') }} Exportar CSV</a>
+    <button type="button" class="btn btn-dark" onclick="window.print()">{{ icon_img('print') }} Imprimir</button>
   </div>
 </div>
 
@@ -34,7 +34,7 @@
     <div class="fm-field"><label>Dt. Inicial</label><input type="date" name="dt_inicial" value="{{ params.get('dt_inicial','') }}" class="fm-input"></div>
     <div class="fm-field"><label>Dt. Final</label><input type="date" name="dt_final" value="{{ params.get('dt_final','') }}" class="fm-input"></div>
     {% endif %}
-    <div><button type="submit" class="btn btn-primary">👁️ Visualiza</button></div>
+    <div><button type="submit" class="btn btn-primary">{{ icon_img('view') }} Visualiza</button></div>
   </form>
 </div>
 
@@ -43,9 +43,9 @@
     <span>Resultados ({{ report.total_registros }})</span>
     {% if report.has_chart %}
     <div style="display:flex;gap:6px;" class="no-print">
-      <button type="button" class="btn btn-sm btn-secondary" onclick="setMovView('both')">📋+📊 Ambos</button>
-      <button type="button" class="btn btn-sm btn-outline" onclick="setMovView('table')">📋 Tabular</button>
-      <button type="button" class="btn btn-sm btn-outline" onclick="setMovView('chart')">📊 Gráfica</button>
+      <button type="button" class="btn btn-sm btn-secondary" onclick="setMovView('both')">{{ icon_img('list') }}+{{ icon_img('chart') }} Ambos</button>
+      <button type="button" class="btn btn-sm btn-outline" onclick="setMovView('table')">{{ icon_img('list') }} Tabular</button>
+      <button type="button" class="btn btn-sm btn-outline" onclick="setMovView('chart')">{{ icon_img('chart') }} Gráfica</button>
     </div>
     {% endif %}
   </div>

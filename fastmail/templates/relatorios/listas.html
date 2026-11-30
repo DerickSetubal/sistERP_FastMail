@@ -3,10 +3,10 @@
 {% block title %}Relatório de Listas{% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">📄 Relatório — Listas</h1>
+  <h1 class="fm-page-title">{{ icon_img('document') }} Relatório — Listas</h1>
   <div style="display:flex;gap:8px;" class="no-print">
-    <a href="{{ url_for('relatorios.relatorio_listas', export='csv', **params) }}" class="btn btn-outline">📊 Exportar CSV</a>
-    <button type="button" class="btn btn-dark" onclick="window.print()">🖨️ Imprimir</button>
+    <a href="{{ url_for('relatorios.relatorio_listas', export='csv', **params) }}" class="btn btn-outline">{{ icon_img('chart') }} Exportar CSV</a>
+    <button type="button" class="btn btn-dark" onclick="window.print()">{{ icon_img('print') }} Imprimir</button>
   </div>
 </div>
 
@@ -39,7 +39,7 @@
     </div>
     <div class="fm-field"><label>Dt. Inicial</label><input type="date" name="dt_inicial" value="{{ params.get('dt_inicial','') }}" class="fm-input"></div>
     <div class="fm-field"><label>Dt. Final</label><input type="date" name="dt_final" value="{{ params.get('dt_final','') }}" class="fm-input"></div>
-    <button type="submit" class="btn btn-primary">👁️ Visualiza</button>
+    <button type="submit" class="btn btn-primary">{{ icon_img('view') }} Visualiza</button>
   </form>
 </div>
 
@@ -56,7 +56,7 @@
           <td>{{ l.distribuidor.nome if l.distribuidor else '-' }}</td>
           <td>{{ l.entregador.nome if l.entregador else (l.transportadora.nome if l.transportadora else '-') }}</td>
           <td><strong>{{ l.itens|length }}</strong></td>
-          <td><span class="badge {% if l.situacao=='FECHADA' %}badge-success{% else %}badge-warning{% endif %}">{{ l.situacao }}</span></td>
+          <td><span class="badge {% if l.situacao in ('LIBERADA', 'FECHADA') %}badge-success{% else %}badge-warning{% endif %}">{{ l.situacao }}</span></td>
           <td>{{ l.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
         </tr>
         {% endfor %}

@@ -3,7 +3,7 @@
 {% block title %}Listas Automáticas{% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">⚙️ Gerador de Listas Automáticas</h1>
+  <h1 class="fm-page-title">{{ icon_img('gear') }} Gerador de Listas Automáticas</h1>
   <a href="{{ url_for('operacao.listas') }}" class="btn btn-outline">← Ver Todas as Listas</a>
 </div>
 
@@ -35,7 +35,7 @@
       </select>
     </div>
     <div style="grid-column:span 2;">
-      <button type="submit" class="btn btn-primary btn-lg">⚙️ Gerar Listas Automáticas</button>
+      <button type="submit" class="btn btn-primary btn-lg">{{ icon_img('gear') }} Gerar Listas Automáticas</button>
     </div>
   </form>
 </div>

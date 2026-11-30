@@ -3,14 +3,14 @@
 {% block title %}Atribuição de Postagem de AR{% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">✉️ Atribuição de Postagem de AR</h1>
+  <h1 class="fm-page-title">{{ icon_img('mail') }} Atribuição de Postagem de AR</h1>
 </div>
 
 {{ guide_card('op_postagem_ar', 'Atribuição de Postagem de AR', 'Vincule o código de registro postal / AR físico à entrega correspondente no sistema.', ['Bipe o Código de Barras ou Chave da entrega.', 'Bipe ou digite o Código de Postagem AR e confirme.']) }}
 
 <div class="fm-grid fm-cols-3">
   <div class="fm-card">
-    <div class="fm-card-title">🔗 Vincular Postagem / AR</div>
+    <div class="fm-card-title">{{ icon_img('document') }} Vincular Postagem / AR</div>
     <form method="post" class="fm-grid">
       <div class="fm-field"><label>Cód. Barras / Entrega / Chave *</label><input type="text" name="codigo_entrega" class="fm-input fm-input-barcode" placeholder="Ex.: FM000100005BR" data-autofocus required></div>
       <div class="fm-field"><label>Código de Postagem / AR *</label><input type="text" name="codigo_postagem_ar" class="fm-input" placeholder="Ex.: AR900100005BR" required></div>

@@ -3,10 +3,10 @@
 {% block title %}Cadastro de Clientes{% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">🏢 Cadastro de Clientes</h1>
+  <h1 class="fm-page-title">{{ icon_img('building') }} Cadastro de Clientes</h1>
   <div style="display:flex;gap:8px;">
-    <a href="{{ url_for('cadastro.estrutura_relacionamento') }}" class="btn btn-outline">🧭 Entender Relacionamentos</a>
-    <button type="button" class="btn btn-primary" onclick="openClienteModal()">➕ Novo Cliente</button>
+    <a href="{{ url_for('cadastro.estrutura_relacionamento') }}" class="btn btn-outline">{{ icon_img('map') }} Entender Relacionamentos</a>
+    <button type="button" class="btn btn-primary" onclick="openClienteModal()">{{ icon_img('add') }} Novo Cliente</button>
   </div>
 </div>
 
@@ -40,7 +40,7 @@
       </select>
     </div>
     <div style="display:flex;gap:8px;">
-      <button type="submit" class="btn btn-dark">🔍 Atualizar</button>
+      <button type="submit" class="btn btn-dark">{{ icon_img('search') }} Atualizar</button>
       <a href="{{ url_for('cadastro.clientes') }}" class="btn btn-outline">Limpar</a>
     </div>
   </form>
@@ -74,11 +74,11 @@
             {% if c.ativo %}<span class="badge badge-success">Ativo</span>{% else %}<span class="badge badge-secondary">Inativo</span>{% endif %}
           </td>
           <td style="text-align:right;white-space:nowrap;">
-            <a href="{{ url_for('cadastro.produtos', cliente_id=c.id) }}" class="btn btn-outline btn-sm" title="Ver produtos deste cliente">📦 Produtos</a>
+            <a href="{{ url_for('cadastro.produtos', cliente_id=c.id) }}" class="btn btn-outline btn-sm" title="Ver produtos deste cliente">{{ icon_img('package') }} Produtos</a>
             <button type="button" class="btn btn-secondary btn-sm"
-              onclick='openClienteModal({{ {"id": c.id, "codigo": c.codigo, "nome": c.nome, "cnpj_cpf": c.cnpj_cpf, "telefone": c.telefone, "email": c.email, "contato": c.contato, "observacoes": c.observacoes, "ativo": c.ativo}|tojson }})'>✏️ Editar</button>
+              onclick='openClienteModal({{ {"id": c.id, "codigo": c.codigo, "nome": c.nome, "cnpj_cpf": c.cnpj_cpf, "telefone": c.telefone, "email": c.email, "contato": c.contato, "observacoes": c.observacoes, "ativo": c.ativo}|tojson }})'>{{ icon_img('edit') }} Editar</button>
             <form method="post" action="{{ url_for('cadastro.cliente_excluir', cid=c.id) }}" style="display:inline;" onsubmit="return confirm('Confirma excluir/inativar o cliente {{ c.nome }}? Esta ação será registrada na auditoria.');">
-              <button type="submit" class="btn btn-danger btn-sm">🗑️</button>
+              <button type="submit" class="btn btn-danger btn-sm">{{ icon_img('delete') }}</button>
             </form>
           </td>
         </tr>
@@ -95,7 +95,7 @@
   <div class="fm-modal">
     <div class="fm-modal-head">
       <h3 style="margin:0;" id="clienteModalTitle">Novo Cliente</h3>
-      <button type="button" class="btn btn-outline btn-sm" data-modal-close>✕</button>
+      <button type="button" class="btn btn-outline btn-sm" data-modal-close>&times;</button>
     </div>
     <form method="post" action="{{ url_for('cadastro.cliente_salvar') }}" class="fm-grid fm-cols-2">
       <input type="hidden" name="id" id="cli_id">
@@ -136,7 +136,7 @@
       </div>
       <div style="grid-column:span 2;display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
         <button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button>
-        <button type="submit" class="btn btn-primary">💾 Salvar Cliente</button>
+        <button type="submit" class="btn btn-primary">{{ icon_img('disk') }} Salvar Cliente</button>
       </div>
     </form>
   </div>

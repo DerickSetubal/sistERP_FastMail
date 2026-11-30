@@ -3,8 +3,8 @@
 {% block title %}Coleta Individual{% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">⚡ Coleta Individual (Leitor de Código de Barras)</h1>
-  <a href="{{ url_for('operacao.listas') }}" class="btn btn-outline">📋 Ir para Listas</a>
+  <h1 class="fm-page-title">{{ icon_img('lightning') }} Coleta Individual (Leitor de Código de Barras)</h1>
+  <a href="{{ url_for('operacao.listas') }}" class="btn btn-outline">{{ icon_img('list') }} Ir para Listas</a>
 </div>
 
 {{ guide_card(
@@ -40,7 +40,7 @@
 
 <div class="fm-grid fm-cols-3">
   <div class="fm-card">
-    <div class="fm-card-title">🔫 Leitura Rápida</div>
+    <div class="fm-card-title">{{ icon_img('barcode') }} Leitura Rápida</div>
     <form id="coletaForm" class="fm-grid">
       <div class="fm-field">
         <label>Distribuidor</label>
@@ -76,13 +76,13 @@
           {% for c in clientes %}<option value="{{ c.id }}">{{ c.nome }}</option>{% endfor %}
         </select>
       </div>
-      <button type="submit" class="btn btn-primary btn-lg">📥 Registrar Coleta (Enter)</button>
+      <button type="submit" class="btn btn-primary btn-lg">{{ icon_img('package') }} Registrar Coleta (Enter)</button>
     </form>
     <div id="coletaFeedback" style="margin-top:12px;"></div>
   </div>
 
   <div class="fm-card" style="grid-column:span 2;">
-    <div class="fm-card-title">📋 Últimas Coletas Registradas</div>
+    <div class="fm-card-title">{{ icon_img('list') }} Últimas Coletas Registradas</div>
     <div class="fm-table-wrap">
       <table class="fm-table" id="coletaTable">
         <thead><tr><th>Cód. Barras</th><th>Entrega</th><th>Cliente</th><th>Destinatário</th><th>Roteiro</th><th>Situação</th></tr></thead>
@@ -151,7 +151,7 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('cntHoje').textContent = data.stats.coletadas_hoje;
       document.getElementById('cntAguardando').textContent = data.stats.aguardando_coleta;
       document.getElementById('cntEmRota').textContent = data.stats.em_rota;
-      feedback.innerHTML = `<div class="fm-flash fm-flash-success">✅ ${data.message}</div>`;
+      feedback.innerHTML = `<div class="fm-flash fm-flash-success">{{ icon_img('check') }} ${data.message}</div>`;
       const ent = data.entrega;
       const tr = document.createElement('tr');
       tr.innerHTML = `
@@ -163,7 +163,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <td><span class="badge badge-indigo">${ent.status_label}</span></td>`;
       tbody.prepend(tr);
     } else {
-      feedback.innerHTML = `<div class="fm-flash fm-flash-danger">⚠️ ${data.message}</div>`;
+      feedback.innerHTML = `<div class="fm-flash fm-flash-danger">{{ icon_img('warning') }} ${data.message}</div>`;
     }
     barcode.value = '';
     barcode.focus();

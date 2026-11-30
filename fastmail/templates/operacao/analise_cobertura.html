@@ -3,15 +3,15 @@
 {% block title %}Análise de Cobertura{% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">🗺️ Análise de Cobertura de CEP</h1>
-  <a href="{{ url_for('cadastro.faixas_cep') }}" class="btn btn-outline">⚙️ Configurar Faixas de CEP</a>
+  <h1 class="fm-page-title">{{ icon_img('map') }} Análise de Cobertura de CEP</h1>
+  <a href="{{ url_for('cadastro.faixas_cep') }}" class="btn btn-outline">{{ icon_img('gear') }} Configurar Faixas de CEP</a>
 </div>
 
 {{ guide_card('op_cobertura', 'Análise de Cobertura', 'Verifique instantaneamente se um CEP ou uma lista de CEPs possui cobertura nas Faixas cadastradas, descobrindo Roteiro, Distribuidor e Prazo SLA.', ['Digite um CEP ou cole vários CEPs separados por linha, vírgula ou ponto e vírgula.', 'Opcionalmente filtre por uma Faixa de CEP específica.']) }}
 
 <div class="fm-grid fm-cols-3">
   <div class="fm-card">
-    <div class="fm-card-title">🔎 Consultar CEPs</div>
+    <div class="fm-card-title">{{ icon_img('search') }} Consultar CEPs</div>
     <form method="post" class="fm-grid">
       <div class="fm-field">
         <label>Faixa de CEP</label>

@@ -3,8 +3,8 @@
 {% block title %}Entregadores{% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">🏍️ Cadastro de Entregadores</h1>
-  <button type="button" class="btn btn-primary" onclick="openEntModal()">➕ Novo Entregador</button>
+  <h1 class="fm-page-title">{{ icon_img('courier') }} Cadastro de Entregadores</h1>
+  <button type="button" class="btn btn-primary" onclick="openEntModal()">{{ icon_img('add') }} Novo Entregador</button>
 </div>
 
 {{ guide_card('cad_entregadores', 'Entregadores', 'Vincule entregadores a um Distribuidor e defina o roteiro padrão para agilizar Listas de Entrega e Prestação de Contas.', ['Filtre por Distribuidor, Nome ou Ativo.', 'Cadastre celular, veículo e roteiro padrão.']) }}
@@ -27,7 +27,7 @@
         <option value="todos" {% if filtro.ativo=='todos' %}selected{% endif %}>Todos</option>
       </select>
     </div>
-    <div style="display:flex;gap:8px;"><button type="submit" class="btn btn-dark">🔍 Atualizar</button><a href="{{ url_for('cadastro.entregadores') }}" class="btn btn-outline">Limpar</a></div>
+    <div style="display:flex;gap:8px;"><button type="submit" class="btn btn-dark">{{ icon_img('search') }} Atualizar</button><a href="{{ url_for('cadastro.entregadores') }}" class="btn btn-outline">Limpar</a></div>
   </form>
 </div>
 
@@ -47,8 +47,8 @@
           <td><span class="badge badge-secondary">{{ e.roteiro_padrao or '-' }}</span></td>
           <td>{% if e.ativo %}<span class="badge badge-success">Ativo</span>{% else %}<span class="badge badge-secondary">Inativo</span>{% endif %}</td>
           <td style="text-align:right;">
-            <button type="button" class="btn btn-secondary btn-sm" onclick='openEntModal({{ {"id": e.id, "codigo": e.codigo, "distribuidor_id": e.distribuidor_id, "nome": e.nome, "celular": e.celular, "telefone": e.telefone, "cpf": e.cpf, "veiculo": e.veiculo, "roteiro_padrao": e.roteiro_padrao, "ativo": e.ativo}|tojson }})'>✏️</button>
-            <form method="post" action="{{ url_for('cadastro.entregador_excluir', eid=e.id) }}" style="display:inline;" onsubmit="return confirm('Inativar entregador {{ e.nome }}?');"><button class="btn btn-danger btn-sm">🗑️</button></form>
+            <button type="button" class="btn btn-secondary btn-sm" onclick='openEntModal({{ {"id": e.id, "codigo": e.codigo, "distribuidor_id": e.distribuidor_id, "nome": e.nome, "celular": e.celular, "telefone": e.telefone, "cpf": e.cpf, "veiculo": e.veiculo, "roteiro_padrao": e.roteiro_padrao, "ativo": e.ativo}|tojson }})'>{{ icon_img('edit') }}</button>
+            <form method="post" action="{{ url_for('cadastro.entregador_excluir', eid=e.id) }}" style="display:inline;" onsubmit="return confirm('Inativar entregador {{ e.nome }}?');"><button class="btn btn-danger btn-sm">{{ icon_img('delete') }}</button></form>
           </td>
         </tr>
         {% endfor %}
@@ -62,7 +62,7 @@
 
 <div class="fm-modal-backdrop" id="entModal">
   <div class="fm-modal">
-    <div class="fm-modal-head"><h3 style="margin:0;" id="entTitle">Novo Entregador</h3><button type="button" class="btn btn-outline btn-sm" data-modal-close>✕</button></div>
+    <div class="fm-modal-head"><h3 style="margin:0;" id="entTitle">Novo Entregador</h3><button type="button" class="btn btn-outline btn-sm" data-modal-close>&times;</button></div>
     <form method="post" class="fm-grid fm-cols-2">
       <input type="hidden" name="id" id="e_id">
       <div class="fm-field"><label>Código</label><input type="text" name="codigo" id="e_cod" class="fm-input" placeholder="Auto"></div>
@@ -74,7 +74,7 @@
       <div class="fm-field"><label>Roteiro Padrão</label><input type="text" name="roteiro_padrao" id="e_rot" class="fm-input" placeholder="Ex.: FSA-01"></div>
       <div class="fm-field"><label>CPF</label><input type="text" name="cpf" id="e_cpf" class="fm-input"></div>
       <div class="fm-field"><label>Ativo</label><select name="ativo" id="e_ativo" class="fm-select"><option value="1">Ativo</option><option value="0">Inativo</option></select></div>
-      <div style="grid-column:span 2;display:flex;justify-content:flex-end;gap:8px;"><button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button><button type="submit" class="btn btn-primary">💾 Salvar</button></div>
+      <div style="grid-column:span 2;display:flex;justify-content:flex-end;gap:8px;"><button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button><button type="submit" class="btn btn-primary">{{ icon_img('disk') }} Salvar</button></div>
     </form>
   </div>
 </div>

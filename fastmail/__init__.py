@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from flask import Flask, render_template
+from flask import Flask, render_template, url_for
+from markupsafe import Markup, escape
 
 from config import Config
 from fastmail.blueprints import get_active_distribuidor
@@ -47,6 +48,16 @@ def create_app(config_class: type[Config] = Config) -> Flask:
 
     app.jinja_env.globals["get_status_meta"] = get_status_meta
     app.jinja_env.globals["render_barcode_svg"] = render_barcode_svg
+
+    def icon_img(name: str, alt: str = "", size: int = 16) -> Markup:
+        src = url_for("static", filename=f"img/icons/{name}.png")
+        aria = ' aria-hidden="true"' if not alt else ""
+        return Markup(
+            f'<img src="{escape(src)}" alt="{escape(alt)}" width="{int(size)}" height="{int(size)}" '
+            f'class="fm-icon" style="width:{int(size)}px;height:{int(size)}px;"{aria}>'
+        )
+
+    app.jinja_env.globals["icon_img"] = icon_img
 
     @app.context_processor
     def inject_globals():

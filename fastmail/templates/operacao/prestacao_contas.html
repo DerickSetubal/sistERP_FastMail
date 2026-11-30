@@ -3,14 +3,14 @@
 {% block title %}Prestação de Contas{% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">💰 Prestação de Contas</h1>
+  <h1 class="fm-page-title">{{ icon_img('coins') }} Prestação de Contas</h1>
 </div>
 
 {{ guide_card('op_prestacao', 'Prestação de Contas', 'Apure automaticamente entregas realizadas, pendentes e devolvidas por Distribuidor/Entregador em um período e calcule o repasse.', ['Selecione o Distribuidor, o Entregador (opcional) e o período.', 'Informe o valor de repasse por entrega concluída e clique em Gerar Prestação.']) }}
 
 <div class="fm-grid fm-cols-3">
   <div class="fm-card">
-    <div class="fm-card-title">➕ Gerar Prestação de Contas</div>
+    <div class="fm-card-title">{{ icon_img('add') }} Gerar Prestação de Contas</div>
     <form method="post" class="fm-grid">
       <input type="hidden" name="action" value="create">
       <div class="fm-field"><label>Distribuidor *</label><select name="distribuidor_id" class="fm-select">{% for d in distribuidores %}<option value="{{ d.id }}">{{ d.nome }}</option>{% endfor %}</select></div>
@@ -49,7 +49,7 @@
               <form method="post">
                 <input type="hidden" name="action" value="aprovar">
                 <input type="hidden" name="pc_id" value="{{ p.id }}">
-                <button type="submit" class="btn btn-success btn-sm">✔ Aprovar</button>
+                <button type="submit" class="btn btn-success btn-sm">{{ icon_img('check') }} Aprovar</button>
               </form>
               {% endif %}
             </td>

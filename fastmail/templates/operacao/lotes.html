@@ -3,15 +3,15 @@
 {% block title %}Processamento de Lotes{% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">📚 Processamento de Lotes</h1>
-  <a href="{{ url_for('relatorios.movimentos', tipo='posicao_lotes') }}" class="btn btn-outline">📊 Posição de Lotes</a>
+  <h1 class="fm-page-title">{{ icon_img('list') }} Processamento de Lotes</h1>
+  <a href="{{ url_for('relatorios.movimentos', tipo='posicao_lotes') }}" class="btn btn-outline">{{ icon_img('chart') }} Posição de Lotes</a>
 </div>
 
 {{ guide_card('op_lotes', 'Processamento de Lotes', 'Crie lotes de Movimento ou Baixa, vincule encomendas por código de barras e acompanhe o fechamento.', ['Informe tipo, cliente e cole os códigos para criar já processado.', 'Use Fechar Lote após conferir todas as entregas vinculadas.']) }}
 
 <div class="fm-grid fm-cols-3">
   <div class="fm-card">
-    <div class="fm-card-title">➕ Novo Lote {{ help_tip('Lote', 'Agrupador lógico de encomendas por remessa/movimento ou lote de baixa.') }}</div>
+    <div class="fm-card-title">{{ icon_img('add') }} Novo Lote {{ help_tip('Lote', 'Agrupador lógico de encomendas por remessa/movimento ou lote de baixa.') }}</div>
     <form method="post" class="fm-grid">
       <input type="hidden" name="action" value="create">
       <div class="fm-field">
@@ -56,7 +56,7 @@
               <form method="post" style="display:inline;" onsubmit="return confirm('Fechar o lote {{ lt.codigo }}?');">
                 <input type="hidden" name="action" value="fechar">
                 <input type="hidden" name="lote_id" value="{{ lt.id }}">
-                <button type="submit" class="btn btn-success btn-sm">🔒 Fechar</button>
+                <button type="submit" class="btn btn-success btn-sm">{{ icon_img('lock') }} Fechar</button>
               </form>
               {% endif %}
             </td>

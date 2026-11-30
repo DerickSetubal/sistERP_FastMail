@@ -2,7 +2,7 @@
 {% block title %}Página Não Encontrada{% endblock %}
 {% block content %}
 <div class="fm-card" style="max-width:520px;margin:40px auto;text-align:center;">
-  <h2>🔍 Página Não Encontrada (404)</h2>
+  <h2>{{ icon_img('search') }} Página Não Encontrada (404)</h2>
   <p>O recurso solicitado não existe ou foi movido.</p>
   <a href="{{ url_for('main.dashboard') }}" class="btn btn-primary">Voltar ao Painel Inicial</a>
 </div>

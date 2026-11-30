@@ -3,15 +3,15 @@
 {% block title %}Cadastro e Estoque de Insumos{% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">📦 Insumos (Materiais Operacionais)</h1>
-  <a href="{{ url_for('cadastro.entrega_insumos') }}" class="btn btn-primary">🚚 Lançar Entrega de Insumo</a>
+  <h1 class="fm-page-title">{{ icon_img('package') }} Insumos (Materiais Operacionais)</h1>
+  <a href="{{ url_for('cadastro.entrega_insumos') }}" class="btn btn-primary">{{ icon_img('truck') }} Lançar Entrega de Insumo</a>
 </div>
 
 {{ guide_card('cad_insumos', 'Gestão de Insumos', 'Controle o estoque de envelopes, etiquetas, lacres e materiais utilizados na operação.', ['Cadastre um novo insumo ou lance entradas/saídas de estoque.']) }}
 
 <div class="fm-grid fm-cols-3">
   <div class="fm-card">
-    <div class="fm-card-title">➕ Novo Insumo</div>
+    <div class="fm-card-title">{{ icon_img('add') }} Novo Insumo</div>
     <form method="post" class="fm-grid">
       <input type="hidden" name="action" value="save">
       <div class="fm-field"><label>Código</label><input type="text" name="codigo" class="fm-input" placeholder="Ex.: INS-04"></div>
@@ -25,7 +25,7 @@
     </form>
 
     <hr style="border:none;border-top:1px solid var(--fm-border);margin:16px 0;">
-    <div class="fm-card-title">🔄 Movimentar Estoque</div>
+    <div class="fm-card-title">{{ icon_img('refresh') }} Movimentar Estoque</div>
     <form method="post" class="fm-grid">
       <input type="hidden" name="action" value="movimento">
       <div class="fm-field">

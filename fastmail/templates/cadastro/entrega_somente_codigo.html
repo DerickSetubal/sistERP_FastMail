@@ -3,7 +3,7 @@
 {% block title %}Entregas (Somente Código){% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">⚡ Entregas (Somente Código)</h1>
+  <h1 class="fm-page-title">{{ icon_img('lightning') }} Entregas (Somente Código)</h1>
   <a href="{{ url_for('cadastro.entregas') }}" class="btn btn-outline">← Voltar às Entregas</a>
 </div>
 
@@ -20,7 +20,7 @@
 
 {% if resumo %}
 <div class="fm-flash fm-flash-success">
-  <span>✅ {{ resumo.criados }} entrega(s) criada(s). Duplicados removidos: {{ resumo.duplicates_removed }}.
+  <span>{{ icon_img('check') }} {{ resumo.criados }} entrega(s) criada(s). Duplicados removidos: {{ resumo.duplicates_removed }}.
   {% if resumo.existentes %}Já existentes ignorados: {{ resumo.existentes|join(', ') }}{% endif %}</span>
 </div>
 {% endif %}
@@ -68,7 +68,7 @@
     </div>
 
     <div>
-      <button type="submit" class="btn btn-primary btn-lg">🚀 Processar Códigos</button>
+      <button type="submit" class="btn btn-primary btn-lg">{{ icon_img('lightning') }} Processar Códigos</button>
     </div>
   </form>
 </div>

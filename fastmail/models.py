@@ -421,6 +421,18 @@ class Entrega(db.Model):
         order_by="SacOcorrencia.created_at.desc()",
         cascade="all, delete-orphan",
     )
+    lista_itens = db.relationship(
+        "ListaItem",
+        back_populates="entrega",
+        order_by="ListaItem.adicionado_em.asc()",
+        cascade="all, delete-orphan",
+    )
+    digitalizacoes = db.relationship(
+        "EntregaDigitalizacao",
+        back_populates="entrega",
+        order_by="EntregaDigitalizacao.created_at.desc(), EntregaDigitalizacao.id.desc()",
+        cascade="all, delete-orphan",
+    )
 
 
 class ListaItem(db.Model):
@@ -434,7 +446,22 @@ class ListaItem(db.Model):
     adicionado_por = db.Column(db.String(60), default="SISTEMA")
 
     lista = db.relationship("Lista", back_populates="itens")
-    entrega = db.relationship("Entrega")
+    entrega = db.relationship("Entrega", back_populates="lista_itens")
+
+
+class EntregaDigitalizacao(db.Model):
+    __tablename__ = "entregas_digitalizacoes"
+
+    id = db.Column(db.Integer, primary_key=True)
+    entrega_id = db.Column(db.Integer, db.ForeignKey("entregas.id"), nullable=False, index=True)
+    nome_arquivo = db.Column(db.String(200), nullable=False)
+    caminho_relativo = db.Column(db.String(255), nullable=False)
+    mime_type = db.Column(db.String(80), default="image/jpeg")
+    origem = db.Column(db.String(60), default="MANUAL")
+    enviado_por = db.Column(db.String(60), default="SISTEMA")
+    created_at = db.Column(db.DateTime, default=now_local, nullable=False)
+
+    entrega = db.relationship("Entrega", back_populates="digitalizacoes")
 
 
 class EntregaEvento(db.Model):

@@ -6,11 +6,11 @@
 {{ guide_card(
   'op_lista_det',
   'Leitura de Documentos / A.Rs do Motorista',
-  'Bipe os códigos de barras das A.Rs deste motorista em sequência contínua, igual ao fluxo do sistema legado.',
+  'Bipe os códigos de barras das A.Rs previamente cadastradas deste motorista e clique em Liberar Lista ao concluir.',
   [
-    'O campo Código de Barras já começa focado: basta bipar (ou digitar) e pressionar Enter.',
-    'Marque "Lote" para colar vários códigos de uma vez; marque "Cadastrar ao Ler" para registrar códigos novos automaticamente.',
-    'Acompanhe em tempo real nos painéis Erros e Sucesso abaixo.'
+    'O campo Código de Barras já começa focado: basta bipar (ou digitar) um A.R já cadastrado e pressionar Enter.',
+    'Marque "Lote" para colar vários códigos cadastrados de uma vez; códigos sem cadastro serão bloqueados.',
+    'Após ler os documentos, clique em Liberar Lista para habilitar a baixa destes A.Rs.'
   ],
   shortcut='Enter = Ler A.R • F2 = Focar Código de Barras'
 ) }}
@@ -22,7 +22,7 @@
     {% if lista.situacao == 'ABERTA' %}
     <span class="badge badge-warning">Aberta</span>
     {% else %}
-    <span class="badge badge-success">Fechada</span>
+    <span class="badge badge-success">Liberada</span>
     {% endif %}
   </div>
   <div class="fm-grid fm-cols-2" style="font-size:13.5px;">
@@ -49,24 +49,21 @@
 
     <div style="display:flex;align-items:center;gap:14px;padding-bottom:6px;flex-wrap:wrap;">
       <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-weight:600;font-size:13px;">
-        <input type="checkbox" id="chkLote"> Lote {{ help_tip('Modo Lote', 'Permite colar vários códigos de barras de uma só vez e enviar juntos.') }}
+        <input type="checkbox" id="chkLote"> Lote {{ help_tip('Modo Lote', 'Permite colar vários códigos de barras cadastrados de uma só vez e enviar juntos.') }}
       </label>
-      <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-weight:600;font-size:13px;">
-        <input type="checkbox" id="chkCadastrar" checked> Cadastrar ao Ler {{ help_tip('Cadastrar ao Ler', 'Se marcado, códigos bipados que ainda não existam no banco são criados automaticamente como A.R deste motorista.') }}
-      </label>
-      <button type="submit" id="btnLer" class="btn btn-primary" {% if lista.situacao != 'ABERTA' %}disabled{% endif %}>📥 Ler</button>
+      <button type="submit" id="btnLer" class="btn btn-primary" {% if lista.situacao != 'ABERTA' %}disabled{% endif %}>{{ icon_img('package') }} Ler</button>
     </div>
 
     <div style="display:flex;gap:8px;margin-left:auto;padding-bottom:4px;flex-wrap:wrap;">
-      <button type="button" class="btn btn-outline" onclick="window.print()">🖨️ Imprimir</button>
+      <button type="button" class="btn btn-outline" onclick="window.print()">{{ icon_img('print') }} Imprimir</button>
       <form method="post" action="{{ url_for('operacao.lista_toggle_status', lid=lista.id) }}" style="display:inline;">
         {% if lista.situacao == 'ABERTA' %}
-        <button type="submit" class="btn btn-success">✅ Fechar</button>
+        <button type="submit" class="btn btn-success">{{ icon_img('check') }} Liberar Lista</button>
         {% else %}
-        <button type="submit" class="btn btn-info">🔄 Reabrir</button>
+        <button type="submit" class="btn btn-info">{{ icon_img('refresh') }} Reabrir</button>
         {% endif %}
       </form>
-      <a href="{{ url_for('operacao.listas') }}" class="btn btn-secondary">↩️ Retornar</a>
+      <a href="{{ url_for('operacao.listas') }}" class="btn btn-secondary">{{ icon_img('back') }} Retornar</a>
     </div>
   </form>
 </div>
@@ -135,7 +132,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const inputSingle = document.getElementById('barcodeInput');
   const inputBatch = document.getElementById('barcodeBatch');
   const chkLote = document.getElementById('chkLote');
-  const chkCadastrar = document.getElementById('chkCadastrar');
   const docCountEl = document.getElementById('docCount');
   const sucessoCountEl = document.getElementById('sucessoCount');
   const sucessoTbody = document.querySelector('#sucessoTable tbody');
@@ -175,7 +171,6 @@ document.addEventListener('DOMContentLoaded', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         codigo: raw,
-        cadastrar_ao_ler: chkCadastrar.checked,
       })
     });
     const data = await resp.json();

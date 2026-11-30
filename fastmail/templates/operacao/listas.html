@@ -3,18 +3,17 @@
 {% block title %}Lista de Entregues{% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">📋 Lista de Entregues</h1>
-  <a href="{{ url_for('cadastro.entregadores') }}" class="btn btn-outline">🏍️ Cadastrar Motorista / Entregador</a>
+  <h1 class="fm-page-title">{{ icon_img('list') }} Lista de Entregues</h1>
+  <a href="{{ url_for('cadastro.entregadores') }}" class="btn btn-outline">{{ icon_img('courier') }} Cadastrar Motorista / Entregador</a>
 </div>
 
 {{ guide_card(
   'op_listas',
   'Lista de Entregues (por Motorista / Entregador)',
-  'Escolha o motorista (Entregador), clique em Nova Lista e bipe ou digite os respectivos A.Rs dessa rota.',
+  'Escolha o motorista (Entregador), clique em Nova Lista, bipe os A.Rs já cadastrados e depois libere a lista para habilitar a baixa.',
   [
-    'Selecione o Entregador no campo abaixo.',
-    'Clique em Nova Lista para gerar o número da lista e abrir a tela de lançamento de A.Rs.',
-    'Na tabela abaixo, acompanhe quantidade de A.Rs, status e ações rápidas (abrir, fechar/reabrir, imprimir ou excluir).'
+    'Selecione o Entregador e clique em Nova Lista para lançar os A.Rs já cadastrados.',
+    'Somente A.Rs cadastrados entram na lista, e somente após clicar em Liberar (ícone verde) os A.Rs da lista podem receber baixa.'
   ]
 ) }}
 
@@ -35,8 +34,8 @@
         </select>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="submit" class="btn btn-primary">➕ Nova Lista</button>
-        <button type="button" class="btn btn-outline" onclick="filtrarPorEntregador()">🔍 Filtrar Lista</button>
+        <button type="submit" class="btn btn-primary">{{ icon_img('add') }} Nova Lista</button>
+        <button type="button" class="btn btn-outline" onclick="filtrarPorEntregador()">{{ icon_img('search') }} Filtrar Lista</button>
         {% if entregador_f or situacao_f %}
         <a href="{{ url_for('operacao.listas') }}" class="btn btn-secondary">Limpar</a>
         {% endif %}
@@ -50,7 +49,7 @@
         <select name="situacao" class="fm-select" onchange="this.form.submit()">
           <option value="">Todas</option>
           <option value="ABERTA" {% if situacao_f=='ABERTA' %}selected{% endif %}>Abertas</option>
-          <option value="FECHADA" {% if situacao_f=='FECHADA' %}selected{% endif %}>Fechadas</option>
+          <option value="LIBERADA" {% if situacao_f in ('LIBERADA', 'FECHADA') %}selected{% endif %}>Liberadas</option>
         </select>
       </div>
     </form>
@@ -95,21 +94,21 @@
             {% if l.situacao=='ABERTA' %}
             <span class="badge badge-warning">Aberta</span>
             {% else %}
-            <span class="badge badge-success">Fechada</span>
+            <span class="badge badge-success">Liberada</span>
             {% endif %}
           </td>
           <td style="text-align:right;white-space:nowrap;">
-            <a href="{{ url_for('operacao.lista_detalhe', lid=l.id) }}" class="btn btn-primary btn-sm" title="Abrir lista e inserir A.Rs">📋 A.Rs</a>
+            <a href="{{ url_for('operacao.lista_detalhe', lid=l.id) }}" class="btn btn-primary btn-sm" title="Abrir lista e inserir A.Rs">{{ icon_img('list') }} A.Rs</a>
             <form method="post" action="{{ url_for('operacao.lista_toggle_status', lid=l.id) }}" style="display:inline;">
               {% if l.situacao=='ABERTA' %}
-              <button type="submit" class="btn btn-success btn-sm" title="Fechar Lista">✔</button>
+              <button type="submit" class="btn btn-success btn-sm" title="Liberar Lista">{{ icon_img('check') }}</button>
               {% else %}
-              <button type="submit" class="btn btn-outline btn-sm" title="Reabrir Lista">🔄</button>
+              <button type="submit" class="btn btn-outline btn-sm" title="Reabrir Lista">{{ icon_img('refresh') }}</button>
               {% endif %}
             </form>
-            <a href="{{ url_for('operacao.lista_detalhe', lid=l.id, print='1') }}" class="btn btn-outline btn-sm" title="Imprimir Lista">🖨️</a>
+            <a href="{{ url_for('operacao.lista_detalhe', lid=l.id, print='1') }}" class="btn btn-outline btn-sm" title="Imprimir Lista">{{ icon_img('print') }}</a>
             <form method="post" action="{{ url_for('operacao.lista_excluir', lid=l.id) }}" style="display:inline;" onsubmit="return confirm('Confirma excluir a lista {{ l.codigo }}?');">
-              <button type="submit" class="btn btn-danger btn-sm" title="Excluir Lista">🗑️</button>
+              <button type="submit" class="btn btn-danger btn-sm" title="Excluir Lista">{{ icon_img('delete') }}</button>
             </form>
           </td>
         </tr>

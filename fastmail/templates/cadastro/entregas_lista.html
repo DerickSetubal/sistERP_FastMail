@@ -3,11 +3,11 @@
 {% block title %}Cadastro de Entregas{% endblock %}
 {% block content %}
 <div class="fm-page-head">
-  <h1 class="fm-page-title">📬 Cadastro de Entregas</h1>
+  <h1 class="fm-page-title">{{ icon_img('package') }} Cadastro de Entregas</h1>
   <div style="display:flex;gap:8px;flex-wrap:wrap;">
-    <a href="{{ url_for('cadastro.entrega_nova') }}" class="btn btn-primary">➕ Nova Entrega (Completa)</a>
-    <a href="{{ url_for('cadastro.entrega_somente_codigo') }}" class="btn btn-outline">⚡ Somente Código</a>
-    <a href="{{ url_for('cadastro.entrega_insumos') }}" class="btn btn-outline">📦 Entregas (Insumos)</a>
+    <a href="{{ url_for('cadastro.entrega_nova') }}" class="btn btn-primary">{{ icon_img('add') }} Nova Entrega (Completa)</a>
+    <a href="{{ url_for('cadastro.entrega_somente_codigo') }}" class="btn btn-outline">{{ icon_img('lightning') }} Somente Código</a>
+    <a href="{{ url_for('cadastro.entrega_insumos') }}" class="btn btn-outline">{{ icon_img('package') }} Entregas (Insumos)</a>
   </div>
 </div>
 
@@ -27,7 +27,7 @@
       </select>
     </div>
     <div style="display:flex;gap:8px;">
-      <button type="submit" class="btn btn-dark">🔍 Atualizar</button>
+      <button type="submit" class="btn btn-dark">{{ icon_img('search') }} Atualizar</button>
       <a href="{{ url_for('cadastro.entregas') }}" class="btn btn-outline">Limpar</a>
     </div>
   </form>
@@ -60,7 +60,7 @@
           <td>{{ e.data_movimento.strftime('%d/%m/%Y') }}</td>
           <td>{{ status_badge(e.status_codigo, e.status_label) }}</td>
           <td style="text-align:right;">
-            <a href="{{ url_for('consulta.entrega_detalhe', eid=e.id) }}" class="btn btn-outline btn-sm">🔍 Detalhes</a>
+            <a href="{{ url_for('consulta.entrega_detalhe', eid=e.id) }}" class="btn btn-outline btn-sm">{{ icon_img('search') }} Detalhes</a>
           </td>
         </tr>
         {% endfor %}

@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import json
 import re
+import urllib.request
 
-from fastmail.models import FaixaCep, FaixaCepItem
+from fastmail.models import Destinatario, Entrega, FaixaCep, FaixaCepItem
 
 
 UF_REGIAO: dict[str, str] = {
@@ -49,3 +51,89 @@ def lookup_cep_coverage(cep: str | None, faixa_id: int | None = None) -> FaixaCe
         .first()
     )
     return item
+
+
+def _http_get_json(url: str, timeout: float = 2.5) -> dict | None:
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "FastMail-ERP/1.0"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            if resp.status == 200:
+                return json.loads(resp.read().decode("utf-8"))
+    except Exception:
+        return None
+    return None
+
+
+def resolve_cep_details(cep: str | None, allow_external: bool = True) -> dict[str, object]:
+    """Resolve endereço, bairro, cidade, UF e cobertura/roteiro a partir de um CEP de 8 dígitos."""
+    digits = clean_cep(cep)
+    if len(digits) != 8:
+        return {"found": False}
+
+    endereco = ""
+    bairro = ""
+    cidade = ""
+    estado = ""
+
+    # 1. Verifica histórico local (Entregas / Destinatários já cadastrados com este CEP)
+    ent = (
+        Entrega.query.filter(Entrega.cep == digits, Entrega.endereco != "")
+        .order_by(Entrega.id.desc())
+        .first()
+    )
+    if ent:
+        endereco = ent.endereco or ""
+        bairro = ent.bairro or ""
+        cidade = ent.cidade or ""
+        estado = ent.estado or ""
+    else:
+        dest = (
+            Destinatario.query.filter(Destinatario.cep.in_([digits, format_cep(digits)]), Destinatario.endereco != "")
+            .order_by(Destinatario.id.desc())
+            .first()
+        )
+        if dest:
+            endereco = dest.endereco or ""
+            bairro = dest.bairro or ""
+            cidade = dest.cidade or ""
+            estado = dest.estado or ""
+
+    # 2. Consulta serviços públicos brasileiros (ViaCEP / BrasilAPI) se faltar endereço/bairro
+    if allow_external and (not endereco or not bairro or not cidade):
+        via = _http_get_json(f"https://viacep.com.br/ws/{digits}/json/")
+        if via and not via.get("erro"):
+            endereco = endereco or (via.get("logradouro") or "").strip()
+            bairro = bairro or (via.get("bairro") or "").strip()
+            cidade = cidade or (via.get("localidade") or "").strip()
+            estado = estado or (via.get("uf") or "").strip().upper()
+        else:
+            br = _http_get_json(f"https://brasilapi.com.br/api/cep/v1/{digits}")
+            if br and not br.get("errors"):
+                endereco = endereco or (br.get("street") or "").strip()
+                bairro = bairro or (br.get("neighborhood") or "").strip()
+                cidade = cidade or (br.get("city") or "").strip()
+                estado = estado or (br.get("state") or "").strip().upper()
+
+    # 3. Consulta cobertura interna (Faixas de CEP)
+    cov = lookup_cep_coverage(digits)
+    if cov:
+        cidade = cidade or cov.cidade
+        estado = estado or cov.estado
+
+    found = bool(endereco or bairro or cidade or cov)
+    if not found:
+        return {"found": False}
+
+    return {
+        "found": True,
+        "cep": format_cep(digits),
+        "endereco": endereco,
+        "bairro": bairro,
+        "cidade": cidade,
+        "estado": estado,
+        "regiao": cov.regiao if cov else regiao_from_uf(estado),
+        "roteiro": cov.roteiro if cov else "",
+        "prazo_dias": cov.prazo_dias if cov else None,
+        "faixa_nome": cov.faixa.nome if cov else None,
+        "distribuidor": cov.distribuidor.nome if cov and cov.distribuidor else None,
+    }
