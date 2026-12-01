@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fast Mail ERP — Análise do legado web</title>
+  <style>
+    :root {
+      --bg: #f6f5f2;
+      --surface: #ffffff;
+      --ink: #1c1b19;
+      --muted: #5c5852;
+      --line: #ddd8cf;
+      --accent: #0f4c5c;
+      --ok: #1b5e3b;
+      --ok-bg: #e8f5ee;
+      --warn: #8a5a00;
+      --warn-bg: #fff4db;
+      --bad: #8b1e1e;
+      --bad-bg: #fdeceb;
+      --info: #1a4a7a;
+      --info-bg: #e8f1fa;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 32px 20px 64px; }
+    header {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 28px 28px 22px;
+      margin-bottom: 20px;
+    }
+    header h1 { margin: 0 0 8px; font-size: 1.65rem; color: var(--accent); }
+    header .meta { color: var(--muted); font-size: 0.95rem; }
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    nav.toc {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 24px;
+    }
+    nav.toc strong { display: block; margin-bottom: 8px; }
+    nav.toc a { color: var(--accent); text-decoration: none; margin-right: 14px; font-size: 0.92rem; }
+    nav.toc a:hover { text-decoration: underline; }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 22px 24px;
+      margin-bottom: 16px;
+    }
+    h2 {
+      margin: 0 0 12px;
+      font-size: 1.25rem;
+      color: var(--accent);
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 8px;
+    }
+    h3 { margin: 18px 0 8px; font-size: 1.05rem; }
+    p, li { color: var(--ink); }
+    .muted { color: var(--muted); }
+    .callout {
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin: 12px 0;
+      border: 1px solid var(--line);
+    }
+    .callout.info { background: var(--info-bg); border-color: #c5d8ec; }
+    .callout.warn { background: var(--warn-bg); border-color: #ecd9a0; }
+    .callout.ok { background: var(--ok-bg); border-color: #b7d8c5; }
+    .callout.bad { background: var(--bad-bg); border-color: #efc4c4; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin: 14px 0;
+    }
+    .stat {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      text-align: center;
+    }
+    .stat b { display: block; font-size: 1.4rem; color: var(--accent); }
+    .stat span { font-size: 0.8rem; color: var(--muted); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+      margin: 10px 0 4px;
+    }
+    th, td {
+      border: 1px solid var(--line);
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: var(--bg); font-weight: 600; }
+    tr.ok td:last-child { color: var(--ok); }
+    tr.warn td:last-child { color: var(--warn); }
+    tr.bad td:last-child { color: var(--bad); }
+    code, .mono {
+      font-family: var(--mono);
+      font-size: 0.88em;
+      background: var(--bg);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    ol.flow { padding-left: 1.2rem; }
+    ol.flow li { margin: 4px 0; }
+    .grid2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .card {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .card h4 { margin: 0 0 6px; font-size: 0.95rem; }
+    footer {
+      margin-top: 28px;
+      color: var(--muted);
+      font-size: 0.85rem;
+      text-align: center;
+    }
+    .actions { margin-top: 12px; }
+    .actions button {
+      background: var(--accent);
+      color: #fff;
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 14px;
+      cursor: pointer;
+      font: inherit;
+    }
+    @media (max-width: 720px) {
+      .stats, .grid2 { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 480px) {
+      .stats, .grid2 { grid-template-columns: 1fr; }
+    }
+    @media print {
+      body { background: #fff; }
+      .wrap { max-width: none; padding: 0; }
+      header, section, nav.toc { border: 1px solid #ccc; break-inside: avoid; }
+      .actions, nav.toc { display: none; }
+      a { color: inherit; text-decoration: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Fast Mail ERP — Análise do legado web</h1>
+      <p class="meta">
+        Revisão técnica para compartilhamento interno · gerado em <strong>01/12/2026</strong> ·
+        baseado no commit <code>3dbf501</code> (<em>Implementa melhorias operacionais e do dashboard</em>) ·
+        branch <code>main</code> alinhada com <code>origin/main</code>
+      </p>
+      <div class="pills">
+        <span class="pill">Flask 3 + SQLAlchemy 2</span>
+        <span class="pill">Domínio A.R. / encomendas</span>
+        <span class="pill">SQLite → Postgres</span>
+        <span class="pill">13 testes unittest</span>
+        <span class="pill">Autor do código: Derick Setubal</span>
+      </div>
+      <div class="actions">
+        <button type="button" onclick="window.print()">Imprimir / salvar PDF</button>
+      </div>
+    </header>
+
+    <nav class="toc">
+      <strong>Índice</strong>
+      <a href="#veredito">Veredito</a>
+      <a href="#pull">Atualização recente</a>
+      <a href="#prd">PRD</a>
+      <a href="#requisitos">Requisitos</a>
+      <a href="#testes">Testes</a>
+      <a href="#seguranca">Segurança</a>
+      <a href="#bom">O que está bom</a>
+      <a href="#proximos">Próximos passos</a>
+    </nav>
+
+    <section id="veredito">
+      <h2>1. Veredito rápido</h2>
+      <div class="callout info">
+        Reescrita autodidática do ERP logístico Fast Mail: núcleo = <strong>Entrega (A.R.)</strong>
+        com ciclo <strong>Cadastro → Coleta → Lista → Liberação → Baixa</strong>.
+        Arquitetura limpa para Flask monolítico. Bom para demo e piloto interno.
+        <strong>Ainda não pronto para internet pública</strong> sem hardening (segredos, CSRF, RBAC fino, debug).
+      </div>
+      <div class="stats">
+        <div class="stat"><b>7</b><span>blueprints HTTP</span></div>
+        <div class="stat"><b>~5.5k+</b><span>LOC Python núcleo</span></div>
+        <div class="stat"><b>13</b><span>casos de teste</span></div>
+        <div class="stat"><b>3</b><span>achados críticos de segurança</span></div>
+      </div>
+      <div class="callout warn">
+        <strong>Atenção de repo:</strong> a pasta <code>vida/</code> (assistente pessoal RAG/LLM)
+        aparece como não rastreada / outro produto no working tree. Não faz parte do Fast Mail —
+        risco de misturar deploys se for commitada sem querer.
+      </div>
+    </section>
+
+    <section id="pull">
+      <h2>2. O que mudou no pull recente (<code>3dbf501</code>)</h2>
+      <p class="muted">Diff: +945 / −252 em 19 arquivos · co-authored com Copilot.</p>
+      <table>
+        <thead>
+          <tr><th>Área</th><th>Mudança</th><th>Impacto na análise</th></tr>
+        </thead>
+        <tbody>
+          <tr class="ok">
+            <td>Dashboard</td>
+            <td>KPIs por mês de vencimento (<code>data_vencimento</code> entrega/edição), filtro de produtos VCT / cliente Vila Rica, barras por cliente (entregas e pendências)</td>
+            <td>Produto mais “operacional por ciclo”; 3 testes novos de dashboard</td>
+          </tr>
+          <tr class="ok">
+            <td>Listas</td>
+            <td><code>POST /operacao/listas/&lt;id&gt;/trocar-motorista</code> — troca entregador + propaga para itens + <code>AuditLog</code></td>
+            <td>Novo RF operacional; coberto no teste de operação</td>
+          </tr>
+          <tr class="ok">
+            <td>Impressão</td>
+            <td><code>GET .../listas/&lt;id&gt;?print=1</code> com modos <code>resumo</code>, <code>resumo_detalhe</code>, <code>detalhe</code>, <code>romaneio</code> · template <code>lista_impressao.html</code></td>
+            <td>Paridade com uso de chão / motorista; smoke no teste</td>
+          </tr>
+          <tr class="warn">
+            <td>Consulta</td>
+            <td>Filtros de escopo (ativas/histórico), cliente, status e datas <strong>removidos</strong>; busca prioriza código de barras</td>
+            <td>Possível regressão de UX vs versão anterior — validar com operação</td>
+          </tr>
+          <tr class="ok">
+            <td>Testes</td>
+            <td>Arquivo foi de ~676 para ~900 linhas; 10 → <strong>13</strong> cases</td>
+            <td>Dashboard melhor coberto; gaps de segurança/AuthZ continuam</td>
+          </tr>
+          <tr>
+            <td>Modelo</td>
+            <td><code>data_vencimento</code> em edição/entrega (uso no dashboard)</td>
+            <td>Campo de negócio alinhado a ciclo de produto</td>
+          </tr>
+        </tbody>
+      </table>
+      <h3>Fluxo operacional (inalterado no núcleo)</h3>
+      <ol class="flow">
+        <li><code>CADASTRADA</code> / <code>PRE_NOTA</code></li>
+        <li>Bip coleta → <code>COLETADA</code></li>
+        <li>Inclusão em lista (tipo define status: <code>EM_ROTA</code>, <code>POSTADA</code>, …)</li>
+        <li>Liberar lista → <code>LIBERADA</code></li>
+        <li>Bip baixa → <code>ENTREGUE</code> ★ ou <code>DEVOLVIDA</code> ★</li>
+      </ol>
+    </section>
+
+    <section id="prd">
+      <h2>3. PRD (Product Requirements Document)</h2>
+      <div class="grid2">
+        <div class="card">
+          <h4>Problema</h4>
+          <p>Operação de A.R./encomendas no legado desktop é difícil de treinar e frágil para bipagem.
+            Equipe precisa de web autodidática: cadastro → coleta → lista → baixa, com cobertura CEP e relatórios.</p>
+        </div>
+        <div class="card">
+          <h4>Usuários (perfis seed)</h4>
+          <ul>
+            <li>Administrador</li>
+            <li>Operador Logístico</li>
+            <li>Conferente/Baixa</li>
+            <li>Atendimento SAC</li>
+            <li>Cliente Portal <span class="muted">(perfil existe; portal pouco materializado)</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>Objetivos</h3>
+      <ol>
+        <li>Substituir telas do legado desktop (<code>docs/telas_referencia/</code>) em web.</li>
+        <li>Operação por leitor de código de barras com feedback imediato (AJAX).</li>
+        <li>Enforce regras: baixa só com lista liberada, data válida, status final.</li>
+        <li>UX autodidática: guias, tooltips, empty states, auditoria.</li>
+        <li>Relatórios + etiquetas Code39 + export CSV/JSON.</li>
+        <li>Caminho prod: SQLite → Postgres via <code>DATABASE_URL</code>.</li>
+      </ol>
+
+      <h3>Escopo</h3>
+      <table>
+        <thead><tr><th>In scope (implementado)</th><th>Out / frágil</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>CRUD mestres + hierarquia Cliente → Produto → Edição → Faixa</td>
+            <td>Portal cliente completo</td>
+          </tr>
+          <tr>
+            <td>Coleta, listas (8 tipos), listas automáticas, baixa, lotes, troca de motorista, impressão de lista</td>
+            <td>Migrations Alembic</td>
+          </tr>
+          <tr>
+            <td>Consulta + timeline + digitalização AR</td>
+            <td>Filas / jobs background</td>
+          </tr>
+          <tr>
+            <td>Performance / movimentos / SAC / etiquetas</td>
+            <td>CSRF + rate limit + cookies Secure/SameSite</td>
+          </tr>
+          <tr>
+            <td>Perfis seed + login + AuditLog</td>
+            <td>RBAC por permissão de módulo (campo existe, pouco usado)</td>
+          </tr>
+          <tr>
+            <td>Cobertura CEP local + ViaCEP / BrasilAPI</td>
+            <td>App mobile nativo</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Regras de negócio críticas (Must)</h3>
+      <table>
+        <thead><tr><th>ID</th><th>Regra</th><th>Onde</th></tr></thead>
+        <tbody>
+          <tr><td>RN-01</td><td><code>codigo_barras</code> único; auto <code>FM&#123;yymmdd&#125;&#123;seq&#125;</code> se vazio</td><td>cadastro A.R.</td></tr>
+          <tr><td>RN-02</td><td>Coleta bloqueia finalizada e recoleta no mesmo dia</td><td>operacao/coleta</td></tr>
+          <tr><td>RN-03</td><td>Item só entra em lista <code>ABERTA</code>; sem duplicata</td><td>operacao/listas</td></tr>
+          <tr><td>RN-04</td><td>Tipo de lista mapeia status (<code>EM_ROTA</code>, <code>POSTADA</code>, …)</td><td><code>STATUS_LISTA_MAP</code></td></tr>
+          <tr><td>RN-05</td><td>Baixa exige lista <code>LIBERADA</code>/<code>FECHADA</code> + data ≥ cadastro</td><td>operacao/baixa</td></tr>
+          <tr><td>RN-06</td><td>Baixa só <code>ENTREGUE</code> ou <code>DEVOLVIDA</code>; lote FAST* BAIXA</td><td>operacao/baixa</td></tr>
+          <tr><td>RN-07</td><td>Cancelar com motivo; excluir definitivo só Admin</td><td>consulta</td></tr>
+          <tr><td>RN-08</td><td>Cobertura CEP: histórico → APIs → faixa_cep_itens</td><td><code>coverage.py</code></td></tr>
+          <tr><td>RN-09</td><td>Troca de motorista propaga entregador/distribuidor nos itens da lista</td><td>operacao (novo)</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="requisitos">
+      <h2>4. Levantamento de requisitos (MoSCoW)</h2>
+      <table>
+        <thead><tr><th>ID</th><th>Requisito</th><th>MoSCoW</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr class="warn"><td>RF-01</td><td>Autenticar usuário e manter sessão</td><td>Must</td><td>Parcial</td></tr>
+          <tr class="warn"><td>RF-02</td><td>Trocar escopo de distribuidor ativo</td><td>Should</td><td>Parcial (sem vínculo user↔dist)</td></tr>
+          <tr class="ok"><td>RF-03</td><td>CRUD clientes/produtos/edições/destinatários</td><td>Must</td><td>OK</td></tr>
+          <tr class="ok"><td>RF-04</td><td>CRUD distribuidores/entregadores/faixas CEP</td><td>Must</td><td>OK</td></tr>
+          <tr class="ok"><td>RF-05</td><td>Cadastro A.R. completo / só código / insumos</td><td>Must</td><td>OK</td></tr>
+          <tr class="ok"><td>RF-06</td><td>Coleta individual por bip (AJAX)</td><td>Must</td><td>OK</td></tr>
+          <tr class="ok"><td>RF-07</td><td>Listas multi-tipo + liberar + leitura + trocar motorista + impressão</td><td>Must</td><td>OK</td></tr>
+          <tr class="ok"><td>RF-08</td><td>Listas automáticas por roteiro/produto</td><td>Should</td><td>OK</td></tr>
+          <tr class="ok"><td>RF-09</td><td>Baixa por leitura com validação de regras</td><td>Must</td><td>OK + testado</td></tr>
+          <tr class="ok"><td>RF-10</td><td>Dashboard por vencimento/mês e produto</td><td>Should</td><td>OK + testado (novo)</td></tr>
+          <tr class="ok"><td>RF-11</td><td>Lotes / prestação / postagem AR</td><td>Should</td><td>OK (POST lotes pouco testado)</td></tr>
+          <tr class="ok"><td>RF-12</td><td>Consulta + timeline + cancelar/arquivar</td><td>Must</td><td>OK (filtros simplificados no pull)</td></tr>
+          <tr class="warn"><td>RF-13</td><td>Digitalização AR (UI + API key)</td><td>Should</td><td>OK (default de chave fraco)</td></tr>
+          <tr class="ok"><td>RF-14</td><td>Relatórios + etiquetas Code39</td><td>Must</td><td>OK (smoke)</td></tr>
+          <tr class="ok"><td>RF-15</td><td>SAC ocorrências</td><td>Should</td><td>OK</td></tr>
+          <tr class="warn"><td>RF-16</td><td>Gestão usuários/perfis/auditoria</td><td>Must</td><td>Parcial (RBAC fino fraco)</td></tr>
+          <tr class="warn"><td>RF-17</td><td>Backup export JSON</td><td>Could</td><td>OK (sem role)</td></tr>
+          <tr class="bad"><td>RNF-01</td><td>CSRF em todos os POSTs</td><td>Must</td><td>Falta</td></tr>
+          <tr class="bad"><td>RNF-02</td><td>Segredos só via env em produção</td><td>Must</td><td>Falta</td></tr>
+          <tr><td>RNF-03</td><td>Migrations versionadas (Alembic)</td><td>Should</td><td>Falta</td></tr>
+          <tr><td>RNF-04</td><td>Pin de dependências / lockfile</td><td>Should</td><td>Falta</td></tr>
+          <tr class="bad"><td>RNF-05</td><td><code>debug=False</code> + WSGI em produção</td><td>Must</td><td>Falta no entrypoint</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="testes">
+      <h2>5. Testes — cobertura e gaps</h2>
+      <p>Arquivo único: <code>tests/test_fastmail.py</code> (~900 linhas, <strong>13</strong> cases, <code>unittest</code> + <code>test_client</code> + SQLite memória + seed).</p>
+      <div class="stats">
+        <div class="stat"><b>13</b><span>casos existentes</span></div>
+        <div class="stat"><b>Alta</b><span>regras baixa/lista/dashboard</span></div>
+        <div class="stat"><b>Baixa</b><span>AuthZ / segurança</span></div>
+        <div class="stat"><b>0</b><span>mocks de rede</span></div>
+      </div>
+
+      <h3>Já cobre bem</h3>
+      <ul>
+        <li>Login + dashboard (incl. filtros de vencimento / Vila Rica / mês corrente)</li>
+        <li>Barcode parser/SVG + CEP coverage</li>
+        <li>CRUD cliente + cadastro A.R. (3 modos) + APIs auxiliares</li>
+        <li>Coleta → lista → liberar → regras de baixa → bip OK</li>
+        <li>Impressão de lista + troca de motorista</li>
+        <li>Cancelamento auditado + estorno + API digitalização</li>
+        <li>Smoke relatórios 200 + restrição <code>/seguranca</code> (admin vs operador)</li>
+      </ul>
+
+      <h3>Gaps prioritários</h3>
+      <table>
+        <thead><tr><th>Pri</th><th>Gap</th><th>Por quê</th></tr></thead>
+        <tbody>
+          <tr class="bad"><td>P0</td><td>Login falho / usuário inativo / open redirect <code>?next=</code></td><td>AuthN explorável</td></tr>
+          <tr class="bad"><td>P0</td><td>API digitalização com chave inválida / sem chave</td><td>Endpoint semi-aberto</td></tr>
+          <tr class="bad"><td>P0</td><td>CSRF / mutações cross-site (quando CSRF existir)</td><td>Regressão de hardening</td></tr>
+          <tr class="warn"><td>P1</td><td>RBAC: SAC/Conferente não muta cadastro/baixa indevida</td><td>Roles seed pouco enforced</td></tr>
+          <tr class="warn"><td>P1</td><td>Troca de escopo: user sem vínculo no distribuidor</td><td>Vazamento de escopo</td></tr>
+          <tr class="warn"><td>P1</td><td><code>backup-exportar</code> negado a não-admin</td><td>Dados sensíveis</td></tr>
+          <tr><td>P2</td><td>POST lotes (criar/processar/fechar) + update PC</td><td>Caminho financeiro</td></tr>
+          <tr><td>P2</td><td>Exclusões CRUD + etapas ciclo + itens faixa CEP</td><td>Integridade</td></tr>
+          <tr><td>P2</td><td>Regressão dos filtros removidos da consulta</td><td>Pull recente</td></tr>
+          <tr><td>P3</td><td>Unitário <code>reports.py</code> + <code>parse_*</code> audit</td><td>Refatoração segura</td></tr>
+        </tbody>
+      </table>
+      <div class="callout info">
+        Qualidade: asserts fortes nas regras de baixa/lista/dashboard; resto ainda muito
+        “status 200 / string no HTML”. Sem coverage report. Sem mocks de ViaCEP.
+      </div>
+    </section>
+
+    <section id="seguranca">
+      <h2>6. Pontos de segurança</h2>
+      <p class="muted">Pull recente não alterou o quadro crítico de segurança — achados abaixo seguem válidos.</p>
+      <table>
+        <thead><tr><th>Sev</th><th>Achado</th><th>Onde</th><th>Fix sugerido</th></tr></thead>
+        <tbody>
+          <tr class="bad"><td>Crit</td><td><code>SECRET_KEY</code> e <code>DIGITALIZACAO_API_KEY</code> com default fraco</td><td><code>config.py</code></td><td>Falhar boot se env ausente em prod</td></tr>
+          <tr class="bad"><td>Crit</td><td><code>debug=True</code> no entrypoint</td><td><code>app.py</code></td><td>Só <code>FLASK_DEBUG</code>; gunicorn/waitress</td></tr>
+          <tr class="bad"><td>Crit</td><td>Admin seed senha <code>fastmail123</code> (README)</td><td><code>seed.py</code></td><td>Forçar troca no 1º login</td></tr>
+          <tr class="warn"><td>High</td><td>Zero CSRF em POSTs</td><td>app inteira</td><td>Flask-WTF <code>CSRFProtect</code></td></tr>
+          <tr class="warn"><td>High</td><td>Open redirect em login <code>?next=</code></td><td><code>auth.py</code></td><td>Só path relativo same-origin</td></tr>
+          <tr class="warn"><td>High</td><td>API digitalização: chave fraca, sem rate/size limit</td><td><code>consulta.py</code></td><td>Env forte + <code>MAX_CONTENT_LENGTH</code></td></tr>
+          <tr class="warn"><td>High</td><td>Backup JSON para qualquer logado</td><td><code>main.py</code></td><td><code>role_required</code> Admin</td></tr>
+          <tr class="warn"><td>High</td><td>RBAC fino quase só em <code>/seguranca</code></td><td>blueprints</td><td>Enforce perfil/módulo nas mutações</td></tr>
+          <tr><td>Med</td><td><code>innerHTML</code> com message/código/destinatário</td><td>coleta/baixa/listas</td><td><code>textContent</code> / escape</td></tr>
+          <tr><td>Med</td><td><code>switch_scope</code> sem checar vínculo user↔dist</td><td><code>auth.py</code></td><td>Whitelist por usuário</td></tr>
+          <tr><td>Med</td><td>Cookies sem Secure/SameSite explícitos</td><td>config</td><td><code>SESSION_COOKIE_*</code></td></tr>
+          <tr><td>Med</td><td>Upload sem magic-bytes / limite tamanho</td><td><code>consulta.py</code></td><td>Validar + quota</td></tr>
+          <tr><td>Med</td><td>Path join download sem assert under <code>instance</code></td><td><code>consulta.py</code></td><td><code>resolve</code> + <code>relative_to</code></td></tr>
+          <tr><td>Med</td><td>Senha min 6; sem rate limit login</td><td>auth/segurança</td><td>Política + throttle</td></tr>
+          <tr><td>Low</td><td>Deps com floor only (sem pin)</td><td><code>requirements.txt</code></td><td>Lockfile + audit</td></tr>
+        </tbody>
+      </table>
+      <div class="callout ok">
+        <strong>Pontos positivos:</strong> hash Werkzeug, <code>login_required</code> amplo, ORM (baixo SQLi),
+        Jinja autoescape, SSRF de CEP limitado a 8 dígitos em URLs fixas, sem CORS permissivo,
+        <code>secure_filename</code> + UUID em uploads, troca de motorista auditada.
+      </div>
+      <h3>Ordem de remediação</h3>
+      <ol>
+        <li>Segredos + debug + senha seed</li>
+        <li>CSRF + open redirect</li>
+        <li>RBAC + backup</li>
+        <li>XSS no JS + limites de upload</li>
+      </ol>
+    </section>
+
+    <section id="bom">
+      <h2>7. O que está bom</h2>
+      <div class="grid2">
+        <div class="card">
+          <h4>Domínio modelado de verdade</h4>
+          <p>Entrega = A.R. com status canônicos, eventos, listas tipadas, lotes, prestação, digitalização.
+            Regras de baixa explícitas e testadas — o coração do legado está preservado.</p>
+        </div>
+        <div class="card">
+          <h4>Arquitetura Flask legível</h4>
+          <p>App factory, 7 blueprints, services (audit/barcode/coverage/reports), extensions separadas,
+            TestConfig in-memory. Fácil onboarding.</p>
+        </div>
+        <div class="card">
+          <h4>UX autodidática</h4>
+          <p>Macros <code>guide_card</code> / <code>help_tip</code> / <code>empty_state</code>; foco no leitor;
+            screenshots do legado em <code>docs/telas_referencia/</code>.</p>
+        </div>
+        <div class="card">
+          <h4>Operação bip-first</h4>
+          <p>Coleta/lista/baixa via AJAX; agora também impressão de romaneio e troca de motorista —
+            fluxo real de chão de galpão.</p>
+        </div>
+        <div class="card">
+          <h4>Dashboard com sentido de negócio</h4>
+          <p>Vencimento do mês + produtos VCT/Vila Rica + barras por cliente — menos “KPI genérico”,
+            mais visão de ciclo.</p>
+        </div>
+        <div class="card">
+          <h4>Caminho prod pensado</h4>
+          <p><code>DATABASE_URL</code> normaliza postgres → psycopg; <code>pool_pre_ping</code>; CLI <code>init-db</code>;
+            seed admin/demo separado por flag.</p>
+        </div>
+      </div>
+      <h3>Riscos de produto (não só código)</h3>
+      <ul>
+        <li>Campo <code>Perfil.permissoes</code> existe, mas enforcement é por nome de perfil em pontos soltos.</li>
+        <li>Cliente Portal seedado sem superfície real de portal.</li>
+        <li><code>db.create_all()</code> sem migrations — mudança de schema em prod dói.</li>
+        <li>Simplificação dos filtros da consulta no último commit pode atrapalhar quem usava histórico/status/datas.</li>
+        <li>Pasta <code>vida/</code> no working tree — manter fora do Fast Mail.</li>
+      </ul>
+    </section>
+
+    <section id="proximos">
+      <h2>8. Próximos passos sugeridos</h2>
+      <ol>
+        <li><strong>Sprint hardening P0</strong> — segredos, debug, senha seed, CSRF, open redirect.</li>
+        <li><strong>Suite AuthZ negativa</strong> — um teste por perfil (SAC/Conferente/Operador) nas mutações críticas.</li>
+        <li><strong>Validar com operação</strong> se a consulta sem filtros avançados está OK ou se deve voltar escopo/histórico.</li>
+        <li><strong>Alembic</strong> antes de evoluir mais o schema (<code>data_vencimento</code> já é sinal).</li>
+        <li><strong>Separar <code>vida/</code></strong> deste repositório.</li>
+      </ol>
+      <div class="callout info">
+        Domínio operacional já carrega o valor do produto. O gap principal agora é
+        <strong>produção segura</strong>, não falta de telas.
+      </div>
+    </section>
+
+    <footer>
+      Documento gerado a partir de revisão do código em
+      <code>/sistERP_FastMail</code> · commit <code>3dbf501</code> · 01/12/2026 ·
+      arquivo: <code>docs/analise-legado-fastmail.html</code> ·
+      abra no navegador ou use “Imprimir / salvar PDF” acima.
+    </footer>
+  </div>
+</body>
+</html>
