@@ -1,0 +1,739 @@
+{
+  "meta": {
+    "base": "http://127.0.0.1:5000",
+    "when": "2026-12-01 14:27:46",
+    "commit_hint": "3dbf501+"
+  },
+  "suites": {
+    "sistema": [
+      {
+        "name": "App responde /auth/login",
+        "ok": true,
+        "detail": "HTTP 200",
+        "ms": 6.841314025223255
+      },
+      {
+        "name": "Login admin",
+        "ok": true,
+        "detail": "HTTP 200 final=http://127.0.0.1:5000/",
+        "ms": 110.48719100654125
+      },
+      {
+        "name": "Dashboard autenticado",
+        "ok": true,
+        "detail": "HTTP 200",
+        "ms": 10.86159294936806
+      },
+      {
+        "name": "Seed entregadores",
+        "ok": true,
+        "detail": "lista entregadores",
+        "ms": 4.966142005287111
+      },
+      {
+        "name": "Módulo operação listas",
+        "ok": true,
+        "detail": "HTTP 200",
+        "ms": 7.960032089613378
+      },
+      {
+        "name": "Módulo consulta",
+        "ok": true,
+        "detail": "HTTP 200",
+        "ms": 26.491118012927473
+      },
+      {
+        "name": "Módulo relatórios",
+        "ok": true,
+        "detail": "HTTP 200",
+        "ms": 4.197117988951504
+      },
+      {
+        "name": "Módulo SAC",
+        "ok": true,
+        "detail": "HTTP 200",
+        "ms": 5.605889018625021
+      },
+      {
+        "name": "Módulo segurança (admin)",
+        "ok": true,
+        "detail": "HTTP 200",
+        "ms": 6.437210948206484
+      },
+      {
+        "name": "Backup JSON exportável",
+        "ok": true,
+        "detail": "ctype/body HTTP 200",
+        "ms": 9.504994028247893
+      },
+      {
+        "name": "Static CSS",
+        "ok": true,
+        "detail": "HTTP 200",
+        "ms": 2.420003991574049
+      },
+      {
+        "name": "404 custom",
+        "ok": true,
+        "detail": "HTTP 404",
+        "ms": 4.565462004393339
+      }
+    ],
+    "alfa": [
+      {
+        "name": "A1 Cadastro A.R.",
+        "ok": true,
+        "detail": "ALFA2612016067 HTTP 200",
+        "ms": 22.026089020073414
+      },
+      {
+        "name": "A2 Consulta por código barras",
+        "ok": true,
+        "detail": "HTTP 200",
+        "ms": 5.293488036841154
+      },
+      {
+        "name": "A3 Coleta bip",
+        "ok": true,
+        "detail": "{'entrega': {'cliente': '-', 'codigo_barras': 'ALFA2612016067', 'codigo_entrega': '100013', 'destinatario': 'Alfa Destinatario', 'id': 13, 'roteiro': 'FSA-01', 'status_label': 'Coletada'}, 'message': 'Coleta registrada: ALFA2612016067', 'ok': True, 'stats': {'aguardando_coleta': 2, 'coletadas_hoje': 3, 'em_rota': 2}}",
+        "ms": 10.935206082649529
+      },
+      {
+        "name": "A4 Recoleta mesmo dia bloqueada",
+        "ok": true,
+        "detail": "{'message': 'Entrega ALFA2612016067 já foi coletada hoje (01/12/2026).', 'ok': False}",
+        "ms": 3.1938470201566815
+      },
+      {
+        "name": "A5 Baixa sem lista bloqueada",
+        "ok": true,
+        "detail": "{'atualizadas': [], 'baixadas': 0, 'erros': [{'codigo': 'ALFA2612016067', 'motivo': 'A.R não saiu em nenhuma lista. Inclua o A.R em uma Lista de Entregues e libere-a antes de dar baixa.'}], 'lote_itens': {'2': 3, '3': 0}, 'nao_encontradas': [], 'ok': False, 'status': 'Entregue'}",
+        "ms": 9.71563602797687
+      },
+      {
+        "name": "A6 Criar lista entrega",
+        "ok": true,
+        "detail": "lid=5",
+        "ms": 16.4410819998011
+      },
+      {
+        "name": "A7 Incluir A.R. na lista",
+        "ok": true,
+        "detail": "{'added': [{'codigo_barras': 'ALFA2612016067', 'codigo_postagem_ar': 'ALFA2612016067', 'destinatario': 'Alfa Destinatario', 'entrega_id': 13, 'hora': '14:27:47', 'item_id': 5, 'status_label': 'Em Rota'}], 'errors': [], 'ok': True, 'total_documentos': 1}",
+        "ms": 11.326177977025509
+      },
+      {
+        "name": "A8 Duplicata na lista bloqueada",
+        "ok": true,
+        "detail": "{'added': [], 'errors': [{'codigo': 'ALFA2612016067', 'motivo': 'A.R ALFA2612016067 já está incluído nesta lista.'}], 'ok': False, 'total_documentos': 1}",
+        "ms": 5.701501970179379
+      },
+      {
+        "name": "A9 Liberar lista",
+        "ok": true,
+        "detail": "HTTP 200",
+        "ms": 16.526498016901314
+      },
+      {
+        "name": "A10 Baixa data anterior bloqueada",
+        "ok": true,
+        "detail": "{'atualizadas': [], 'baixadas': 0, 'erros': [{'codigo': 'ALFA2612016067', 'motivo': 'Data da baixa (28/11/2026) não pode ser anterior à data de cadastro (01/12/2026).'}], 'lote_itens': {'2': 3, '3': 0}, 'nao_encontradas': [], 'ok': False, 'status': 'Entregue'}",
+        "ms": 9.75642295088619
+      },
+      {
+        "name": "A11 Baixa ENTREGUE OK",
+        "ok": true,
+        "detail": "{'atualizadas': [{'codigo_barras': 'ALFA2612016067', 'entrega_id': 13, 'status_label': 'Entregue'}], 'baixadas': 1, 'erros': [], 'lote_itens': {'2': 3, '3': 0}, 'nao_encontradas': [], 'ok': True, 'status': 'Entregue'}",
+        "ms": 12.028362951241434
+      },
+      {
+        "name": "A12 Impressão lista",
+        "ok": true,
+        "detail": "HTTP 200",
+        "ms": 4.374027019366622
+      },
+      {
+        "name": "A13 Trocar motorista",
+        "ok": true,
+        "detail": "HTTP 200",
+        "ms": 18.160506966523826
+      },
+      {
+        "name": "A14 API CEP",
+        "ok": true,
+        "detail": "{'bairro': 'Centro', 'cep': '44001-120', 'cidade': 'Feira de Santana', 'distribuidor': 'Fast Mail', 'endereco': 'Av. Getúlio Vargas', 'estado': 'BA', 'faixa_nome': 'PADRAO', 'found': True, 'prazo_dias': 2, 'regiao': 'Nordeste', 'roteiro': 'FSA-01'}",
+        "ms": 6.730754976160824
+      },
+      {
+        "name": "A15 SAC POST responde",
+        "ok": true,
+        "detail": "HTTP 200",
+        "ms": 7.524711079895496
+      },
+      {
+        "name": "A16 Relatório performance",
+        "ok": true,
+        "detail": "HTTP 200",
+        "ms": 8.204686921089888
+      },
+      {
+        "name": "A16 Relatório movimentos",
+        "ok": true,
+        "detail": "HTTP 200",
+        "ms": 7.855829084292054
+      },
+      {
+        "name": "A16 Relatório etiquetas",
+        "ok": true,
+        "detail": "HTTP 200",
+        "ms": 7.383772055618465
+      }
+    ],
+    "beta": [
+      {
+        "name": "B-login Administrador",
+        "ok": true,
+        "detail": "user=ANA.SETUBAL",
+        "ms": 103.91874797642231
+      },
+      {
+        "name": "B-Administrador /",
+        "ok": true,
+        "detail": "HTTP 200 esperado 200",
+        "ms": 9.035729919560254
+      },
+      {
+        "name": "B-Administrador /operacao/coleta",
+        "ok": true,
+        "detail": "HTTP 200 esperado 200",
+        "ms": 8.205735008232296
+      },
+      {
+        "name": "B-Administrador /operacao/baixa",
+        "ok": true,
+        "detail": "HTTP 200 esperado 200",
+        "ms": 8.648250019177794
+      },
+      {
+        "name": "B-Administrador /cadastro/clientes",
+        "ok": true,
+        "detail": "HTTP 200 esperado 200",
+        "ms": 5.58821891900152
+      },
+      {
+        "name": "B-Administrador /seguranca/usuarios",
+        "ok": true,
+        "detail": "HTTP 200 esperado 200",
+        "ms": 5.594294983893633
+      },
+      {
+        "name": "B-Administrador /backup-exportar",
+        "ok": true,
+        "detail": "HTTP 200 esperado 200",
+        "ms": 8.396541001275182
+      },
+      {
+        "name": "B-login Operador Logístico",
+        "ok": true,
+        "detail": "user=OPERADOR.FSA",
+        "ms": 106.74774297513068
+      },
+      {
+        "name": "B-Operador Logístico /",
+        "ok": true,
+        "detail": "HTTP 200 esperado 200",
+        "ms": 10.075807920657098
+      },
+      {
+        "name": "B-Operador Logístico /operacao/coleta",
+        "ok": true,
+        "detail": "HTTP 200 esperado 200",
+        "ms": 7.592946058139205
+      },
+      {
+        "name": "B-Operador Logístico /operacao/baixa",
+        "ok": true,
+        "detail": "HTTP 200 esperado 200",
+        "ms": 8.736878982745111
+      },
+      {
+        "name": "B-Operador Logístico /cadastro/clientes",
+        "ok": true,
+        "detail": "HTTP 200 esperado 200",
+        "ms": 5.025228019803762
+      },
+      {
+        "name": "B-Operador Logístico /seguranca/usuarios",
+        "ok": true,
+        "detail": "HTTP 403 esperado 403",
+        "ms": 4.4956200290471315
+      },
+      {
+        "name": "B-Operador Logístico NEGAR backup",
+        "ok": false,
+        "detail": "recebeu HTTP 200 (deveria 403)",
+        "ms": 9.134975029155612
+      },
+      {
+        "name": "B-login Atendimento SAC",
+        "ok": true,
+        "detail": "user=SAC.FASTMAIL",
+        "ms": 106.31814901717007
+      },
+      {
+        "name": "B-Atendimento SAC /",
+        "ok": true,
+        "detail": "HTTP 200 esperado 200",
+        "ms": 8.065702975727618
+      },
+      {
+        "name": "B-Atendimento SAC /sac",
+        "ok": true,
+        "detail": "HTTP 200 esperado 200",
+        "ms": 5.623837932944298
+      },
+      {
+        "name": "B-Atendimento SAC NEGAR /operacao/coleta",
+        "ok": false,
+        "detail": "recebeu HTTP 200 (RBAC fraco)",
+        "ms": 6.307374918833375
+      },
+      {
+        "name": "B-Atendimento SAC /seguranca/usuarios",
+        "ok": true,
+        "detail": "HTTP 403 esperado 403",
+        "ms": 4.211714956909418
+      },
+      {
+        "name": "B-Atendimento SAC NEGAR /cadastro/clientes",
+        "ok": false,
+        "detail": "recebeu HTTP 200 (RBAC fraco)",
+        "ms": 5.933515029028058
+      },
+      {
+        "name": "B-operador cadastra A.R.",
+        "ok": true,
+        "detail": "BETA2612016067",
+        "ms": 20.361279021017253
+      },
+      {
+        "name": "B-operador coleta",
+        "ok": true,
+        "detail": "{'entrega': {'cliente': '-', 'codigo_barras': 'BETA2612016067', 'codigo_entrega': '100014', 'destinatario': 'Beta Dest', 'id': 14, 'roteiro': 'FSA-01', 'status_label': 'Coletada'}, 'message': 'Coleta registrada: BETA2612016067', 'ok': True, 'stats': {'aguardando_coleta': 2, 'coletadas_hoje': 4, 'em_rota': 2}}",
+        "ms": 10.679097031243145
+      },
+      {
+        "name": "B-operador lê na lista",
+        "ok": true,
+        "detail": "lid=6 {'added': [{'codigo_barras': 'BETA2612016067', 'codigo_postagem_ar': 'BETA2612016067', 'destinatario': 'Beta Dest', 'entrega_id': 14, 'hora': '14:27:47', 'item_id': 6, 'status_label': 'Em Rota'}], 'errors': [], 'ok': True, 'total_documentos': 1}",
+        "ms": 11.670356965623796
+      }
+    ],
+    "seguranca": [
+      {
+        "name": "S1 Anônimo redirecionado do /",
+        "ok": true,
+        "detail": "final=http://127.0.0.1:5000/auth/login?next=%2F HTTP 200",
+        "ms": 5.817438010126352
+      },
+      {
+        "name": "S2 Anônimo bloqueado em cadastro",
+        "ok": true,
+        "detail": "HTTP 200 http://127.0.0.1:5000/auth/login?next=%2Fcadastro%2Fclientes",
+        "ms": 5.702689057216048
+      },
+      {
+        "name": "S3 Open redirect bloqueado",
+        "ok": false,
+        "detail": "final=http://127.0.0.1:5000/auth/login?next=https://evil.example/",
+        "ms": 136.97013701312244
+      },
+      {
+        "name": "S4 Sem Werkzeug console aberto anon",
+        "ok": false,
+        "detail": "HTTP 200",
+        "ms": 3.092715982347727
+      },
+      {
+        "name": "S5 API digitalização sem auth rejeita",
+        "ok": true,
+        "detail": "HTTP 400 {'error': 'Informe codigo / codigo_barras / codigo_entrega / chave.', 'ok': False}",
+        "ms": 1.9400540040805936
+      },
+      {
+        "name": "S6 API key default NÃO deve autenticar em prod",
+        "ok": false,
+        "detail": "HTTP 400 (auth_passed=True) {\n  \"error\": \"Envie arquivo multipart ou imagem_base64 em JSON.\",\n  \"ok\": false\n}\n",
+        "ms": 3.6913970252498984
+      },
+      {
+        "name": "S7 Formulários com token CSRF",
+        "ok": false,
+        "detail": "csrf ausente no HTML",
+        "ms": 4.63181093800813
+      },
+      {
+        "name": "S8 Header content-security-policy",
+        "ok": false,
+        "detail": "ausente",
+        "ms": null
+      },
+      {
+        "name": "S8 Header x-frame-options",
+        "ok": false,
+        "detail": "ausente",
+        "ms": null
+      },
+      {
+        "name": "S8 Header x-content-type-options",
+        "ok": false,
+        "detail": "ausente",
+        "ms": null
+      },
+      {
+        "name": "S8 Header strict-transport-security",
+        "ok": false,
+        "detail": "ausente",
+        "ms": null
+      },
+      {
+        "name": "S8 Header referrer-policy",
+        "ok": false,
+        "detail": "ausente",
+        "ms": null
+      },
+      {
+        "name": "S9 Cookie Secure",
+        "ok": false,
+        "detail": "session=.eJwlTz1rxDAU-yuppxZSeLbzbL9s7dCtU8f2CM9fnCF3gdi55bj_XsMNQggJId3Fkleu51TF_HsXQ-sk6hFCqlWM4jNd3m_lGrdXfht4G764tuG",
+        "ms": null
+      },
+      {
+        "name": "S10 Cookie SameSite",
+        "ok": false,
+        "detail": "session=.eJwlTz1rxDAU-yuppxZSeLbzbL9s7dCtU8f2CM9fnCF3gdi55bj_XsMNQggJId3Fkleu51TF_HsXQ-sk6hFCqlWM4jNd3m_lGrdXfht4G764tuG",
+        "ms": null
+      },
+      {
+        "name": "S11 Rate limit login (8 tentativas)",
+        "ok": false,
+        "detail": "8 falhas aceitas em 0.73s sem bloqueio",
+        "ms": null
+      },
+      {
+        "name": "S12 Debugger PIN em runtime",
+        "ok": true,
+        "detail": "PIN presente nos logs do servidor (risco se exposto)",
+        "ms": null
+      }
+    ],
+    "conformidade": [
+      {
+        "name": "C1 Trilha de auditoria acessível",
+        "ok": true,
+        "detail": "HTTP 200",
+        "ms": 11.94294705055654
+      },
+      {
+        "name": "C2 Auditoria com registros",
+        "ok": true,
+        "detail": "tabela auditoria",
+        "ms": null
+      },
+      {
+        "name": "C3 Consulta rastreável por código",
+        "ok": true,
+        "detail": "ALFA2612016067",
+        "ms": null
+      },
+      {
+        "name": "C4 Timeline/detalhe da entrega",
+        "ok": true,
+        "detail": "id=13",
+        "ms": 7.108596968464553
+      },
+      {
+        "name": "C5 Tela alterar senha",
+        "ok": true,
+        "detail": "HTTP 200",
+        "ms": 6.4194019651040435
+      },
+      {
+        "name": "C6 Exportação de dados disponível",
+        "ok": true,
+        "detail": "backup JSON",
+        "ms": null
+      },
+      {
+        "name": "C7 Aviso de privacidade/LGPD no login",
+        "ok": false,
+        "detail": "não encontrado",
+        "ms": null
+      },
+      {
+        "name": "C8 Operador sem auditoria",
+        "ok": true,
+        "detail": "HTTP 403",
+        "ms": 4.409017041325569
+      },
+      {
+        "name": "C9 Timeout de sessão explícito",
+        "ok": false,
+        "detail": "PERMANENT_SESSION_LIFETIME não evidenciado",
+        "ms": null
+      }
+    ],
+    "desempenho": [
+      {
+        "name": "P GET /",
+        "ok": true,
+        "detail": "n=10 avg=8.4ms p50=8.4ms p95=8.8ms codes={200}",
+        "ms": 8.807137957774103
+      },
+      {
+        "name": "P GET /operacao/coleta",
+        "ok": true,
+        "detail": "n=10 avg=7.0ms p50=7.1ms p95=7.3ms codes={200}",
+        "ms": 7.346614962443709
+      },
+      {
+        "name": "P GET /operacao/baixa",
+        "ok": true,
+        "detail": "n=10 avg=8.5ms p50=8.2ms p95=9.9ms codes={200}",
+        "ms": 9.881298989057541
+      },
+      {
+        "name": "P GET /consulta/entregas",
+        "ok": true,
+        "detail": "n=10 avg=8.1ms p50=8.0ms p95=8.3ms codes={200}",
+        "ms": 8.303442038595676
+      },
+      {
+        "name": "P GET /relatorios/performance/situacao",
+        "ok": true,
+        "detail": "n=10 avg=11.0ms p50=8.2ms p95=11.3ms codes={200}",
+        "ms": 11.274285963736475
+      },
+      {
+        "name": "P GET /relatorios/movimentos/data",
+        "ok": true,
+        "detail": "n=10 avg=7.8ms p50=7.6ms p95=8.5ms codes={200}",
+        "ms": 8.517506998032331
+      },
+      {
+        "name": "P GET /cadastro/clientes",
+        "ok": true,
+        "detail": "n=10 avg=5.4ms p50=5.4ms p95=6.0ms codes={200}",
+        "ms": 5.95202308613807
+      },
+      {
+        "name": "P POST /operacao/coleta/bipar",
+        "ok": true,
+        "detail": "n=10 avg=3.3ms p50=3.2ms p95=3.5ms codes={409}",
+        "ms": 3.5401899367570877
+      },
+      {
+        "name": "P Concorrência 20 req / 10 workers no /",
+        "ok": true,
+        "detail": "wall=870ms avg=91.7ms max=195.0ms",
+        "ms": 869.9528559809551
+      },
+      {
+        "name": "P Login page anon",
+        "ok": true,
+        "detail": "p50=3.4ms p95=4.0ms",
+        "ms": 3.4465319477021694
+      }
+    ]
+  },
+  "scores": {
+    "sistema": 100,
+    "alfa": 100,
+    "beta": 87,
+    "seguranca": 25,
+    "conformidade": 78,
+    "desempenho": 100,
+    "geral": 80
+  },
+  "findings": [
+    {
+      "sev": "critical",
+      "area": "segurança",
+      "title": "DIGITALIZACAO_API_KEY default aceita",
+      "detail": "Chave fastmail-scan-key autenticou chamada anônima"
+    },
+    {
+      "sev": "critical",
+      "area": "segurança",
+      "title": "Debug mode ativo",
+      "detail": "Servidor rodando com debug=True / Debugger PIN exposto nos logs"
+    },
+    {
+      "sev": "critical",
+      "area": "segurança",
+      "title": "Werkzeug debugger /console acessível",
+      "detail": "GET /console retornou 200 com Console // Werkzeug Debugger (debug=True)"
+    },
+    {
+      "sev": "high",
+      "area": "beta/segurança",
+      "title": "Atendimento SAC acessa /cadastro/clientes",
+      "detail": "Perfil SAC não deveria operar coleta/cadastro"
+    },
+    {
+      "sev": "high",
+      "area": "beta/segurança",
+      "title": "Atendimento SAC acessa /operacao/coleta",
+      "detail": "Perfil SAC não deveria operar coleta/cadastro"
+    },
+    {
+      "sev": "high",
+      "area": "beta/segurança",
+      "title": "Operador Logístico exporta backup",
+      "detail": "Beta: perfil não-admin não deveria baixar JSON completo"
+    },
+    {
+      "sev": "high",
+      "area": "conformidade",
+      "title": "Export sem RBAC fino",
+      "detail": "Qualquer autenticado exporta base — risco LGPD/controle de acesso"
+    },
+    {
+      "sev": "high",
+      "area": "segurança",
+      "title": "CSRF ausente",
+      "detail": "Nenhum token csrf nos formulários"
+    },
+    {
+      "sev": "high",
+      "area": "segurança",
+      "title": "Open redirect pós-login",
+      "detail": "Redirecionou para http://127.0.0.1:5000/auth/login?next=https://evil.example/"
+    },
+    {
+      "sev": "medium",
+      "area": "conformidade",
+      "title": "Ambiente debug em uso",
+      "detail": "Servidor de desenvolvimento não serve para dados reais (LGPD/base legal)"
+    },
+    {
+      "sev": "medium",
+      "area": "conformidade",
+      "title": "Política de senha fraca",
+      "detail": "Mínimo 6 caracteres; sem complexidade/expiração/2FA"
+    },
+    {
+      "sev": "medium",
+      "area": "segurança",
+      "title": "Header content-security-policy ausente",
+      "detail": "Hardening HTTP incompleto"
+    },
+    {
+      "sev": "medium",
+      "area": "segurança",
+      "title": "Header referrer-policy ausente",
+      "detail": "Hardening HTTP incompleto"
+    },
+    {
+      "sev": "medium",
+      "area": "segurança",
+      "title": "Header strict-transport-security ausente",
+      "detail": "Hardening HTTP incompleto"
+    },
+    {
+      "sev": "medium",
+      "area": "segurança",
+      "title": "Header x-content-type-options ausente",
+      "detail": "Hardening HTTP incompleto"
+    },
+    {
+      "sev": "medium",
+      "area": "segurança",
+      "title": "Header x-frame-options ausente",
+      "detail": "Hardening HTTP incompleto"
+    },
+    {
+      "sev": "medium",
+      "area": "segurança",
+      "title": "SESSION_COOKIE_SECURE off",
+      "detail": "Esperado em HTTP local; obrigatório em HTTPS prod"
+    },
+    {
+      "sev": "medium",
+      "area": "segurança",
+      "title": "Sem rate limit no login",
+      "detail": "8 tentativas em 0.73s sem lockout"
+    },
+    {
+      "sev": "low",
+      "area": "conformidade",
+      "title": "Sem aviso LGPD",
+      "detail": "Login sem política de privacidade visível"
+    },
+    {
+      "sev": "low",
+      "area": "conformidade",
+      "title": "Sem timeout de sessão configurado",
+      "detail": "Sessões podem ficar longas demais"
+    }
+  ],
+  "latencies": {
+    "/": {
+      "avg": 8.44640809809789,
+      "p50": 8.408659021370113,
+      "p95": 8.807137957774103,
+      "max": 9.16458701249212
+    },
+    "/operacao/coleta": {
+      "avg": 7.011348998639733,
+      "p50": 7.073814515024424,
+      "p95": 7.346614962443709,
+      "max": 7.433429011143744
+    },
+    "/operacao/baixa": {
+      "avg": 8.548222703393549,
+      "p50": 8.212963526602834,
+      "p95": 9.881298989057541,
+      "max": 10.008131037466228
+    },
+    "/consulta/entregas": {
+      "avg": 8.079530985560268,
+      "p50": 8.029175514820963,
+      "p95": 8.303442038595676,
+      "max": 9.251399897038937
+    },
+    "/relatorios/performance/situacao": {
+      "avg": 10.966389789246023,
+      "p50": 8.191172499209642,
+      "p95": 11.274285963736475,
+      "max": 34.39388098195195
+    },
+    "/relatorios/movimentos/data": {
+      "avg": 7.8067796770483255,
+      "p50": 7.552438008133322,
+      "p95": 8.517506998032331,
+      "max": 8.877119980752468
+    },
+    "/cadastro/clientes": {
+      "avg": 5.389234202448279,
+      "p50": 5.381697963457555,
+      "p95": 5.95202308613807,
+      "max": 6.278251996263862
+    },
+    "/operacao/coleta/bipar": {
+      "avg": 3.3138970960862935,
+      "p50": 3.191052994225174,
+      "p95": 3.5401899367570877,
+      "max": 4.37703006900847
+    }
+  },
+  "verdict": {
+    "sistema": "GO",
+    "alfa": "GO",
+    "beta": "GO",
+    "seguranca": "NO-GO",
+    "conformidade": "GO com ressalvas",
+    "desempenho": "GO",
+    "geral": "GO com ressalvas"
+  }
+}
