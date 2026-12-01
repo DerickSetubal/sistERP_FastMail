@@ -28,7 +28,7 @@
           <option value="">Selecione o motorista...</option>
           {% for e in entregadores %}
           <option value="{{ e.id }}" {% if entregador_f==e.id %}selected{% endif %}>
-            {{ e.codigo }} - {{ e.nome }}{% if e.roteiro_padrao %} ({{ e.roteiro_padrao }}){% endif %}
+            {{ e.codigo }} - {{ e.nome }}
           </option>
           {% endfor %}
         </select>
@@ -99,6 +99,13 @@
           </td>
           <td style="text-align:right;white-space:nowrap;">
             <a href="{{ url_for('operacao.lista_detalhe', lid=l.id) }}" class="btn btn-primary btn-sm" title="Abrir lista e inserir A.Rs">{{ icon_img('list') }} A.Rs</a>
+            {% if l.entregador_id %}
+            <button type="button" class="btn btn-outline btn-sm" title="Trocar motorista"
+              aria-label="Trocar motorista da lista {{ l.codigo }}"
+              onclick="abrirTrocaMotorista('{{ url_for('operacao.lista_trocar_motorista', lid=l.id) }}', '{{ l.entregador_id }}', '{{ l.codigo }}')">
+              {{ icon_img('courier', 'Trocar motorista') }}
+            </button>
+            {% endif %}
             <form method="post" action="{{ url_for('operacao.lista_toggle_status', lid=l.id) }}" style="display:inline;">
               {% if l.situacao=='ABERTA' %}
               <button type="submit" class="btn btn-success btn-sm" title="Liberar Lista">{{ icon_img('check') }}</button>
@@ -120,9 +127,40 @@
     {{ empty_state('Nenhuma Lista de Entregues criada', 'Escolha o Entregador acima e clique em "Nova Lista" para começar a lançar os A.Rs.') }}
   {% endif %}
 </div>
+
+<div class="fm-modal-backdrop" id="trocarMotoristaModal">
+  <div class="fm-modal">
+    <div class="fm-modal-head">
+      <h3 style="margin:0;" id="trocarMotoristaTitle">Trocar motorista</h3>
+      <button type="button" class="btn btn-outline btn-sm" data-modal-close aria-label="Fechar">&times;</button>
+    </div>
+    <form method="post" id="trocarMotoristaForm" class="fm-grid">
+      <div class="fm-field">
+        <label for="novoMotoristaSelect">Novo motorista</label>
+        <select name="entregador_id" id="novoMotoristaSelect" class="fm-select" required>
+          <option value="">Selecione...</option>
+          {% for e in entregadores %}
+          <option value="{{ e.id }}">{{ e.codigo }} - {{ e.nome }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button>
+        <button type="submit" class="btn btn-primary">{{ icon_img('courier') }} Trocar motorista</button>
+      </div>
+    </form>
+  </div>
+</div>
 {% endblock %}
 {% block scripts %}
 <script>
+function abrirTrocaMotorista(action, entregadorId, codigoLista) {
+  document.getElementById('trocarMotoristaForm').action = action;
+  document.getElementById('novoMotoristaSelect').value = entregadorId;
+  document.getElementById('trocarMotoristaTitle').textContent = `Trocar motorista — Lista ${codigoLista}`;
+  document.getElementById('trocarMotoristaModal').classList.add('open');
+}
+
 function filtrarPorEntregador() {
   const entId = document.getElementById('entregadorSelect')?.value || '';
   const url = new URL(window.location.href);

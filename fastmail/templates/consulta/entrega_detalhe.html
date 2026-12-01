@@ -248,7 +248,7 @@
       </tr>
       <tr>
         <td colspan="2"><span class="legacy-lbl">NF's:</span> <span class="legacy-val">{{ entrega.nf_numero or '' }}</span></td>
-        <td><span class="legacy-lbl">Lote:</span> <span class="legacy-val">{{ entrega.lote.codigo if entrega.lote else '' }}</span></td>
+        <td><span class="legacy-lbl">Lote:</span> <span class="legacy-val">{{ entrega.lote_recebido or '' }}</span></td>
         <td><span class="legacy-lbl">Lote de Baixa:</span> <span class="legacy-val">{{ entrega.lote.codigo if entrega.lote and entrega.lote.tipo == 'BAIXA' else '' }}</span></td>
         <td colspan="2"><span class="legacy-lbl">Posição no lote:</span> <span class="legacy-val">{{ entrega.protocolo or '' }}</span></td>
       </tr>
@@ -264,7 +264,7 @@
         <td><span class="legacy-lbl">Reclamações:</span> <span class="legacy-val">{{ entrega.sac_ocorrencias|length if entrega.sac_ocorrencias else '' }}</span></td>
         <td><span class="legacy-lbl">Reclamações Seq.:</span> <span class="legacy-val"></span></td>
         <td><span class="legacy-lbl">Procon?:</span> <span class="legacy-val">N</span></td>
-        <td><span class="legacy-lbl">Roteiro:</span> <span class="legacy-val">{{ entrega.roteiro or '' }}</span></td>
+        <td><span class="legacy-lbl"></span> <span class="legacy-val"></span></td>
       </tr>
     </table>
   </div>

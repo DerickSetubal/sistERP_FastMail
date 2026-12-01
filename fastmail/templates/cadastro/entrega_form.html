@@ -64,11 +64,16 @@
 
   <!-- BLOCO 2: ENDEREÇO -->
   <div class="fm-card">
-    <div class="fm-card-title">Endereço <span id="cepLookupBadge" class="badge badge-info" style="display:none;"></span></div>
+    <div class="fm-card-title">
+      <span>Endereço</span>
+      <span id="cepLookupBadge" class="badge badge-info" style="display:none;align-items:center;gap:6px;">
+        {{ icon_img('map') }} <span id="cepLookupText"></span>
+      </span>
+    </div>
     <div class="fm-grid fm-cols-6">
       <div class="fm-field">
         <label>Cep</label>
-        <input type="text" name="cep" id="endCep" class="fm-input" placeholder="44010-540">
+        <input type="text" name="cep" id="endCep" class="fm-input" placeholder="44001-256" maxlength="9">
       </div>
       <div class="fm-field" style="grid-column:span 3;">
         <label>Endereço</label>
@@ -91,15 +96,11 @@
         <label>Cidade</label>
         <input type="text" name="cidade" id="endCidade" class="fm-input">
       </div>
-      <div class="fm-field">
+      <div class="fm-field" style="grid-column:span 2;">
         <label>Estado</label>
         <select name="estado" id="endEstado" class="fm-select">
           {% for u in ufs %}<option value="{{ u }}" {% if u=='BA' %}selected{% endif %}>{{ u }}</option>{% endfor %}
         </select>
-      </div>
-      <div class="fm-field">
-        <label>Roteiro {{ help_tip('Roteiro', 'Código de rota operacional (preenchido automaticamente se houver faixa de CEP).') }}</label>
-        <input type="text" name="roteiro" id="endRoteiro" class="fm-input" placeholder="Auto">
       </div>
     </div>
   </div>
@@ -117,11 +118,8 @@
         <input type="text" name="telefone" id="endTel" class="fm-input">
       </div>
       <div class="fm-field">
-        <label>Lote {{ help_tip('Lote', 'Agrupador lógico de processamento ou faturamento.') }}</label>
-        <select name="lote_id" class="fm-select">
-          <option value="">Sem Lote</option>
-          {% for lt in lotes %}<option value="{{ lt.id }}">{{ lt.codigo }}</option>{% endfor %}
-        </select>
+        <label>Lote {{ help_tip('Lote', 'Lote informado na documentação recebida. Independente do lote usado na baixa do A.R.') }}</label>
+        <input type="text" name="lote_recebido" class="fm-input" maxlength="60">
       </div>
       <div class="fm-field">
         <label>Peso (kg)</label>
@@ -165,36 +163,38 @@ document.addEventListener('DOMContentLoaded', () => {
   // Lookup automático de CEP via API interna (dispara ao completar 8 dígitos ou ao sair do campo)
   const cepInput = document.getElementById('endCep');
   const badge = document.getElementById('cepLookupBadge');
+  const badgeText = document.getElementById('cepLookupText');
   let lastCepQueried = '';
 
-  async function lookupCep() {
+  async function lookupCep(force) {
     const digits = (cepInput.value || '').replace(/\D/g, '');
-    if (digits.length !== 8 || digits === lastCepQueried) return;
+    if (digits.length !== 8 || (!force && digits === lastCepQueried)) return;
     lastCepQueried = digits;
-    badge.textContent = 'Buscando CEP...';
+    if (badgeText) badgeText.textContent = 'Buscando CEP...';
+    badge.className = 'badge badge-info';
     badge.style.display = 'inline-flex';
 
     try {
       const resp = await fetch(`/cadastro/api/cep/${digits}`);
       const data = await resp.json();
       if (data.found) {
-        if (data.endereco) document.getElementById('endLogradouro').value = data.endereco;
-        if (data.bairro) document.getElementById('endBairro').value = data.bairro;
-        if (data.cidade) document.getElementById('endCidade').value = data.cidade;
+        document.getElementById('endLogradouro').value = data.endereco || '';
+        document.getElementById('endBairro').value = data.bairro || '';
+        document.getElementById('endCidade').value = data.cidade || '';
         if (data.estado) document.getElementById('endEstado').value = data.estado;
-        if (data.roteiro) document.getElementById('endRoteiro').value = data.roteiro;
 
         const parts = [];
         if (data.endereco) parts.push(data.endereco);
         if (data.bairro) parts.push(data.bairro);
         if (data.cidade) parts.push(`${data.cidade}/${data.estado}`);
-        if (data.faixa_nome) parts.push(`Roteiro ${data.roteiro}`);
-        badge.textContent = parts.length ? `{{ icon_img('map') }} ${parts.join(' • ')}` : 'CEP localizado';
+        if (badgeText) badgeText.textContent = parts.length ? parts.join(' • ') : 'CEP localizado';
       } else {
-        badge.textContent = 'CEP não localizado automaticamente (preencha manualmente)';
+        badge.className = 'badge badge-warning';
+        if (badgeText) badgeText.textContent = 'CEP não encontrado na base dos Correios/ViaCEP — preencha Endereço e Bairro';
       }
     } catch (err) {
-      badge.textContent = 'Não foi possível consultar o CEP agora';
+      badge.className = 'badge badge-warning';
+      if (badgeText) badgeText.textContent = 'Não foi possível consultar o CEP agora';
     }
   }
 
@@ -204,9 +204,10 @@ document.addEventListener('DOMContentLoaded', () => {
       lastCepQueried = '';
       return;
     }
-    if (digits.length === 8) lookupCep();
+    if (digits.length === 8) lookupCep(false);
   });
-  cepInput?.addEventListener('blur', lookupCep);
+  cepInput?.addEventListener('change', () => lookupCep(true));
+  cepInput?.addEventListener('blur', () => lookupCep(false));
 
   // Filtro dinâmico Cliente -> Produto -> Edição
   const selCli = document.getElementById('selCliente');

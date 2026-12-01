@@ -5,16 +5,16 @@ from datetime import date, datetime
 
 from flask import Blueprint, Response, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
+from sqlalchemy import case, func, or_
 
 from fastmail.extensions import db
 from fastmail.models import (
     AuditLog,
     Cliente,
     Distribuidor,
+    Edicao,
     Entrega,
     EntregaEvento,
-    Lista,
-    Lote,
     Produto,
     SacOcorrencia,
     now_local,
@@ -28,41 +28,130 @@ main_bp = Blueprint("main", __name__)
 @login_required
 def dashboard():
     today = date.today()
-    ativas = Entrega.query.filter(Entrega.arquivada_historico.is_(False))
+    month_start = today.replace(day=1)
+    next_month_start = (
+        date(today.year + 1, 1, 1)
+        if today.month == 12
+        else date(today.year, today.month + 1, 1)
+    )
+    due_date = func.coalesce(Entrega.data_vencimento, Edicao.data_vencimento)
+    produtos_vencimento = (
+        Produto.query.outerjoin(Cliente, Produto.cliente_id == Cliente.id)
+        .filter(
+            Produto.ativo.is_(True),
+            or_(Produto.nome.ilike("%VCT%"), Cliente.nome.ilike("%Vila Rica%")),
+        )
+        .order_by(Cliente.nome.asc(), Produto.nome.asc())
+        .all()
+    )
+    produtos_por_cliente = {}
+    for produto in produtos_vencimento:
+        cliente_nome = produto.cliente.nome if produto.cliente else "Sem cliente"
+        produtos_por_cliente.setdefault(cliente_nome, []).append(produto)
+    vencimento_id = parse_int(request.args.get("vencimento_id"))
+    produto_selecionado = next(
+        (produto for produto in produtos_vencimento if produto.id == vencimento_id),
+        None,
+    )
+    if vencimento_id and not produto_selecionado:
+        flash("O vencimento selecionado não foi encontrado.", "warning")
+        return redirect(url_for("main.dashboard"))
 
-    total_ativas = ativas.count()
-    cadastradas_hoje = ativas.filter(Entrega.data_cadastro == today).count()
-    coletadas_hoje = ativas.filter(Entrega.data_coleta == today).count()
-    em_rota = ativas.filter(Entrega.status_codigo.in_(["COLETADA", "EM_ROTA", "POSTADA"])).count()
-    entregues = ativas.filter(Entrega.status_codigo == "ENTREGUE").count()
-    pendentes = ativas.filter(Entrega.status_codigo.in_(["PENDENTE", "CUSTODIA"])).count()
-    devolvidas = ativas.filter(Entrega.status_codigo == "DEVOLVIDA").count()
+    periodo = (
+        Entrega.query.outerjoin(Edicao, Entrega.edicao_id == Edicao.id)
+        .filter(
+            Entrega.arquivada_historico.is_(False),
+            due_date >= month_start,
+            due_date < next_month_start,
+        )
+    )
+    if produto_selecionado:
+        periodo = periodo.filter(Entrega.produto_id == produto_selecionado.id)
 
-    sac_abertos = SacOcorrencia.query.filter(SacOcorrencia.status != "RESOLVIDO").count()
-    listas_abertas = Lista.query.filter(Lista.situacao == "ABERTA").count()
-    lotes_abertos = Lote.query.filter(Lote.situacao != "FECHADO").count()
+    total_ativas = periodo.count()
+    coletadas_hoje = periodo.filter(Entrega.data_coleta == today).count()
+    entregues = periodo.filter(Entrega.status_codigo == "ENTREGUE").count()
+    pendentes = periodo.filter(Entrega.finalizado.is_(False)).count()
+    cliente_id_entrega = func.coalesce(Entrega.cliente_id, Produto.cliente_id)
+    agregados_query = (
+        db.session.query(
+            cliente_id_entrega.label("cliente_id"),
+            func.count(Entrega.id).label("total"),
+            func.sum(case((Entrega.finalizado.is_(False), 1), else_=0)).label("pendentes"),
+        )
+        .outerjoin(Produto, Entrega.produto_id == Produto.id)
+        .outerjoin(Edicao, Entrega.edicao_id == Edicao.id)
+        .filter(
+            Entrega.arquivada_historico.is_(False),
+            due_date >= month_start,
+            due_date < next_month_start,
+        )
+    )
+    if produto_selecionado:
+        agregados_query = agregados_query.filter(Entrega.produto_id == produto_selecionado.id)
+    agregados_cliente = (
+        agregados_query
+        .group_by(cliente_id_entrega)
+        .subquery()
+    )
+    por_cliente = (
+        db.session.query(
+            Cliente.nome.label("cliente"),
+            func.coalesce(agregados_cliente.c.total, 0).label("total"),
+            func.coalesce(agregados_cliente.c.pendentes, 0).label("pendentes"),
+        )
+        .outerjoin(agregados_cliente, agregados_cliente.c.cliente_id == Cliente.id)
+        .all()
+    )
+    clientes = [
+        {
+            "nome": row.cliente,
+            "total": int(row.total or 0),
+            "pendentes": int(row.pendentes or 0),
+        }
+        for row in por_cliente
+    ]
+    sem_cliente = (
+        periodo.outerjoin(Produto, Entrega.produto_id == Produto.id)
+        .filter(Entrega.cliente_id.is_(None), Produto.cliente_id.is_(None))
+    )
+    sem_cliente_total = sem_cliente.count()
+    if sem_cliente_total:
+        clientes.append(
+            {
+                "nome": "Sem cliente",
+                "total": sem_cliente_total,
+                "pendentes": sem_cliente.filter(Entrega.finalizado.is_(False)).count(),
+            }
+        )
 
-    ultimas_entregas = ativas.order_by(Entrega.updated_at.desc(), Entrega.id.desc()).limit(8).all()
-    ultimos_eventos = EntregaEvento.query.order_by(EntregaEvento.created_at.desc(), EntregaEvento.id.desc()).limit(8).all()
+    entregas_por_cliente = sorted(clientes, key=lambda row: (-row["total"], row["nome"]))
+    pendencias_por_cliente = sorted(
+        clientes,
+        key=lambda row: (-row["pendentes"], row["nome"]),
+    )
+    max_entregas = max((row["total"] for row in entregas_por_cliente), default=0)
+    max_pendencias = max((row["pendentes"] for row in pendencias_por_cliente), default=0)
+    for row in entregas_por_cliente:
+        row["largura"] = round(row["total"] / max_entregas * 100, 1) if max_entregas else 0
+    for row in pendencias_por_cliente:
+        row["largura"] = round(row["pendentes"] / max_pendencias * 100, 1) if max_pendencias else 0
 
     return render_template(
         "main/dashboard.html",
         stats={
             "total_ativas": total_ativas,
-            "cadastradas_hoje": cadastradas_hoje,
             "coletadas_hoje": coletadas_hoje,
-            "em_rota": em_rota,
             "entregues": entregues,
             "pendentes": pendentes,
-            "devolvidas": devolvidas,
-            "sac_abertos": sac_abertos,
-            "listas_abertas": listas_abertas,
-            "lotes_abertos": lotes_abertos,
-            "clientes_ativos": Cliente.query.filter_by(ativo=True).count(),
-            "produtos_ativos": Produto.query.filter_by(ativo=True).count(),
         },
-        ultimas_entregas=ultimas_entregas,
-        ultimos_eventos=ultimos_eventos,
+        produtos_vencimento=produtos_vencimento,
+        produtos_por_cliente=produtos_por_cliente,
+        vencimento_id=vencimento_id,
+        produto_selecionado=produto_selecionado,
+        mes_label=today.strftime("%m/%Y"),
+        entregas_por_cliente=entregas_por_cliente,
+        pendencias_por_cliente=pendencias_por_cliente,
     )
 
 

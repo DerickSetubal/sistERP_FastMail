@@ -4,6 +4,7 @@ from pathlib import Path
 
 from flask import Flask, render_template, url_for
 from markupsafe import Markup, escape
+from sqlalchemy import inspect, text
 
 from config import Config
 from fastmail.blueprints import get_active_distribuidor
@@ -79,6 +80,15 @@ def create_app(config_class: type[Config] = Config) -> Flask:
 
     with app.app_context():
         db.create_all()
+        entrega_columns = {column["name"] for column in inspect(db.engine).get_columns("entregas")}
+        if "lote_recebido" not in entrega_columns:
+            with db.engine.begin() as connection:
+                connection.execute(
+                    text(
+                        "ALTER TABLE entregas "
+                        "ADD COLUMN lote_recebido VARCHAR(60) NOT NULL DEFAULT ''"
+                    )
+                )
         seed_database(include_demo=app.config.get("SEED_DEMO_DATA", False))
 
     @app.cli.command("init-db")

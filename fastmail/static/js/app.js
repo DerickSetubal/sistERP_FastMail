@@ -1,12 +1,36 @@
 document.addEventListener("DOMContentLoaded", () => {
-  // 1. Mobile navbar toggle
+  // 1. Persistent light/dark theme
+  const themeToggle = document.getElementById("fmThemeToggle");
+  if (themeToggle) {
+    const root = document.documentElement;
+    const icon = themeToggle.querySelector(".fm-theme-icon");
+    const label = themeToggle.querySelector(".fm-theme-label");
+    const updateThemeButton = () => {
+      const isDark = root.dataset.theme === "dark";
+      const actionLabel = isDark ? "Mudar para tema claro" : "Mudar para tema escuro";
+      themeToggle.setAttribute("aria-label", actionLabel);
+      themeToggle.setAttribute("aria-pressed", String(isDark));
+      themeToggle.title = actionLabel;
+      icon.textContent = isDark ? "☀" : "☾";
+      label.textContent = isDark ? "Claro" : "Escuro";
+    };
+    updateThemeButton();
+    themeToggle.addEventListener("click", () => {
+      const nextTheme = root.dataset.theme === "dark" ? "light" : "dark";
+      root.dataset.theme = nextTheme;
+      localStorage.setItem("fm-theme", nextTheme);
+      updateThemeButton();
+    });
+  }
+
+  // 2. Mobile navbar toggle
   const navToggle = document.getElementById("fmNavToggle");
   const navMenu = document.getElementById("fmNavMenu");
   if (navToggle && navMenu) {
     navToggle.addEventListener("click", () => navMenu.classList.toggle("show"));
   }
 
-  // 2. Collapsible autodidactic guide cards with remembered state
+  // 3. Collapsible autodidactic guide cards with remembered state
   document.querySelectorAll("[data-guide-id]").forEach((guide) => {
     const id = guide.getAttribute("data-guide-id");
     const storageKey = `fm_guide_collapsed_${id}`;
@@ -22,7 +46,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // 3. Contextual tooltips (?) click support for touch/accessibility
+  // 4. Contextual tooltips (?) click support for touch/accessibility
   document.querySelectorAll(".fm-tip-btn").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.preventDefault();
@@ -38,7 +62,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll(".fm-tip.active").forEach((t) => t.classList.remove("active"));
   });
 
-  // 4. Auto-focus first [data-autofocus] field (leitores de código de barras e busca rápida)
+  // 5. Auto-focus first [data-autofocus] field (leitores de código de barras e busca rápida)
   const autoEl = document.querySelector("[data-autofocus]");
   if (autoEl) {
     setTimeout(() => {
@@ -47,7 +71,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }, 60);
   }
 
-  // 5. Generic modal open/close
+  // 6. Generic modal open/close
   document.querySelectorAll("[data-modal-open]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const targetId = btn.getAttribute("data-modal-open");

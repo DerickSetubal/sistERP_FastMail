@@ -1,109 +1,74 @@
 {% extends "base.html" %}
-{% from "macros/ui.html" import guide_card, status_badge, empty_state %}
 {% block title %}Painel Operacional{% endblock %}
 {% block content %}
-<div class="fm-page-head">
+<div class="dashboard-header">
   <div>
-    <h1 class="fm-page-title">{{ icon_img('package') }} Painel Operacional — Fast Mail</h1>
-    <div class="fm-breadcrumb">Escopo ativo: <strong>{{ active_distribuidor.nome if active_distribuidor else 'Fast Mail' }}</strong></div>
+    <h1 class="fm-page-title">Painel Operacional</h1>
+    <p>Fast Mail <span aria-hidden="true">/</span> Resumo das entregas e pendências</p>
   </div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;">
-    <a href="{{ url_for('cadastro.entrega_nova') }}" class="btn btn-primary">{{ icon_img('document') }} Cadastrar A.R</a>
-    <a href="{{ url_for('operacao.coleta_individual') }}" class="btn btn-outline">{{ icon_img('lightning') }} Coleta Rápida</a>
-    <a href="{{ url_for('operacao.listas') }}" class="btn btn-outline">{{ icon_img('list') }} Lista de Entregues</a>
-    <a href="{{ url_for('consulta.entregas') }}" class="btn btn-dark">{{ icon_img('search') }} Consultar Entrega</a>
-  </div>
+  <form method="get" class="dashboard-filter">
+    <label for="vencimentoId">Cliente / vencimento</label>
+    <select name="vencimento_id" id="vencimentoId" class="fm-select" onchange="this.form.submit()">
+      <option value="">Todos os vencimentos · {{ mes_label }}</option>
+      {% for cliente_nome, produtos in produtos_por_cliente.items() %}
+      <optgroup label="{{ cliente_nome }}">
+      {% for produto in produtos %}
+      <option value="{{ produto.id }}" {% if vencimento_id == produto.id %}selected{% endif %}>{{ produto.nome }}</option>
+      {% endfor %}
+      </optgroup>
+      {% endfor %}
+    </select>
+  </form>
 </div>
 
-{{ guide_card(
-  'dashboard',
-  'Fluxo Operacional Fast Mail',
-  'Acompanhe os indicadores do dia e acesse rapidamente as etapas do ciclo logístico.',
-  [
-    'Cadastre Clientes, Produtos, Edições, Distribuidores e Entregadores no menu Cadastro.',
-    'Crie uma Lista de Entregues escolhendo o motorista e bipe as A.Rs no campo Código de Barras.',
-    'Realize a Coleta Individual, Baixa de Entregas e Prestação de Contas no menu Operação.',
-    'Acompanhe Performance, Movimentos, ARs e Etiquetas no menu Relatórios.'
-  ],
-  shortcut='Use os atalhos no topo para Coleta, Consulta e Contas'
-) }}
-
-<div class="fm-kpis">
-  <div class="fm-kpi accent">
-    <div class="label">Entregas Ativas</div>
-    <div class="value">{{ stats.total_ativas }}</div>
-  </div>
-  <div class="fm-kpi info">
-    <div class="label">Coletadas Hoje</div>
-    <div class="value">{{ stats.coletadas_hoje }}</div>
-  </div>
-  <div class="fm-kpi warning">
-    <div class="label">Em Rota / Postadas</div>
-    <div class="value">{{ stats.em_rota }}</div>
-  </div>
-  <div class="fm-kpi success">
-    <div class="label">Entregues</div>
-    <div class="value">{{ stats.entregues }}</div>
-  </div>
+<div class="dashboard-metrics">
+  <div><span>A.R.s ativos no mês</span><strong>{{ stats.total_ativas }}</strong></div>
+  <div><span>Entregues</span><strong>{{ stats.entregues }}</strong></div>
+  <div><span>Pendentes</span><strong>{{ stats.pendentes }}</strong></div>
+  <div><span>Coletadas hoje</span><strong>{{ stats.coletadas_hoje }}</strong></div>
 </div>
 
-<div class="fm-grid fm-cols-2">
-  <div class="fm-card">
-    <div class="fm-card-title">
-      <span>{{ icon_img('truck') }} Últimas Entregas Movimentadas</span>
-      <a href="{{ url_for('consulta.entregas') }}" class="btn btn-outline btn-sm">Ver todas</a>
+<div class="dashboard-charts">
+  <section class="dashboard-chart">
+    <div class="dashboard-chart-heading">
+      <div>
+        <h2>Entregas por cliente</h2>
+        <p>{{ produto_selecionado.nome if produto_selecionado else 'Todos os vencimentos' }} · {{ mes_label }}</p>
+      </div>
     </div>
-    {% if ultimas_entregas %}
-    <div class="fm-table-wrap">
-      <table class="fm-table">
-        <thead>
-          <tr>
-            <th>Cód. Barras</th>
-            <th>Destinatário</th>
-            <th>Roteiro</th>
-            <th>Situação</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for e in ultimas_entregas %}
-          <tr>
-            <td><a href="{{ url_for('consulta.entrega_detalhe', eid=e.id) }}"><strong>{{ e.codigo_barras }}</strong></a></td>
-            <td>{{ e.destinatario_nome or '-' }}</td>
-            <td><span class="badge badge-secondary">{{ e.roteiro or '-' }}</span></td>
-            <td>{{ status_badge(e.status_codigo, e.status_label) }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% else %}
-      {{ empty_state('Nenhuma entrega ativa encontrada', 'Cadastre uma nova entrega ou importe códigos no módulo Cadastro.', 'Nova Entrega', url_for('cadastro.entrega_nova')) }}
-    {% endif %}
-  </div>
-
-  <div class="fm-card">
-    <div class="fm-card-title">
-      <span>{{ icon_img('clock') }} Últimos Eventos do Ciclo de Vida</span>
-      <a href="{{ url_for('relatorios.movimentos', tipo='por_data') }}" class="btn btn-outline btn-sm">Relatório Movimentos</a>
-    </div>
-    {% if ultimos_eventos %}
-    <ul class="fm-timeline">
-      {% for ev in ultimos_eventos %}
+    {% if entregas_por_cliente %}
+    <ul class="dashboard-chart-list">
+      {% for cliente in entregas_por_cliente %}
       <li>
-        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <span>
-            <a href="{{ url_for('consulta.entrega_detalhe', eid=ev.entrega_id) }}"><strong>{{ ev.entrega.codigo_barras }}</strong></a>
-            — {{ status_badge(ev.status_codigo, ev.status_label) }}
-          </span>
-          <small style="color:var(--fm-muted);">{{ ev.created_at.strftime('%d/%m %H:%M') }} • {{ ev.usuario_nome }}</small>
-        </div>
-        <div style="font-size:12.5px;color:#475569;margin-top:3px;">{{ ev.descricao }}</div>
+        <div class="dashboard-chart-label"><span>{{ cliente.nome }}</span><strong>{{ cliente.total }}</strong></div>
+        <div class="dashboard-bar-track"><span class="dashboard-bar-deliveries" style="width:{{ cliente.largura }}%"></span></div>
       </li>
       {% endfor %}
     </ul>
     {% else %}
-      {{ empty_state('Sem eventos recentes', 'Os eventos aparecem automaticamente conforme coletas e baixas são registradas.') }}
+    <p class="dashboard-chart-empty">Ainda não há A.R.s ativos.</p>
     {% endif %}
-  </div>
+  </section>
+
+  <section class="dashboard-chart">
+    <div class="dashboard-chart-heading">
+      <div>
+        <h2>Pendências por cliente</h2>
+        <p>{{ produto_selecionado.nome if produto_selecionado else 'Todos os vencimentos' }} · {{ mes_label }}</p>
+      </div>
+    </div>
+    {% if pendencias_por_cliente %}
+    <ul class="dashboard-chart-list">
+      {% for cliente in pendencias_por_cliente %}
+      <li>
+        <div class="dashboard-chart-label"><span>{{ cliente.nome }}</span><strong>{{ cliente.pendentes }}</strong></div>
+        <div class="dashboard-bar-track"><span class="dashboard-bar-pending" style="width:{{ cliente.largura }}%"></span></div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="dashboard-chart-empty">Não há pendências ativas.</p>
+    {% endif %}
+  </section>
 </div>
 {% endblock %}

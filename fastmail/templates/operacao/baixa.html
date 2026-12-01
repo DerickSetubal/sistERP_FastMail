@@ -76,7 +76,7 @@
         </div>
       </div>
 
-      <div class="fm-grid fm-cols-4">
+      <div class="fm-grid fm-cols-2">
         <div class="fm-field">
           <label>Lote</label>
           <select name="lote_id" id="baixaLoteSelect" class="fm-select">
@@ -93,14 +93,6 @@
             <span style="font-size:13px;color:var(--fm-muted);">de</span>
             <input type="number" name="lendo_limite" id="lendoLimite" value="{{ lendo_limite or 100 }}" min="1" class="fm-input" style="width:82px;text-align:center;">
           </div>
-        </div>
-        <div class="fm-field">
-          <label>Recebedor</label>
-          <input type="text" name="recebedor_nome" id="baixaRecebedorInput" class="fm-input" placeholder="Nome de quem recebeu">
-        </div>
-        <div class="fm-field">
-          <label>Documento</label>
-          <input type="text" name="recebedor_doc" id="baixaDocInput" class="fm-input" placeholder="RG / CPF">
         </div>
       </div>
 
@@ -169,7 +161,7 @@
     <div class="fm-card-title">Entregas em Aberto (Clique no código para copiar/usar)</div>
     <div class="fm-table-wrap">
       <table class="fm-table" id="baixaEmAbertoTable">
-        <thead><tr><th>Cód. Barras</th><th>Destinatário</th><th>Roteiro</th><th>Entregador</th><th>Lista</th><th>Situação</th><th style="text-align:right;">Detalhe</th></tr></thead>
+        <thead><tr><th>Cód. Barras</th><th>Destinatário</th><th>Entregador</th><th>Lista</th><th>Situação</th><th style="text-align:right;">Detalhe</th></tr></thead>
         <tbody>
           {% for e in em_aberto %}
           <tr data-open-barcode="{{ e.codigo_barras }}">
@@ -179,7 +171,6 @@
               </button>
             </td>
             <td>{{ e.destinatario_nome or '-' }}</td>
-            <td><span class="badge badge-secondary">{{ e.roteiro or '-' }}</span></td>
             <td>{{ e.entregador.nome if e.entregador else '-' }}</td>
             <td>
               {% if e.lista_atual %}
@@ -211,8 +202,6 @@ document.addEventListener('DOMContentLoaded', function () {
   const statusSelect = document.getElementById('baixaStatusSelect');
   const dataInput = document.getElementById('baixaDataInput');
   const complementoSelect = document.getElementById('baixaComplementoSelect');
-  const recebedorInput = document.getElementById('baixaRecebedorInput');
-  const docInput = document.getElementById('baixaDocInput');
   const liveMsg = document.getElementById('baixaLiveMsg');
   let sessionLendoCount = 0;
 
@@ -237,8 +226,6 @@ document.addEventListener('DOMContentLoaded', function () {
           data_baixa: dataInput ? dataInput.value : '',
           motivo_ocorrencia: complementoSelect ? complementoSelect.value : '',
           lote_id: loteSelect ? loteSelect.value : '',
-          recebedor_nome: recebedorInput ? recebedorInput.value : '',
-          recebedor_doc: docInput ? docInput.value : '',
         }),
       });
       const data = await resp.json();

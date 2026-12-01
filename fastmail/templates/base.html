@@ -4,6 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Fast Mail ERP{% endblock %} — Fast Mail</title>
+  <script>
+    if (localStorage.getItem("fm-theme") === "dark") {
+      document.documentElement.dataset.theme = "dark";
+    }
+  </script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
   {% block head_extra %}{% endblock %}
 </head>
@@ -128,6 +133,10 @@
         </li>
         {% endif %}
       </ul>
+      <button type="button" class="fm-theme-toggle" id="fmThemeToggle" aria-label="Mudar para tema escuro" aria-pressed="false">
+        <span class="fm-theme-icon" aria-hidden="true">☾</span>
+        <span class="fm-theme-label">Escuro</span>
+      </button>
     </nav>
   </header>
   {% endif %}

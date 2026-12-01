@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lista de Entrega {{ lista.codigo }}</title>
+  <style>
+    @page { size: A4 portrait; margin: 12mm; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #111; font: 11px Arial, sans-serif; }
+    .report-header {
+      display: grid;
+      grid-template-columns: 140px minmax(0, 1fr) 190px;
+      align-items: start;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .report-logo { width: 125px; height: auto; }
+    .report-header h1 { margin: 12px 0 0; text-align: center; font-size: 18px; }
+    .report-meta { padding-top: 12px; text-align: right; }
+    .report-date { font-size: 13px; font-weight: 700; }
+    .report-modes { grid-column: 1 / -1; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 18px; }
+    .report-modes a { color: #00e; text-decoration: underline; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 4px 6px; border: 1px solid #777; text-align: left; }
+    th { background: #dedede; font-weight: 700; }
+    .metadata { margin-bottom: 12px; }
+    .metadata th, .metadata td { text-align: center; }
+    .section-title { margin-top: 12px; background: #dedede; text-align: center; font-weight: 700; }
+    .summary th, .summary td { text-align: center; }
+    .summary td:first-child { text-align: left; }
+    .detail { table-layout: fixed; }
+    .detail th:first-child, .detail td:first-child { width: 19%; }
+    .detail th:nth-child(2), .detail td:nth-child(2) { width: 19%; }
+    .detail th:nth-child(3), .detail td:nth-child(3) { width: 28%; }
+    .detail th:nth-child(4), .detail td:nth-child(4) { width: 20%; }
+    .detail th:last-child, .detail td:last-child { width: 14%; }
+    .detail td { overflow-wrap: anywhere; }
+    .signatures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin: 48px 20px 0; }
+    .signature { text-align: center; }
+    .signature-line { border-top: 1px solid #111; margin-bottom: 4px; }
+    @media print {
+      body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      .no-print { display: none !important; }
+      tr, .signatures { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="report-header">
+    <img class="report-logo" src="{{ url_for('static', filename='img/logo_fastmail.jpg') }}" alt="Fast Mail">
+    <h1>Lista de Entrega</h1>
+    <div class="report-meta">
+      <div class="report-date">{{ impressa_em.strftime('%d/%m/%Y %H:%M') }}</div>
+    </div>
+    <nav class="report-modes no-print" aria-label="Formato de impressão">
+      <a href="{{ url_for('operacao.lista_detalhe', lid=lista.id, print='1', modo='resumo') }}">Resumo</a>
+      <a href="{{ url_for('operacao.lista_detalhe', lid=lista.id, print='1', modo='resumo_detalhe') }}">Resumo + Detalhe</a>
+      <a href="{{ url_for('operacao.lista_detalhe', lid=lista.id, print='1', modo='detalhe') }}">Detalhe</a>
+      <a href="{{ url_for('operacao.lista_detalhe', lid=lista.id, print='1', modo='romaneio') }}">Romaneio</a>
+    </nav>
+  </header>
+
+  {% if modo_impressao in ('resumo', 'resumo_detalhe') %}
+
+  <table class="metadata">
+    <thead>
+      <tr>
+        <th>Lista</th>
+        <th>Origem</th>
+        <th>Entregador</th>
+        <th>Quantidade</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>{{ lista.codigo }}</td>
+        <td>{{ origem.codigo ~ ' - ' ~ origem.nome if origem else '-' }}</td>
+        <td>{{ lista.entregador.codigo ~ ' - ' ~ lista.entregador.nome if lista.entregador else '-' }}</td>
+        <td>{{ itens|length }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <table class="summary">
+    <thead>
+      <tr><th class="section-title" colspan="5">Resumido</th></tr>
+      <tr>
+        <th>Produto</th>
+        <th>Itens</th>
+        <th>Entregues</th>
+        <th>Devolvidos</th>
+        <th>Não Visitados</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in resumo_produtos %}
+      <tr>
+        <td>{{ row.produto }}</td>
+        <td>{{ row.itens }}</td>
+        <td>{{ row.entregues or '' }}</td>
+        <td>{{ row.devolvidos or '' }}</td>
+        <td>{{ row.nao_visitados or '' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5">Nenhum item nesta lista.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if modo_impressao in ('resumo_detalhe', 'detalhe', 'romaneio') %}
+  <table class="detail">
+    <thead>
+      <tr><th class="section-title" colspan="5">{{ 'Romaneio' if modo_impressao == 'romaneio' else 'Detalhado' }}</th></tr>
+      <tr>
+        <th>Cod. Barras</th>
+        <th>Destinatário</th>
+        <th>Endereço</th>
+        <th>Bairro</th>
+        <th>Cep</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in itens %}
+      <tr>
+        <td>{{ item.entrega.codigo_barras }}</td>
+        <td>{{ item.entrega.destinatario_nome or '' }}</td>
+        <td>{{ item.entrega.endereco }} {{ item.entrega.numero }}</td>
+        <td>{{ item.entrega.bairro }}</td>
+        <td>{{ item.entrega.cep }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5">Nenhum item nesta lista.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if modo_impressao != 'resumo' %}
+  <footer class="signatures">
+    <div class="signature"><div class="signature-line"></div>Expedição</div>
+    <div class="signature"><div class="signature-line"></div>Entregador (Saída)</div>
+    <div class="signature"><div class="signature-line"></div>Entregador (Retorno)</div>
+  </footer>
+  {% endif %}
+  <script>window.addEventListener("load", () => window.print());</script>
+</body>
+</html>

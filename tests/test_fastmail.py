@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import unittest
+from datetime import date, timedelta
 
 from config import TestConfig
 from fastmail import create_app
 from fastmail.extensions import db
-from fastmail.models import AuditLog, Cliente, Entrega, EntregaEvento, Lista, Lote, Usuario
+from fastmail.models import AuditLog, Cliente, Edicao, Entrega, EntregaEvento, Entregador, Lista, Lote, Produto, Usuario
 from fastmail.services.barcode import parse_bulk_codes, render_barcode_svg
 from fastmail.services.coverage import clean_cep, lookup_cep_coverage
 
@@ -28,6 +29,11 @@ class FastMailAppTestCase(unittest.TestCase):
         )
 
     def test_auth_login_and_dashboard(self):
+        login_page = self.client.get("/auth/login")
+        self.assertEqual(login_page.status_code, 200)
+        self.assertNotIn(b"Acesso Inicial", login_page.data)
+        self.assertNotIn(b"fastmail123", login_page.data)
+
         resp = self.client.get("/", follow_redirects=False)
         self.assertEqual(resp.status_code, 302)
         self.assertIn("/auth/login", resp.headers["Location"])
@@ -36,6 +42,20 @@ class FastMailAppTestCase(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertIn(b"ANA.SETUBAL", resp.data)
         self.assertIn(b"Painel Operacional", resp.data)
+        self.assertIn(b'id="fmThemeToggle"', resp.data)
+        self.assertIn(b"Entregas por cliente", resp.data)
+        self.assertIn(b"Pend\xc3\xaancias por cliente", resp.data)
+        dashboard_header = resp.data.split(b'<div class="dashboard-header">', 1)[1].split(
+            b'<div class="dashboard-metrics">', 1
+        )[0]
+        self.assertIn(b'name="vencimento_id"', dashboard_header)
+        for removed_action in [
+            b"cadastro/entregas/nova",
+            b"operacao/listas",
+            b"consulta/entregas",
+        ]:
+            self.assertNotIn(removed_action, dashboard_header)
+        self.assertNotIn(b"Como usar esta tela", resp.data)
         self.assertIn(b"logo_fastmail.jpg", resp.data)
         self.assertIn(b"img/icons/monitor.png", resp.data)
         for removed_label in [
@@ -55,8 +75,143 @@ class FastMailAppTestCase(unittest.TestCase):
             b"Chamados SAC Abertos",
             b">Sac</a>",
             b">Destinat\xc3\xa1rios</a>",
+            b"Coleta Individual (Leitor)",
+            b"Coleta R\xc3\xa1pida",
         ]:
             self.assertNotIn(removed_label, resp.data)
+
+    def test_dashboard_shows_registered_clients_and_product_client(self):
+        self.login()
+        with self.app.app_context():
+            cliente_produto = Cliente(codigo="DASH-01", nome="Cliente Dashboard")
+            cliente_sem_entregas = Cliente(codigo="DASH-02", nome="Cliente sem AR")
+            db.session.add_all([cliente_produto, cliente_sem_entregas])
+            db.session.flush()
+            produto = Produto(codigo="DASH-P1", nome="Produto Dashboard", cliente_id=cliente_produto.id)
+            db.session.add(produto)
+            db.session.flush()
+            db.session.add(
+                Entrega(
+                    codigo_entrega="DASH-AR-01",
+                    codigo_barras="DASH-BR-01",
+                    produto_id=produto.id,
+                    status_codigo="CADASTRADA",
+                    status_label="Cadastrada",
+                    data_vencimento=date.today(),
+                )
+            )
+            db.session.commit()
+
+        resp = self.client.get("/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn(b"<span>Cliente Dashboard</span><strong>1</strong>", resp.data)
+        self.assertIn(b"<span>Cliente sem AR</span><strong>0</strong>", resp.data)
+
+    def test_dashboard_filters_by_due_product_and_current_month(self):
+        self.login()
+        current_due = date.today().replace(day=15)
+        previous_due = (current_due - timedelta(days=40)).replace(day=15)
+        next_due = (current_due + timedelta(days=40)).replace(day=15)
+        with self.app.app_context():
+            Entrega.query.update({Entrega.arquivada_historico: True}, synchronize_session=False)
+            cliente = Cliente(codigo="DASH-VCT", nome="Cliente Vencimento")
+            db.session.add(cliente)
+            db.session.flush()
+            produto_vct10 = Produto(
+                codigo="DASH-VCT10",
+                nome="UNM CARTA COB PJ CP VCT 10",
+                cliente_id=cliente.id,
+            )
+            produto_vct20 = Produto(
+                codigo="DASH-VCT20",
+                nome="UNM CARTA COB PJ CP VCT 20",
+                cliente_id=cliente.id,
+            )
+            db.session.add_all([produto_vct10, produto_vct20])
+            db.session.flush()
+
+            edicoes = [
+                (produto_vct10, current_due, "DASH-ED-CURRENT"),
+                (produto_vct10, previous_due, "DASH-ED-PREVIOUS"),
+                (produto_vct10, next_due, "DASH-ED-NEXT"),
+                (produto_vct20, current_due, "DASH-ED-OTHER-PRODUCT"),
+            ]
+            for produto, vencimento, codigo in edicoes:
+                edicao = Edicao(
+                    produto_id=produto.id,
+                    codigo=codigo,
+                    nome=codigo,
+                    data_movimento=vencimento,
+                    data_vencimento=vencimento,
+                    ativa=True,
+                )
+                db.session.add(edicao)
+                db.session.flush()
+                db.session.add(
+                    Entrega(
+                        codigo_entrega=f"{codigo}-AR",
+                        codigo_barras=f"{codigo}-BR",
+                        cliente_id=None,
+                        produto_id=produto.id,
+                        edicao_id=edicao.id,
+                        data_movimento=vencimento,
+                        data_vencimento=None,
+                    )
+                )
+            db.session.commit()
+            produto_vct10_id = produto_vct10.id
+
+        selected = self.client.get(f"/?vencimento_id={produto_vct10_id}")
+        self.assertEqual(selected.status_code, 200)
+        self.assertIn(b"UNM CARTA COB PJ CP VCT 10", selected.data)
+        self.assertIn(b"<span>A.R.s ativos no m\xc3\xaas</span><strong>1</strong>", selected.data)
+        self.assertIn(b"<span>Cliente Vencimento</span><strong>1</strong>", selected.data)
+
+        all_vencimentos = self.client.get("/")
+        self.assertIn(b"<span>A.R.s ativos no m\xc3\xaas</span><strong>2</strong>", all_vencimentos.data)
+
+    def test_dashboard_includes_vila_rica_products_and_filters_current_month(self):
+        self.login()
+        current_due = date.today().replace(day=15)
+        previous_due = (current_due - timedelta(days=40)).replace(day=15)
+        next_due = (current_due + timedelta(days=40)).replace(day=15)
+        with self.app.app_context():
+            Entrega.query.update({Entrega.arquivada_historico: True}, synchronize_session=False)
+            produto = Produto.query.filter_by(codigo="VR-01").one()
+            produto_id = produto.id
+            for vencimento, codigo in [
+                (current_due, "VR-DASH-CURRENT"),
+                (previous_due, "VR-DASH-PREVIOUS"),
+                (next_due, "VR-DASH-NEXT"),
+            ]:
+                edicao = Edicao(
+                    produto_id=produto_id,
+                    codigo=codigo,
+                    nome=codigo,
+                    data_movimento=vencimento,
+                    data_vencimento=vencimento,
+                    ativa=True,
+                )
+                db.session.add(edicao)
+                db.session.flush()
+                db.session.add(
+                    Entrega(
+                        codigo_entrega=f"{codigo}-AR",
+                        codigo_barras=f"{codigo}-BR",
+                        produto_id=produto_id,
+                        edicao_id=edicao.id,
+                        data_movimento=vencimento,
+                    )
+                )
+            db.session.commit()
+
+        response = self.client.get(f"/?vencimento_id={produto_id}")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"CD Atlantic Ville", response.data)
+        self.assertIn(b"CD Rosangela Carvalho", response.data)
+        self.assertIn(b"Vila Rica - Entrega urgente", response.data)
+        self.assertIn(b"<span>A.R.s ativos no m\xc3\xaas</span><strong>1</strong>", response.data)
+        self.assertIn(b"<span>Vila Rica Adm de Condominios</span><strong>1</strong>", response.data)
 
     def test_barcode_parser_and_svg(self):
         parsed = parse_bulk_codes("fm001\n FM002 , fm001; FM003\n\nfm002")
@@ -117,12 +272,20 @@ class FastMailAppTestCase(unittest.TestCase):
         )
         self.assertEqual(r.status_code, 200)
         self.assertIn(b"FM999999999BR", r.data)
-        self.assertIn(b"FSA-01", r.data)
+        with self.app.app_context():
+            ent_created = Entrega.query.filter_by(codigo_barras="FM999999999BR").first()
+            self.assertIsNotNone(ent_created)
+            self.assertEqual(ent_created.roteiro, "FSA-01")
+        r_form_ar = self.client.get("/cadastro/ar")
+        self.assertEqual(r_form_ar.status_code, 200)
+        self.assertNotIn(b'name="roteiro"', r_form_ar.data)
 
         # Cadastro de A.R (/cadastro/ar) começa com Produto vazio até escolher o Cliente
         r_ar_get = self.client.get("/cadastro/ar")
         self.assertEqual(r_ar_get.status_code, 200)
         self.assertIn(b"Cadastro de A.R", r_ar_get.data)
+        self.assertIn(b'name="lote_recebido"', r_ar_get.data)
+        self.assertNotIn(b'name="lote_id"', r_ar_get.data)
         self.assertNotIn(b"UNM Carta Cob PF CP VCT 01", r_ar_get.data)
         self.assertNotIn(b"CD Diplomata", r_ar_get.data)
 
@@ -159,6 +322,7 @@ class FastMailAppTestCase(unittest.TestCase):
                 "cidade": "FEIRA DE SANTANA",
                 "estado": "BA",
                 "telefone": "991983208",
+                "lote_recebido": "24548",
                 "data_movimento": "2026-11-30",
             },
             follow_redirects=True,
@@ -182,6 +346,10 @@ class FastMailAppTestCase(unittest.TestCase):
             ent_ar = Entrega.query.filter_by(codigo_barras="UN000001256698BR").first()
             self.assertIsNotNone(ent_ar)
             eid_ar = ent_ar.id
+            self.assertEqual(ent_ar.lote_recebido, "24548")
+            self.assertIsNone(ent_ar.lote_id)
+        self.assertIn(b"<span class=\"legacy-lbl\">Lote:</span> <span class=\"legacy-val\">24548</span>", r_ar.data)
+        self.assertIn(b"<span class=\"legacy-lbl\">Lote de Baixa:</span> <span class=\"legacy-val\"></span>", r_ar.data)
 
         r_imp = self.client.get(f"/consulta/entregas/{eid_ar}/imprimir-ar")
         self.assertEqual(r_imp.status_code, 200)
@@ -285,9 +453,52 @@ class FastMailAppTestCase(unittest.TestCase):
         )
         self.assertTrue(r_ler_fms.get_json()["ok"])
 
+        r_print = self.client.get(f"/operacao/listas/{lid}?print=1")
+        self.assertEqual(r_print.status_code, 200)
+        self.assertIn(b"@page { size: A4 portrait", r_print.data)
+        for report_label in [
+            b"Lista de Entrega",
+            b"Resumido",
+            b"Detalhado",
+            b"Entregues",
+            b"Devolvidos",
+            b"N\xc3\xa3o Visitados",
+            b"Destinat\xc3\xa1rio Cadastrado",
+            b"Entregador (Sa\xc3\xadda)",
+            b"Entregador (Retorno)",
+        ]:
+            self.assertIn(report_label, r_print.data)
+        self.assertNotIn(b"Leitura de Documentos", r_print.data)
+        r_print_summary = self.client.get(f"/operacao/listas/{lid}?print=1&modo=resumo")
+        self.assertIn(b"Resumido", r_print_summary.data)
+        self.assertNotIn(b"Detalhado", r_print_summary.data)
+        self.assertIn(b"Resumo + Detalhe", r_print_summary.data)
+
+        with self.app.app_context():
+            lista = db.session.get(Lista, lid)
+            motorista_novo = Entregador.query.filter(Entregador.id != lista.entregador_id).first()
+            motorista_novo_id = motorista_novo.id
+            itens_ids = [item.entrega_id for item in lista.itens]
+        r_trocar_motorista = self.client.post(
+            f"/operacao/listas/{lid}/trocar-motorista",
+            data={"entregador_id": str(motorista_novo_id)},
+            follow_redirects=True,
+        )
+        self.assertEqual(r_trocar_motorista.status_code, 200)
+        self.assertIn(b"Motorista da lista", r_trocar_motorista.data)
+        with self.app.app_context():
+            lista_atualizada = db.session.get(Lista, lid)
+            self.assertEqual(lista_atualizada.entregador_id, motorista_novo_id)
+            self.assertEqual(lista_atualizada.distribuidor_id, lista_atualizada.entregador.distribuidor_id)
+            for entrega_id in itens_ids:
+                entrega = db.session.get(Entrega, entrega_id)
+                self.assertEqual(entrega.entregador_id, motorista_novo_id)
+                self.assertEqual(entrega.distribuidor_id, lista_atualizada.distribuidor_id)
+
         # Link no nome do motorista na listagem
         r_list = self.client.get("/operacao/listas")
         self.assertIn(f'/operacao/listas/{lid}'.encode(), r_list.data)
+        self.assertIn(b'Trocar motorista', r_list.data)
 
         # Listas automáticas
         r = self.client.post(
@@ -303,6 +514,8 @@ class FastMailAppTestCase(unittest.TestCase):
         self.assertEqual(r_bx_get.status_code, 200)
         self.assertNotIn(b'value="PENDENTE"', r_bx_get.data)
         self.assertNotIn(b'value="CUSTODIA"', r_bx_get.data)
+        self.assertNotIn(b'name="recebedor_nome"', r_bx_get.data)
+        self.assertNotIn(b'name="recebedor_doc"', r_bx_get.data)
         self.assertIn(b">Complemento<", r_bx_get.data)
         self.assertIn(b"AREA DE RISCO", r_bx_get.data)
         self.assertIn(b"RECUSADO PELO PROPRIO", r_bx_get.data)
@@ -431,9 +644,20 @@ class FastMailAppTestCase(unittest.TestCase):
     def test_consulta_historico_e_cancelamento_auditado(self):
         self.login()
         # Busca no histórico integrado
-        r = self.client.get("/consulta/entregas?escopo=historico&cod_barras=FM000100010BR")
+        r = self.client.get("/consulta/entregas?cod_barras=FM000100010BR&nome=nome-inexistente")
         self.assertEqual(r.status_code, 200)
         self.assertIn(b"FM000100010BR", r.data)
+        for removed_filter in [
+            b"Escopo (Hist\xc3\xb3rico Integrado)",
+            b'name="cliente_id"',
+            b'name="status_codigo"',
+            b'name="dt_inicial"',
+            b'name="dt_final"',
+            b">Pesquisar<",
+            b">Limpar<",
+        ]:
+            self.assertNotIn(removed_filter, r.data)
+        self.assertIn(b"requestSubmit()", r.data)
 
         # Cancelamento auditado
         with self.app.app_context():

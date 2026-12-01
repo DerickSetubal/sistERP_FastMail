@@ -366,6 +366,7 @@ class Entrega(db.Model):
     roteiro = db.Column(db.String(40), default="R01", index=True)
     protocolo = db.Column(db.Integer, nullable=True)
     codigo_postagem_ar = db.Column(db.String(50), default="", index=True)
+    lote_recebido = db.Column(db.String(60), default="", nullable=False)
     lote_id = db.Column(db.Integer, db.ForeignKey("lotes.id"), nullable=True)
     lista_atual_id = db.Column(db.Integer, db.ForeignKey("listas.id"), nullable=True)
 

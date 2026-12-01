@@ -55,7 +55,7 @@
     </div>
 
     <div style="display:flex;gap:8px;margin-left:auto;padding-bottom:4px;flex-wrap:wrap;">
-      <button type="button" class="btn btn-outline" onclick="window.print()">{{ icon_img('print') }} Imprimir</button>
+      <a href="{{ url_for('operacao.lista_detalhe', lid=lista.id, print='1') }}" class="btn btn-outline">{{ icon_img('print') }} Imprimir</a>
       <form method="post" action="{{ url_for('operacao.lista_toggle_status', lid=lista.id) }}" style="display:inline;">
         {% if lista.situacao == 'ABERTA' %}
         <button type="submit" class="btn btn-success">{{ icon_img('check') }} Liberar Lista</button>

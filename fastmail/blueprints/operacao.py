@@ -261,6 +261,44 @@ def lista_toggle_status(lid: int):
     return redirect(request.referrer or url_for("operacao.listas"))
 
 
+@operacao_bp.route("/listas/<int:lid>/trocar-motorista", methods=["POST"])
+@login_required
+def lista_trocar_motorista(lid: int):
+    lst = Lista.query.get_or_404(lid)
+    entregador_id = parse_int(request.form.get("entregador_id"))
+    novo_entregador = db.session.get(Entregador, entregador_id) if entregador_id else None
+
+    if not novo_entregador or not novo_entregador.ativo:
+        flash("Selecione um motorista ativo cadastrado no sistema.", "warning")
+        return redirect(url_for("operacao.listas"))
+
+    entregador_anterior_id = lst.entregador_id
+    motorista_anterior = lst.entregador.nome if lst.entregador else "Sem motorista"
+    if entregador_anterior_id == novo_entregador.id:
+        flash(f"A lista {lst.codigo} já está atribuída a {novo_entregador.nome}.", "info")
+        return redirect(url_for("operacao.listas"))
+
+    lst.entregador_id = novo_entregador.id
+    lst.distribuidor_id = novo_entregador.distribuidor_id
+    for item in lst.itens:
+        item.entrega.entregador_id = novo_entregador.id
+        item.entrega.distribuidor_id = novo_entregador.distribuidor_id
+
+    log_audit(
+        "LISTA_TROCAR_MOTORISTA",
+        "Lista",
+        f"Lista {lst.codigo}: motorista alterado de {motorista_anterior} para {novo_entregador.nome}",
+        lst.id,
+        detalhes={
+            "entregador_anterior_id": entregador_anterior_id,
+            "entregador_novo_id": novo_entregador.id,
+        },
+    )
+    db.session.commit()
+    flash(f"Motorista da lista {lst.codigo} alterado para {novo_entregador.nome}.", "success")
+    return redirect(url_for("operacao.listas"))
+
+
 @operacao_bp.route("/listas/<int:lid>/excluir", methods=["POST"])
 @login_required
 def lista_excluir(lid: int):
@@ -383,6 +421,42 @@ def lista_ler_codigo(lid: int):
 @login_required
 def lista_detalhe(lid: int):
     lst = Lista.query.get_or_404(lid)
+
+    if request.method == "GET" and request.args.get("print") == "1":
+        modo_impressao = (request.args.get("modo") or "resumo_detalhe").strip().lower()
+        if modo_impressao not in ("resumo", "resumo_detalhe", "detalhe", "romaneio"):
+            modo_impressao = "resumo_detalhe"
+        itens_impressao = sorted(lst.itens, key=lambda item: (item.ordem or 0, item.id))
+        itens_por_produto: dict[str, list[ListaItem]] = defaultdict(list)
+        for item in itens_impressao:
+            entrega = item.entrega
+            produto = entrega.produto or (entrega.edicao.produto if entrega.edicao else None)
+            itens_por_produto[produto.nome if produto else "Sem produto"].append(item)
+
+        resumo_produtos = []
+        for nome_produto, itens_produto in itens_por_produto.items():
+            entregues = sum(item.entrega.status_codigo == "ENTREGUE" for item in itens_produto)
+            devolvidos = sum(item.entrega.status_codigo == "DEVOLVIDA" for item in itens_produto)
+            resumo_produtos.append(
+                {
+                    "produto": nome_produto,
+                    "itens": len(itens_produto),
+                    "entregues": entregues,
+                    "devolvidos": devolvidos,
+                    "nao_visitados": len(itens_produto) - entregues - devolvidos,
+                }
+            )
+
+        origem = lst.distribuidor or lst.transportadora
+        return render_template(
+            "operacao/lista_impressao.html",
+            lista=lst,
+            itens=itens_impressao,
+            resumo_produtos=resumo_produtos,
+            origem=origem,
+            impressa_em=now_local(),
+            modo_impressao=modo_impressao,
+        )
 
     if request.method == "POST":
         action = request.form.get("action") or "add_code"

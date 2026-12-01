@@ -11,8 +11,8 @@ from werkzeug.utils import secure_filename
 
 from fastmail.blueprints import role_required
 from fastmail.extensions import db
-from fastmail.models import AuditLog, Cliente, Entrega, EntregaDigitalizacao, EntregaEvento, ListaItem, Produto
-from fastmail.services.audit import get_status_meta, log_audit, parse_date, parse_int
+from fastmail.models import AuditLog, Entrega, EntregaDigitalizacao, EntregaEvento, ListaItem, Produto
+from fastmail.services.audit import get_status_meta, log_audit, parse_int
 
 consulta_bp = Blueprint("consulta", __name__, url_prefix="/consulta")
 
@@ -50,34 +50,17 @@ def entregas():
     cod_barras = (request.args.get("cod_barras") or "").strip().upper()
     nome = (request.args.get("nome") or "").strip()
     chave = (request.args.get("chave") or "").strip().upper()
-    escopo = request.args.get("escopo", "ativas")  # ativas | historico | todas
-    cliente_id = parse_int(request.args.get("cliente_id"))
-    status_cod = (request.args.get("status_codigo") or "").strip().upper()
-    dt_ini = parse_date(request.args.get("dt_inicial"))
-    dt_fim = parse_date(request.args.get("dt_final"))
 
     query = Entrega.query
-    if escopo == "ativas":
-        query = query.filter(Entrega.arquivada_historico.is_(False))
-    elif escopo == "historico":
-        query = query.filter(Entrega.arquivada_historico.is_(True))
-
-    if cod_entrega:
-        query = query.filter(Entrega.codigo_entrega.ilike(f"%{cod_entrega}%"))
     if cod_barras:
         query = query.filter(Entrega.codigo_barras.ilike(f"%{cod_barras}%"))
-    if nome:
-        query = query.filter(Entrega.destinatario_nome.ilike(f"%{nome}%"))
-    if chave:
-        query = query.filter(Entrega.chave.ilike(f"%{chave}%"))
-    if cliente_id:
-        query = query.filter(Entrega.cliente_id == cliente_id)
-    if status_cod:
-        query = query.filter(Entrega.status_codigo == status_cod)
-    if dt_ini:
-        query = query.filter(Entrega.data_movimento >= dt_ini)
-    if dt_fim:
-        query = query.filter(Entrega.data_movimento <= dt_fim)
+    else:
+        if cod_entrega:
+            query = query.filter(Entrega.codigo_entrega.ilike(f"%{cod_entrega}%"))
+        if nome:
+            query = query.filter(Entrega.destinatario_nome.ilike(f"%{nome}%"))
+        if chave:
+            query = query.filter(Entrega.chave.ilike(f"%{chave}%"))
 
     page = parse_int(request.args.get("page"), 1) or 1
     pagination = query.order_by(Entrega.id.desc()).paginate(page=page, per_page=25, error_out=False)
@@ -87,17 +70,11 @@ def entregas():
         "consulta/entregas.html",
         entregas=pagination.items,
         pagination=pagination,
-        clientes=Cliente.query.filter_by(ativo=True).order_by(Cliente.nome.asc()).all(),
         filtro={
             "cod_entrega": cod_entrega,
             "cod_barras": cod_barras,
             "nome": nome,
             "chave": chave,
-            "escopo": escopo,
-            "cliente_id": cliente_id,
-            "status_codigo": status_cod,
-            "dt_inicial": request.args.get("dt_inicial", ""),
-            "dt_final": request.args.get("dt_final", ""),
         },
     )
 
