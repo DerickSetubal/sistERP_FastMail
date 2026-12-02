@@ -52,7 +52,7 @@
         <label>Entregador (opcional)</label>
         <select id="colEnt" class="fm-select">
           <option value="">Não vincular agora</option>
-          {% for e in entregadores %}<option value="{{ e.id }}">{{ e.nome }} ({{ e.roteiro_padrao or '-' }})</option>{% endfor %}
+          {% for e in entregadores %}<option value="{{ e.id }}">{{ e.nome }}</option>{% endfor %}
         </select>
       </div>
       <div class="fm-field">
@@ -85,7 +85,7 @@
     <div class="fm-card-title">{{ icon_img('list') }} Últimas Coletas Registradas</div>
     <div class="fm-table-wrap">
       <table class="fm-table" id="coletaTable">
-        <thead><tr><th>Cód. Barras</th><th>Entrega</th><th>Cliente</th><th>Destinatário</th><th>Roteiro</th><th>Situação</th></tr></thead>
+        <thead><tr><th>Cód. Barras</th><th>Entrega</th><th>Cliente</th><th>Destinatário</th><th>Situação</th></tr></thead>
         <tbody>
           {% for e in ultimas_coletas %}
           <tr>
@@ -93,7 +93,6 @@
             <td>{{ e.codigo_entrega }}</td>
             <td>{{ e.cliente.nome if e.cliente else '-' }}</td>
             <td>{{ e.destinatario_nome or '-' }}</td>
-            <td><span class="badge badge-secondary">{{ e.roteiro or '-' }}</span></td>
             <td>{{ status_badge(e.status_codigo, e.status_label) }}</td>
           </tr>
           {% endfor %}
@@ -133,7 +132,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const resp = await fetch("{{ url_for('operacao.coleta_bipar') }}", {
       method: 'POST',
-      headers: {'Content-Type': 'application/json'},
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content
+      },
       body: JSON.stringify({
         codigo: code,
         distribuidor_id: document.getElementById('colDist').value,
@@ -159,7 +161,6 @@ document.addEventListener('DOMContentLoaded', () => {
         <td>${ent.codigo_entrega}</td>
         <td>${ent.cliente}</td>
         <td>${ent.destinatario}</td>
-        <td><span class="badge badge-secondary">${ent.roteiro}</span></td>
         <td><span class="badge badge-indigo">${ent.status_label}</span></td>`;
       tbody.prepend(tr);
     } else {

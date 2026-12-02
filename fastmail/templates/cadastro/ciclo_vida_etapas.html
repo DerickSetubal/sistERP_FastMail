@@ -11,6 +11,7 @@
   <div class="fm-card">
     <div class="fm-card-title">{{ icon_img('add') }} Nova Etapa</div>
     <form method="post" class="fm-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="fm-grid fm-cols-2">
         <div class="fm-field"><label>Ordem</label><input type="number" name="ordem" class="fm-input" value="{{ ciclo.etapas|length + 1 }}"></div>
         <div class="fm-field"><label>Cor Badge</label><select name="cor" class="fm-select"><option value="secondary">Cinza</option><option value="info">Azul</option><option value="warning">Amarelo</option><option value="orange">Laranja</option><option value="success">Verde</option><option value="danger">Vermelho</option></select></div>

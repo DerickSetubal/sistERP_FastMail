@@ -35,7 +35,7 @@
     <div class="fm-field">
       <label>Ordem</label>
       <select name="ordem" class="fm-select">
-        {% for o in ['Arquivo', 'CEP', 'Roteiro', 'Destinatário'] %}
+        {% for o in ['Arquivo', 'CEP', 'Destinatário'] %}
         <option value="{{ o }}" {% if params.get('ordem','Arquivo')==o %}selected{% endif %}>{{ o }}</option>
         {% endfor %}
       </select>
@@ -67,8 +67,6 @@
         {% endfor %}
       </select>
     </div>
-    <div class="fm-field"><label>Roteiro (de)</label><input type="text" name="roteiro_ini" value="{{ params.get('roteiro_ini','') }}" class="fm-input" placeholder="Ex.: FSA-01"></div>
-    <div class="fm-field"><label>Roteiro (até)</label><input type="text" name="roteiro_fim" value="{{ params.get('roteiro_fim','') }}" class="fm-input" placeholder="Ex.: SSA-99"></div>
     <div><button type="submit" class="btn btn-primary" style="width:100%;">{{ icon_img('view') }} Visualiza</button></div>
   </form>
 </div>

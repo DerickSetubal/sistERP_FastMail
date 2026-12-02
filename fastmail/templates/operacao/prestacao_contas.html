@@ -12,6 +12,7 @@
   <div class="fm-card">
     <div class="fm-card-title">{{ icon_img('add') }} Gerar Prestação de Contas</div>
     <form method="post" class="fm-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="action" value="create">
       <div class="fm-field"><label>Distribuidor *</label><select name="distribuidor_id" class="fm-select">{% for d in distribuidores %}<option value="{{ d.id }}">{{ d.nome }}</option>{% endfor %}</select></div>
       <div class="fm-field"><label>Entregador (opcional)</label><select name="entregador_id" class="fm-select"><option value="">Todos do Distribuidor</option>{% for e in entregadores %}<option value="{{ e.id }}">{{ e.nome }}</option>{% endfor %}</select></div>
@@ -47,6 +48,7 @@
             <td>
               {% if p.situacao != 'APROVADA' %}
               <form method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="action" value="aprovar">
                 <input type="hidden" name="pc_id" value="{{ p.id }}">
                 <button type="submit" class="btn btn-success btn-sm">{{ icon_img('check') }} Aprovar</button>

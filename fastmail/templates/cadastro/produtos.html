@@ -90,6 +90,7 @@
             <button type="button" class="btn btn-secondary btn-sm"
               onclick='openProdutoModal({{ {"id": p.id, "codigo": p.codigo, "cliente_id": p.cliente_id or "", "nome": p.nome, "modalidade_id": p.modalidade_id or "", "ciclo_vida_id": p.ciclo_vida_id or "", "faixa_id": p.faixa_id or "", "peso_padrao": p.peso_padrao, "valor_unitario": p.valor_unitario, "ativo": p.ativo}|tojson }})'>{{ icon_img('edit') }} Editar</button>
             <form method="post" action="{{ url_for('cadastro.produto_excluir', pid=p.id) }}" style="display:inline;" onsubmit="return confirm('Confirma excluir/inativar o produto {{ p.nome }}?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button type="submit" class="btn btn-danger btn-sm">{{ icon_img('delete') }}</button>
             </form>
           </td>
@@ -110,6 +111,7 @@
       <button type="button" class="btn btn-outline btn-sm" data-modal-close>&times;</button>
     </div>
     <form method="post" action="{{ url_for('cadastro.produto_salvar') }}" class="fm-grid fm-cols-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="id" id="prod_id">
       <div class="fm-field">
         <label>Código</label>

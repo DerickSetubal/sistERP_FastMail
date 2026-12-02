@@ -48,6 +48,7 @@
   <div class="fm-modal">
     <div class="fm-modal-head"><h3 style="margin:0;" id="faixaTitle">Nova Faixa de CEP</h3><button type="button" class="btn btn-outline btn-sm" data-modal-close>&times;</button></div>
     <form method="post" class="fm-grid fm-cols-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="id" id="fx_id">
       <div class="fm-field"><label>Código</label><input type="text" name="codigo" id="fx_cod" class="fm-input" placeholder="Auto"></div>
       <div class="fm-field"><label>Nome da Faixa *</label><input type="text" name="nome" id="fx_nome" class="fm-input" required></div>

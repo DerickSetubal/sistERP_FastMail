@@ -6,6 +6,10 @@ from collections import defaultdict
 from datetime import date, timedelta
 from typing import Any
 
+from flask import has_request_context
+from flask_login import current_user
+from sqlalchemy import or_
+
 from fastmail.models import (
     Cliente,
     Distribuidor,
@@ -21,8 +25,26 @@ from fastmail.services.audit import parse_date, parse_int
 from fastmail.services.barcode import parse_bulk_codes
 
 
+def scope_query(query, model):
+    if (
+        has_request_context()
+        and current_user.is_authenticated
+        and not current_user.has_role("Administrador")
+    ):
+        return query.filter(
+            or_(
+                model.distribuidor_id == current_user.distribuidor_id,
+                model.distribuidor_id.is_(None),
+            )
+        )
+    return query
+
+
 def base_entrega_query(params: dict[str, Any]):
-    query = Entrega.query.filter(Entrega.arquivada_historico.is_(False))
+    query = scope_query(
+        Entrega.query.filter(Entrega.arquivada_historico.is_(False)),
+        Entrega,
+    )
 
     cliente_id = parse_int(params.get("cliente_id"))
     produto_id = parse_int(params.get("produto_id"))
@@ -204,9 +226,12 @@ def build_performance_report(report_type: str, params: dict[str, Any]) -> dict[s
 
 
 def build_entregadores_report(report_type: str, params: dict[str, Any]) -> dict[str, Any]:
-    query = Entrega.query.filter(
-        Entrega.arquivada_historico.is_(False),
-        Entrega.finalizado.is_(False),
+    query = scope_query(
+        Entrega.query.filter(
+            Entrega.arquivada_historico.is_(False),
+            Entrega.finalizado.is_(False),
+        ),
+        Entrega,
     )
 
     distribuidor_id = parse_int(params.get("distribuidor_id"))
@@ -345,7 +370,10 @@ def build_movimentos_report(report_type: str, params: dict[str, Any]) -> dict[st
     elif report_type == "posicao_lotes":
         title = "Movimentos — Posição de Lotes"
         columns = ["Lote", "Tipo", "Situação Lote", "Total Itens", "Entregues", "Pendentes"]
-        lotes = Lote.query.order_by(Lote.created_at.desc()).all()
+        lotes = scope_query(
+            Lote.query.order_by(Lote.created_at.desc()),
+            Lote,
+        ).all()
         rows = []
         for lt in lotes:
             its = lt.entregas
@@ -401,9 +429,12 @@ def build_movimentos_report(report_type: str, params: dict[str, Any]) -> dict[st
     elif report_type == "cadastradas_dia":
         ref_date = parse_date(params.get("dt_referencia"), today) or today
         title = f"Encomendas Cadastradas no Dia ({ref_date.strftime('%d/%m/%Y')})"
-        items = Entrega.query.filter(
-            Entrega.data_cadastro == ref_date,
-            Entrega.arquivada_historico.is_(False),
+        items = scope_query(
+            Entrega.query.filter(
+                Entrega.data_cadastro == ref_date,
+                Entrega.arquivada_historico.is_(False),
+            ),
+            Entrega,
         ).order_by(Entrega.id.desc()).all()
         columns = ["Cód. Entrega", "Cód. Barras", "Cliente", "Produto", "Destinatário", "Cidade/UF", "Situação"]
         rows = [
@@ -424,9 +455,12 @@ def build_movimentos_report(report_type: str, params: dict[str, Any]) -> dict[st
     else:  # coletadas_dia
         ref_date = parse_date(params.get("dt_referencia"), today) or today
         title = f"Encomendas Coletadas no Dia ({ref_date.strftime('%d/%m/%Y')})"
-        items = Entrega.query.filter(
-            Entrega.data_coleta == ref_date,
-            Entrega.arquivada_historico.is_(False),
+        items = scope_query(
+            Entrega.query.filter(
+                Entrega.data_coleta == ref_date,
+                Entrega.arquivada_historico.is_(False),
+            ),
+            Entrega,
         ).order_by(Entrega.id.desc()).all()
         columns = ["Cód. Entrega", "Cód. Barras", "Distribuidor", "Entregador", "Destinatário", "Roteiro", "Situação"]
         rows = [
@@ -460,7 +494,10 @@ def build_movimentos_report(report_type: str, params: dict[str, Any]) -> dict[st
 
 
 def query_ars_ou_etiquetas(params: dict[str, Any], default_limit: int = 1000) -> list[Entrega]:
-    query = Entrega.query.filter(Entrega.arquivada_historico.is_(False))
+    query = scope_query(
+        Entrega.query.filter(Entrega.arquivada_historico.is_(False)),
+        Entrega,
+    )
 
     cliente_id = parse_int(params.get("cliente_id"))
     produto_id = parse_int(params.get("produto_id"))
@@ -532,10 +569,13 @@ def query_ars_avulsos(raw_codes: str) -> dict[str, Any]:
     not_found: list[str] = []
 
     if codes:
-        matches = Entrega.query.filter(
-            (Entrega.codigo_barras.in_(codes))
-            | (Entrega.chave.in_(codes))
-            | (Entrega.codigo_entrega.in_(codes))
+        matches = scope_query(
+            Entrega.query.filter(
+                (Entrega.codigo_barras.in_(codes))
+                | (Entrega.chave.in_(codes))
+                | (Entrega.codigo_entrega.in_(codes))
+            ),
+            Entrega,
         ).all()
         by_key: dict[str, Entrega] = {}
         for m in matches:

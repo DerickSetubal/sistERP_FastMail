@@ -16,6 +16,7 @@
   <div class="fm-card">
     <div class="fm-card-title">{{ icon_img('add') }} Nova Edição</div>
     <form method="post" class="fm-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="fm-field">
         <label>Código da Edição *</label>
         <input type="text" name="codigo" class="fm-input" placeholder="Ex.: ED-202612" required>

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from flask import Blueprint, flash, redirect, render_template, request, session, url_for
+from urllib.parse import urlsplit
+
+from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 
 from fastmail.extensions import db
@@ -10,10 +12,35 @@ from fastmail.services.audit import log_audit, parse_int
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 
 
+def _safe_next_url(target: str | None) -> str | None:
+    if not target or target != target.strip() or "\\" in target:
+        return None
+    if any(ord(char) < 32 for char in target):
+        return None
+
+    try:
+        parsed = urlsplit(target)
+    except ValueError:
+        return None
+    if parsed.scheme or parsed.netloc or not parsed.path.startswith("/"):
+        return None
+    if target.startswith("//") or parsed.path.startswith("//"):
+        return None
+    return target
+
+
+def _default_redirect_for_user(user: Usuario) -> str:
+    if user.perfil and user.perfil.nome == "Atendimento SAC":
+        return url_for("main.sac_index")
+    if user.perfil and user.perfil.nome == "Conferente / Baixa":
+        return url_for("operacao.listas")
+    return url_for("main.dashboard")
+
+
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
     if current_user.is_authenticated:
-        return redirect(url_for("main.dashboard"))
+        return redirect(_default_redirect_for_user(current_user))
 
     if request.method == "POST":
         username = (request.form.get("username") or "").strip().upper()
@@ -35,13 +62,13 @@ def login():
         log_audit("LOGIN", "Usuario", f"Login realizado por {user.username}", user.id)
         db.session.commit()
         flash(f"Bem-vindo(a) ao Fast Mail, {user.nome_completo}!", "success")
-        next_url = request.args.get("next")
-        return redirect(next_url or url_for("main.dashboard"))
+        next_url = _safe_next_url(request.args.get("next"))
+        return redirect(next_url or _default_redirect_for_user(user))
 
     return render_template("auth/login.html")
 
 
-@auth_bp.route("/logout", methods=["POST", "GET"])
+@auth_bp.route("/logout", methods=["POST"])
 @login_required
 def logout():
     log_audit("LOGOUT", "Usuario", f"Logout de {current_user.username}", current_user.id, commit=True)
@@ -70,7 +97,7 @@ def change_password():
             log_audit("ALTERAR_SENHA", "Usuario", f"Senha alterada pelo usuário {current_user.username}", current_user.id)
             db.session.commit()
             flash("Senha atualizada com sucesso!", "success")
-            return redirect(url_for("main.dashboard"))
+            return redirect(_default_redirect_for_user(current_user))
 
     return render_template("auth/change_password.html")
 
@@ -79,8 +106,10 @@ def change_password():
 @login_required
 def switch_scope():
     dist_id = parse_int(request.form.get("distribuidor_id"))
-    dist = Distribuidor.query.get(dist_id) if dist_id else None
+    dist = db.session.get(Distribuidor, dist_id) if dist_id else None
     if dist and dist.ativo:
+        if not current_user.has_role("Administrador") and dist.id != current_user.distribuidor_id:
+            abort(403)
         session["active_distribuidor_id"] = dist.id
         flash(f"Escopo ativo alterado para: {dist.nome}.", "info")
-    return redirect(request.referrer or url_for("main.dashboard"))
+    return redirect(request.referrer or _default_redirect_for_user(current_user))

@@ -13,6 +13,7 @@
   <div class="fm-card">
     <div class="fm-card-title">{{ icon_img('add') }} Novo Insumo</div>
     <form method="post" class="fm-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="action" value="save">
       <div class="fm-field"><label>Código</label><input type="text" name="codigo" class="fm-input" placeholder="Ex.: INS-04"></div>
       <div class="fm-field"><label>Nome do Insumo *</label><input type="text" name="nome" class="fm-input" required></div>
@@ -27,6 +28,7 @@
     <hr style="border:none;border-top:1px solid var(--fm-border);margin:16px 0;">
     <div class="fm-card-title">{{ icon_img('refresh') }} Movimentar Estoque</div>
     <form method="post" class="fm-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="action" value="movimento">
       <div class="fm-field">
         <label>Insumo</label>

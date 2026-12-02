@@ -57,6 +57,7 @@
     <div style="display:flex;gap:8px;margin-left:auto;padding-bottom:4px;flex-wrap:wrap;">
       <a href="{{ url_for('operacao.lista_detalhe', lid=lista.id, print='1') }}" class="btn btn-outline">{{ icon_img('print') }} Imprimir</a>
       <form method="post" action="{{ url_for('operacao.lista_toggle_status', lid=lista.id) }}" style="display:inline;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         {% if lista.situacao == 'ABERTA' %}
         <button type="submit" class="btn btn-success">{{ icon_img('check') }} Liberar Lista</button>
         {% else %}
@@ -107,6 +108,7 @@
           <td class="no-print" style="text-align:right;">
             {% if lista.situacao == 'ABERTA' %}
             <form method="post" style="display:inline;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="action" value="remove_item">
               <input type="hidden" name="item_id" value="{{ it.id }}">
               <button type="submit" class="btn btn-danger btn-sm">Remover</button>
@@ -138,6 +140,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const sucessoEmpty = document.getElementById('sucessoEmpty');
   const errosBox = document.getElementById('errosBox');
   const errosCountEl = document.getElementById('errosCount');
+  const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
   let erroTotal = 0;
 
   if (new URLSearchParams(window.location.search).get('print') === '1') {
@@ -168,7 +171,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const resp = await fetch("{{ url_for('operacao.lista_ler_codigo', lid=lista.id) }}", {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrfToken
+      },
       body: JSON.stringify({
         codigo: raw,
       })
@@ -204,6 +210,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <td><span class="badge badge-warning">${item.status_label}</span></td>
           <td class="no-print" style="text-align:right;">
             <form method="post" style="display:inline;">
+              <input type="hidden" name="csrf_token" value="${csrfToken}">
               <input type="hidden" name="action" value="remove_item">
               <input type="hidden" name="item_id" value="${item.item_id}">
               <button type="submit" class="btn btn-danger btn-sm">Remover</button>

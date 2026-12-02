@@ -7,7 +7,7 @@
   <button type="button" class="btn btn-primary" onclick="openDestModal()">{{ icon_img('add') }} Novo Destinatário</button>
 </div>
 
-{{ guide_card('destinatarios', 'Destinatários Frequentes', 'Mantenha um catálogo de destinatários com endereço completo e CEP para agilizar o lançamento de novas entregas.', ['Pesquise por nome, CEP ou cidade.', 'Ao informar o CEP, o sistema identifica automaticamente o Roteiro pelas Faixas de CEP cadastradas.']) }}
+{{ guide_card('destinatarios', 'Destinatários Frequentes', 'Mantenha um catálogo de destinatários com endereço completo e CEP para agilizar o lançamento de novas entregas.', ['Pesquise por nome, CEP ou cidade.', 'Reutilize endereços frequentes no cadastro de entregas.']) }}
 
 <div class="fm-card">
   <form method="get" style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -22,7 +22,7 @@
   <div class="fm-table-wrap">
     <table class="fm-table">
       <thead>
-        <tr><th>Nome</th><th>CEP</th><th>Endereço</th><th>Cidade / UF</th><th>Roteiro</th><th>Telefone</th><th style="text-align:right;">Ação</th></tr>
+        <tr><th>Nome</th><th>CEP</th><th>Endereço</th><th>Cidade / UF</th><th>Telefone</th><th style="text-align:right;">Ação</th></tr>
       </thead>
       <tbody>
         {% for d in destinatarios %}
@@ -31,12 +31,12 @@
           <td>{{ d.cep or '-' }}</td>
           <td>{{ d.endereco }} {{ d.numero }} {% if d.bairro %}- {{ d.bairro }}{% endif %}</td>
           <td>{{ d.cidade }}/{{ d.estado }}</td>
-          <td><span class="badge badge-secondary">{{ d.roteiro or '-' }}</span></td>
           <td>{{ d.telefone or '-' }}</td>
           <td style="text-align:right;white-space:nowrap;">
             <button type="button" class="btn btn-secondary btn-sm"
-              onclick='openDestModal({{ {"id": d.id, "nome": d.nome, "cpf_cnpj": d.cpf_cnpj, "cep": d.cep, "endereco": d.endereco, "numero": d.numero, "complemento": d.complemento, "bairro": d.bairro, "cidade": d.cidade, "estado": d.estado, "telefone": d.telefone, "email": d.email, "roteiro": d.roteiro}|tojson }})'>{{ icon_img('edit') }}</button>
+              onclick='openDestModal({{ {"id": d.id, "nome": d.nome, "cpf_cnpj": d.cpf_cnpj, "cep": d.cep, "endereco": d.endereco, "numero": d.numero, "complemento": d.complemento, "bairro": d.bairro, "cidade": d.cidade, "estado": d.estado, "telefone": d.telefone, "email": d.email}|tojson }})'>{{ icon_img('edit') }}</button>
             <form method="post" action="{{ url_for('cadastro.destinatario_excluir', did=d.id) }}" style="display:inline;" onsubmit="return confirm('Remover destinatário {{ d.nome }}?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button type="submit" class="btn btn-danger btn-sm">{{ icon_img('delete') }}</button>
             </form>
           </td>
@@ -57,6 +57,7 @@
       <button type="button" class="btn btn-outline btn-sm" data-modal-close>&times;</button>
     </div>
     <form method="post" class="fm-grid fm-cols-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="id" id="d_id">
       <div class="fm-field" style="grid-column:span 2;"><label>Nome *</label><input type="text" name="nome" id="d_nome" class="fm-input" required></div>
       <div class="fm-field"><label>CPF / CNPJ</label><input type="text" name="cpf_cnpj" id="d_doc" class="fm-input"></div>
@@ -67,7 +68,6 @@
       <div class="fm-field"><label>Bairro</label><input type="text" name="bairro" id="d_bai" class="fm-input"></div>
       <div class="fm-field"><label>Cidade</label><input type="text" name="cidade" id="d_cid" class="fm-input"></div>
       <div class="fm-field"><label>Estado</label><select name="estado" id="d_uf" class="fm-select">{% for u in ufs %}<option value="{{ u }}">{{ u }}</option>{% endfor %}</select></div>
-      <div class="fm-field"><label>Roteiro</label><input type="text" name="roteiro" id="d_rot" class="fm-input" placeholder="Auto pelo CEP"></div>
       <div class="fm-field"><label>Telefone</label><input type="text" name="telefone" id="d_tel" class="fm-input"></div>
       <div class="fm-field" style="grid-column:span 2;"><label>E-mail</label><input type="email" name="email" id="d_email" class="fm-input"></div>
       <div style="grid-column:span 3;display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
@@ -92,7 +92,6 @@ function openDestModal(d) {
   document.getElementById('d_bai').value = d ? (d.bairro||'') : '';
   document.getElementById('d_cid').value = d ? (d.cidade||'') : '';
   document.getElementById('d_uf').value = d ? (d.estado||'BA') : 'BA';
-  document.getElementById('d_rot').value = d ? (d.roteiro||'') : '';
   document.getElementById('d_tel').value = d ? (d.telefone||'') : '';
   document.getElementById('d_email').value = d ? (d.email||'') : '';
   document.getElementById('destModal').classList.add('open');

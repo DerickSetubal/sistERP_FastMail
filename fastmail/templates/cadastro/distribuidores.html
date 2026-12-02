@@ -44,7 +44,7 @@
           <td>{% if d.ativo %}<span class="badge badge-success">Ativo</span>{% else %}<span class="badge badge-secondary">Inativo</span>{% endif %}</td>
           <td style="text-align:right;">
             <button type="button" class="btn btn-secondary btn-sm" onclick='openDistModal({{ {"id": d.id, "codigo": d.codigo, "nome": d.nome, "telefone1": d.telefone1, "telefone2": d.telefone2, "cidade": d.cidade, "estado": d.estado, "responsavel": d.responsavel, "email": d.email, "ativo": d.ativo}|tojson }})'>{{ icon_img('edit') }}</button>
-            <form method="post" action="{{ url_for('cadastro.distribuidor_excluir', did=d.id) }}" style="display:inline;" onsubmit="return confirm('Inativar distribuidor {{ d.nome }}?');"><button class="btn btn-danger btn-sm">{{ icon_img('delete') }}</button></form>
+            <form method="post" action="{{ url_for('cadastro.distribuidor_excluir', did=d.id) }}" style="display:inline;" onsubmit="return confirm('Inativar distribuidor {{ d.nome }}?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-danger btn-sm">{{ icon_img('delete') }}</button></form>
           </td>
         </tr>
         {% endfor %}
@@ -60,6 +60,7 @@
   <div class="fm-modal">
     <div class="fm-modal-head"><h3 style="margin:0;" id="distTitle">Novo Distribuidor</h3><button type="button" class="btn btn-outline btn-sm" data-modal-close>&times;</button></div>
     <form method="post" class="fm-grid fm-cols-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="id" id="dist_id">
       <div class="fm-field"><label>Código</label><input type="text" name="codigo" id="dist_cod" class="fm-input" placeholder="Auto"></div>
       <div class="fm-field"><label>Ativo</label><select name="ativo" id="dist_ativo" class="fm-select"><option value="1">Ativo</option><option value="0">Inativo</option></select></div>

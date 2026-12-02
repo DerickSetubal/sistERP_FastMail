@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{% block title %}Fast Mail ERP{% endblock %} — Fast Mail</title>
   <script>
     if (localStorage.getItem("fm-theme") === "dark") {
@@ -23,10 +24,14 @@
       <!-- Atalhos rápidos inspirados na barra de ícones da tela inicial -->
       <div class="fm-shortcuts">
         <a href="{{ url_for('main.dashboard') }}" class="fm-shortcut-btn" title="Painel Inicial">{{ icon_img('monitor') }} Painel</a>
-        <a href="{{ url_for('operacao.coleta_individual') }}" class="fm-shortcut-btn" title="Coleta Rápida por Código de Barras">{{ icon_img('package') }} Coleta</a>
         <a href="{{ url_for('consulta.entregas') }}" class="fm-shortcut-btn" title="Consulta Rápida de Entregas">{{ icon_img('search') }} Consulta</a>
         <a href="{{ url_for('operacao.prestacao_contas') }}" class="fm-shortcut-btn" title="Prestação de Contas">{{ icon_img('coins') }} Contas</a>
-        <a href="{{ url_for('main.backup_export') }}" class="fm-shortcut-btn" title="Backup / Exportar JSON">{{ icon_img('disk') }} Backup</a>
+        {% if current_user.has_role('Administrador') %}
+        <form method="post" action="{{ url_for('main.backup_export') }}" style="display:inline;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="fm-shortcut-btn" title="Backup / Exportar JSON">{{ icon_img('disk') }} Backup</button>
+        </form>
+        {% endif %}
       </div>
 
       <div class="fm-userbox">
@@ -38,7 +43,9 @@
           </div>
           <div style="display:flex;align-items:center;gap:6px;margin-top:2px;">
             <strong>Empresa:</strong>
+            {% if current_user.has_role('Administrador') %}
             <form method="post" action="{{ url_for('auth.switch_scope') }}" style="display:inline;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <select name="distribuidor_id" class="fm-scope-select" onchange="this.form.submit()" title="Trocar distribuidor/escopo ativo">
                 {% if distribuidores_nav %}
                   {% for d in distribuidores_nav %}
@@ -51,9 +58,15 @@
                 {% endif %}
               </select>
             </form>
+            {% else %}
+            <span class="fm-scope-select">{{ active_distribuidor.nome if active_distribuidor else company_name }}</span>
+            {% endif %}
           </div>
         </div>
-        <a href="{{ url_for('auth.logout') }}" class="btn btn-outline btn-sm" title="Sair do Sistema">{{ icon_img('door_out') }} Sair</a>
+        <form method="post" action="{{ url_for('auth.logout') }}" style="display:inline;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-outline btn-sm" title="Sair do Sistema">{{ icon_img('door_out') }} Sair</button>
+        </form>
       </div>
     </div>
 
@@ -82,10 +95,8 @@
 
         <!-- OPERAÇÃO -->
         <li>
-          <a href="{{ url_for('operacao.coleta_individual') }}" class="{% if request.blueprint == 'operacao' %}active{% endif %}">Operação ▾</a>
+          <a href="{{ url_for('operacao.listas') }}" class="{% if request.blueprint == 'operacao' %}active{% endif %}">Operação ▾</a>
           <div class="fm-dropdown">
-            <a href="{{ url_for('operacao.coleta_individual') }}"><span>{{ icon_img('lightning') }} Coleta Individual (Leitor)</span></a>
-            <div class="fm-dropdown-divider"></div>
             <div class="fm-dropdown-header">Listas</div>
             <a href="{{ url_for('operacao.listas') }}"><span>{{ icon_img('list') }} Lista de Entregues</span></a>
             <div class="fm-dropdown-divider"></div>

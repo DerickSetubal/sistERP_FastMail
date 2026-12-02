@@ -38,6 +38,7 @@
   <div class="fm-modal">
     <div class="fm-modal-head"><h3 style="margin:0;" id="modTitle">Nova Modalidade</h3><button type="button" class="btn btn-outline btn-sm" data-modal-close>&times;</button></div>
     <form method="post" class="fm-grid fm-cols-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="id" id="m_id">
       <div class="fm-field"><label>Código</label><input type="text" name="codigo" id="m_cod" class="fm-input" placeholder="Auto"></div>
       <div class="fm-field"><label>Ativa</label><select name="ativo" id="m_ativo" class="fm-select"><option value="1">Ativa</option><option value="0">Inativa</option></select></div>

@@ -12,6 +12,7 @@
   <div class="fm-card">
     <div class="fm-card-title">{{ icon_img('document') }} Vincular Postagem / AR</div>
     <form method="post" class="fm-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="fm-field"><label>Cód. Barras / Entrega / Chave *</label><input type="text" name="codigo_entrega" class="fm-input fm-input-barcode" placeholder="Ex.: FM000100005BR" data-autofocus required></div>
       <div class="fm-field"><label>Código de Postagem / AR *</label><input type="text" name="codigo_postagem_ar" class="fm-input" placeholder="Ex.: AR900100005BR" required></div>
       <div class="fm-field"><label>Data da Postagem</label><input type="date" name="data_postagem" value="{{ hoje }}" class="fm-input"></div>

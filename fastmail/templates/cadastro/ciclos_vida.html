@@ -40,6 +40,7 @@
   <div class="fm-modal">
     <div class="fm-modal-head"><h3 style="margin:0;" id="cvTitle">Novo Ciclo de Vida</h3><button type="button" class="btn btn-outline btn-sm" data-modal-close>&times;</button></div>
     <form method="post" class="fm-grid fm-cols-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="id" id="cv_id">
       <div class="fm-field"><label>Código</label><input type="text" name="codigo" id="cv_cod" class="fm-input" placeholder="Auto"></div>
       <div class="fm-field"><label>Nome *</label><input type="text" name="nome" id="cv_nome" class="fm-input" required></div>

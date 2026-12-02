@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import secrets
 from datetime import date, timedelta
 
 from fastmail.extensions import db
@@ -48,6 +49,30 @@ UNM_CARTA_COB_PRODUTOS = [
     ("UNM-PJ-28", "UNM Carta Cob PJ CP VCT 28"),
     ("UNM-PJ-30", "UNM Carta Cob PJ CP VCT 30"),
 ]
+
+
+def _validate_bootstrap_password(password: str, name: str, testing: bool) -> None:
+    if testing:
+        return
+    weak_passwords = {
+        "password1234",
+        "password12345",
+        "fastmail123",
+        "admin12345678",
+        "changeme12345",
+        "replace-with-a-unique-password-of-at-least-12-characters",
+    }
+    if (
+        len(password) < 14
+        or len(set(password)) < 8
+        or password != password.strip()
+        or password.lower() in weak_passwords
+    ):
+        raise RuntimeError(
+            f"{name} deve ter pelo menos 14 caracteres, variedade suficiente "
+            "e não pode ser uma senha comum."
+        )
+
 
 VILA_RICA_PRODUTOS = [
     ("VR-01", "CD Atlantic Ville"),
@@ -154,9 +179,53 @@ def ensure_fast_lote_baixa(codigo: str = "FAST000547") -> Lote:
     return lt
 
 
-def seed_database(include_demo: bool = False) -> None:
-    if Usuario.query.first() is not None:
+def seed_database(
+    include_demo: bool = False,
+    initial_admin_password: str | None = None,
+    demo_user_password: str | None = None,
+    testing: bool = False,
+) -> None:
+    existing_users = Usuario.query.all()
+    if existing_users:
+        legacy_users = [
+            user for user in existing_users if user.check_password("fastmail123")
+        ]
+        if not legacy_users:
+            return
+
+        legacy_admins = [
+            user for user in legacy_users if user.has_role("Administrador")
+        ]
+        if legacy_admins:
+            if not initial_admin_password:
+                raise RuntimeError(
+                    "Uma credencial administrativa legada foi encontrada. "
+                    "Defina INITIAL_ADMIN_PASSWORD forte para rotacioná-la antes de iniciar."
+                )
+            _validate_bootstrap_password(
+                initial_admin_password, "INITIAL_ADMIN_PASSWORD", testing
+            )
+
+        for user in legacy_users:
+            if user.has_role("Administrador"):
+                user.set_password(initial_admin_password)
+            else:
+                user.set_password(secrets.token_urlsafe(48))
+                user.ativo = False
+        db.session.commit()
         return
+
+    if not initial_admin_password:
+        raise RuntimeError(
+            "Defina INITIAL_ADMIN_PASSWORD antes de inicializar o usuário administrador."
+        )
+    _validate_bootstrap_password(initial_admin_password, "INITIAL_ADMIN_PASSWORD", testing)
+    if include_demo:
+        if not demo_user_password:
+            raise RuntimeError(
+                "Defina DEMO_USER_PASSWORD para criar os usuários de demonstração."
+            )
+        _validate_bootstrap_password(demo_user_password, "DEMO_USER_PASSWORD", testing)
 
     # 1. Perfis de acesso (estrutura base do sistema)
     perfis_data = [
@@ -183,7 +252,7 @@ def seed_database(include_demo: bool = False) -> None:
         distribuidor_id=None,
         ativo=True,
     )
-    u_admin.set_password("fastmail123")
+    u_admin.set_password(initial_admin_password)
     db.session.add(u_admin)
     db.session.flush()
     ensure_unm_carta_cob_products()
@@ -246,7 +315,7 @@ def seed_database(include_demo: bool = False) -> None:
         distribuidor_id=d1.id,
         ativo=True,
     )
-    u_op.set_password("fastmail123")
+    u_op.set_password(demo_user_password)
 
     u_sac = Usuario(
         codigo="3",
@@ -257,7 +326,7 @@ def seed_database(include_demo: bool = False) -> None:
         distribuidor_id=d1.id,
         ativo=True,
     )
-    u_sac.set_password("fastmail123")
+    u_sac.set_password(demo_user_password)
 
     db.session.add_all([u_op, u_sac])
     db.session.flush()

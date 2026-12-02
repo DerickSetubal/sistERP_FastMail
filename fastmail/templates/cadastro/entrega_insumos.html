@@ -13,6 +13,7 @@
   <div class="fm-card">
     <div class="fm-card-title">{{ icon_img('add') }} Nova Entrega de Insumo</div>
     <form method="post" class="fm-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="fm-field">
         <label>Insumo *</label>
         <select name="insumo_id" class="fm-select" required>

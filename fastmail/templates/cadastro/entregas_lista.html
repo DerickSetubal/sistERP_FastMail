@@ -43,7 +43,6 @@
           <th>Cód. Barras</th>
           <th>Cliente / Produto</th>
           <th>Destinatário</th>
-          <th>Roteiro</th>
           <th>Dt. Mov.</th>
           <th>Situação</th>
           <th style="text-align:right;">Ação</th>
@@ -56,7 +55,6 @@
           <td><a href="{{ url_for('consulta.entrega_detalhe', eid=e.id) }}"><strong>{{ e.codigo_barras }}</strong></a></td>
           <td>{{ e.cliente.nome if e.cliente else '-' }}<br><small style="color:var(--fm-muted);">{{ e.produto.nome if e.produto else ('Insumo' if e.eh_insumo else '-') }}</small></td>
           <td>{{ e.destinatario_nome or '-' }}<br><small style="color:var(--fm-muted);">{{ e.cidade }}/{{ e.estado }}</small></td>
-          <td><span class="badge badge-secondary">{{ e.roteiro or '-' }}</span></td>
           <td>{{ e.data_movimento.strftime('%d/%m/%Y') }}</td>
           <td>{{ status_badge(e.status_codigo, e.status_label) }}</td>
           <td style="text-align:right;">

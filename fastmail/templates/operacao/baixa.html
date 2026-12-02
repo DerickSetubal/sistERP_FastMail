@@ -33,6 +33,7 @@
     </div>
 
     <form method="post" class="fm-grid" id="formRegistrarBaixa">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="action" value="baixar">
       <div class="fm-grid fm-cols-3">
         <div class="fm-field">
@@ -132,6 +133,7 @@
               <td><strong data-lote-count="{{ lt.id }}">{{ lt.entregas|length }}</strong></td>
               <td style="text-align:center;white-space:nowrap;">
                 <form method="post" style="display:inline;" onsubmit="return confirm('Excluir o lote {{ lt.codigo }}?');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <input type="hidden" name="action" value="excluir_lote">
                   <input type="hidden" name="lote_id" value="{{ lt.id }}">
                   <button type="submit" class="btn btn-outline btn-sm" title="Excluir lote" style="padding:3px 7px;">{{ icon_img('cross', 'Excluir lote') }}</button>
@@ -149,6 +151,7 @@
       </div>
       <div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap;">
         <form method="post" style="display:inline-flex;align-items:center;gap:8px;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="action" value="novo_lote">
           <input type="text" name="novo_lote_codigo" class="fm-input" placeholder="Ex: FAST000548 (auto)" style="width:170px;padding:5px 10px;font-size:13px;">
           <button type="submit" class="btn btn-outline">{{ icon_img('add') }} Novo Lote</button>
@@ -219,7 +222,10 @@ document.addEventListener('DOMContentLoaded', function () {
     try {
       const resp = await fetch("{{ url_for('operacao.baixa_bipar') }}", {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content
+        },
         body: JSON.stringify({
           codigos: code,
           novo_status: statusSelect ? statusSelect.value : 'ENTREGUE',

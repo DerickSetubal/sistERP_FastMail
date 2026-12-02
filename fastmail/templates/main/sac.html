@@ -22,6 +22,7 @@
   <div class="fm-card">
     <div class="fm-card-title">{{ icon_img('add') }} Abrir Novo Protocolo SAC</div>
     <form method="post" class="fm-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="action" value="create">
       <div class="fm-field">
         <label>Cód. Barras / Entrega / Chave {{ help_tip('Vínculo da Entrega', 'Você pode informar o Código de Barras (ex.: FM000100003BR), o Código numérico da Entrega ou a Chave do cliente.') }}</label>
@@ -99,6 +100,7 @@
             </td>
             <td>
               <form method="post" style="display:flex;gap:4px;align-items:center;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="action" value="update">
                 <input type="hidden" name="occ_id" value="{{ o.id }}">
                 <select name="status" class="fm-select" style="width:115px;padding:3px 6px;font-size:12px;">

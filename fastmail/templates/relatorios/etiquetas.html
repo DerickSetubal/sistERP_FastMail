@@ -28,7 +28,7 @@
     <div class="fm-field"><label>Protocolo Inicial {{ help_tip('Protocolo Inicial', 'Número sequencial inicial impresso na primeira etiqueta (padrão 1).') }}</label><input type="number" name="protocolo_inicial" value="{{ params.get('protocolo_inicial','1') }}" class="fm-input" min="1"></div>
 
     <div class="fm-field"><label>Quantidade</label><input type="number" name="quantidade" value="{{ params.get('quantidade','5000') }}" class="fm-input" min="1" max="10000"></div>
-    <div class="fm-field"><label>Ordem</label><select name="ordem" class="fm-select">{% for o in ['Arquivo', 'CEP', 'Roteiro', 'Destinatário'] %}<option value="{{ o }}" {% if params.get('ordem','Arquivo')==o %}selected{% endif %}>{{ o }}</option>{% endfor %}</select></div>
+    <div class="fm-field"><label>Ordem</label><select name="ordem" class="fm-select">{% for o in ['Arquivo', 'CEP', 'Destinatário'] %}<option value="{{ o }}" {% if params.get('ordem','Arquivo')==o %}selected{% endif %}>{{ o }}</option>{% endfor %}</select></div>
     <div class="fm-field"><label>Lista</label><select name="lista_id" class="fm-select"><option value="">Todas</option>{% for l in listas_filtro %}<option value="{{ l.id }}" {% if params.get('lista_id')==l.id|string %}selected{% endif %}>{{ l.codigo }}</option>{% endfor %}</select></div>
     <div class="fm-field"><label>Lote</label><select name="lote_id" class="fm-select"><option value="">Todos</option>{% for lt in lotes %}<option value="{{ lt.id }}" {% if params.get('lote_id')==lt.id|string %}selected{% endif %}>{{ lt.codigo }}</option>{% endfor %}</select></div>
     <div class="fm-field"><label>Modelo de Etiqueta</label><select name="modelo_etiqueta" class="fm-select">{% for m in ['Etiqueta Padrão 3 Colunas', 'Etiqueta Térmica 10x15', 'Etiqueta Compacta'] %}<option value="{{ m }}" {% if modelo==m %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></div>
@@ -36,8 +36,6 @@
 
     <div class="fm-field"><label>Finalizado</label><select name="finalizado" class="fm-select">{% for f in ['Aberto', 'Finalizado', 'Todos'] %}<option value="{{ f }}" {% if params.get('finalizado','Aberto')==f %}selected{% endif %}>{{ f }}</option>{% endfor %}</select></div>
     <div class="fm-field"><label>Situação {{ help_tip('Arquivo Lógico', 'Situação de encomendas importadas aguardando impressão/etiquetagem.') }}</label><select name="situacao" class="fm-select">{% for s in ['Arquivo Lógico', 'Todos', 'Pré Nota', 'Cadastrada', 'Coletada', 'Em Rota', 'Postada', 'Entregue'] %}<option value="{{ s }}" {% if params.get('situacao','Arquivo Lógico')==s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>
-    <div class="fm-field"><label>Roteiro (de)</label><input type="text" name="roteiro_ini" value="{{ params.get('roteiro_ini','') }}" class="fm-input"></div>
-    <div class="fm-field"><label>Roteiro (até)</label><input type="text" name="roteiro_fim" value="{{ params.get('roteiro_fim','') }}" class="fm-input"></div>
     <div class="fm-field"><label>Observação</label><input type="text" name="observacao" value="{{ observacao }}" class="fm-input" placeholder="Texto impresso na etiqueta"></div>
     <div class="fm-field" style="justify-content:center;">
       <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-top:10px;">
@@ -58,7 +56,7 @@
     {% for it in itens %}
     <div class="label-card">
       <div style="display:flex;justify-content:space-between;font-weight:700;border-bottom:1px solid #cbd5e1;padding-bottom:3px;margin-bottom:5px;">
-        <span>FAST MAIL • {{ it.entrega.roteiro or 'R01' }}</span>
+        <span>FAST MAIL</span>
         <span>#{{ it.protocolo }}</span>
       </div>
       <div><strong>{{ it.entrega.destinatario_nome }}</strong></div>

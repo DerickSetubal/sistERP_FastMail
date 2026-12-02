@@ -27,6 +27,7 @@
 
 <div class="fm-card">
   <form method="post" class="fm-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="fm-grid fm-cols-4">
       <div class="fm-field">
         <label>Cliente</label>

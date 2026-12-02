@@ -4,7 +4,7 @@ from collections import defaultdict
 from datetime import date
 
 from flask import Blueprint, Response, render_template, request
-from flask_login import login_required
+from flask_login import current_user, login_required
 
 from fastmail.models import (
     Cliente,
@@ -28,21 +28,36 @@ from fastmail.services.reports import (
     query_ars_avulsos,
     query_ars_ou_etiquetas,
     rows_to_csv_bytes,
+    scope_query,
 )
 
 relatorios_bp = Blueprint("relatorios", __name__, url_prefix="/relatorios")
 
 
 def _common_filters():
+    distribuidores = Distribuidor.query.filter_by(ativo=True)
+    if not current_user.has_role("Administrador"):
+        distribuidores = distribuidores.filter(
+            Distribuidor.id == current_user.distribuidor_id
+        )
     return {
         "clientes": Cliente.query.filter_by(ativo=True).order_by(Cliente.nome.asc()).all(),
         "produtos": Produto.query.filter_by(ativo=True).order_by(Produto.nome.asc()).all(),
         "edicoes": Edicao.query.filter_by(ativa=True).order_by(Edicao.data_movimento.desc()).all(),
-        "distribuidores": Distribuidor.query.filter_by(ativo=True).order_by(Distribuidor.nome.asc()).all(),
-        "entregadores": Entregador.query.filter_by(ativo=True).order_by(Entregador.nome.asc()).all(),
+        "distribuidores": distribuidores.order_by(Distribuidor.nome.asc()).all(),
+        "entregadores": scope_query(
+            Entregador.query.filter_by(ativo=True),
+            Entregador,
+        ).order_by(Entregador.nome.asc()).all(),
         "transportadoras": Transportadora.query.filter_by(ativo=True).order_by(Transportadora.nome.asc()).all(),
-        "lotes": Lote.query.order_by(Lote.created_at.desc()).all(),
-        "listas_filtro": Lista.query.order_by(Lista.created_at.desc()).all(),
+        "lotes": scope_query(
+            Lote.query.order_by(Lote.created_at.desc()),
+            Lote,
+        ).all(),
+        "listas_filtro": scope_query(
+            Lista.query.order_by(Lista.created_at.desc()),
+            Lista,
+        ).all(),
         "ufs": ALL_UFS,
         "regioes": ALL_REGIOES,
     }
@@ -67,7 +82,7 @@ def relatorio_listas():
     dt_ini = parse_date(request.args.get("dt_inicial"))
     dt_fim = parse_date(request.args.get("dt_final"))
 
-    query = Lista.query
+    query = scope_query(Lista.query, Lista)
     if tipo:
         query = query.filter(Lista.tipo == tipo)
     if distribuidor_id:
@@ -217,6 +232,12 @@ def relatorio_sac():
     dt_fim = parse_date(request.args.get("dt_final"))
 
     query = SacOcorrencia.query
+    if not current_user.has_role("Administrador"):
+        query = query.filter(
+            SacOcorrencia.entrega.has(
+                Entrega.distribuidor_id == current_user.distribuidor_id
+            )
+        )
     if status_f:
         query = query.filter(SacOcorrencia.status == status_f)
     if cliente_id:
@@ -262,7 +283,10 @@ def relatorio_sac():
 def outros(tipo: str):
     if tipo == "lotes_baixa":
         title = "Outros — Lotes de Baixa"
-        lotes = Lote.query.filter(Lote.tipo == "BAIXA").order_by(Lote.created_at.desc()).all()
+        lotes = scope_query(
+            Lote.query.filter(Lote.tipo == "BAIXA"),
+            Lote,
+        ).order_by(Lote.created_at.desc()).all()
         cols = ["Código do Lote", "Cliente", "Distribuidor", "Situação", "Qtd. Entregas", "Entregues", "Criado por", "Criado em"]
         rows = []
         for lt in lotes:
@@ -280,7 +304,10 @@ def outros(tipo: str):
     else:
         tipo = "totalizacao_cidade"
         title = "Outros — Totalização por Cidade"
-        entregas = Entrega.query.filter(Entrega.arquivada_historico.is_(False)).all()
+        entregas = scope_query(
+            Entrega.query.filter(Entrega.arquivada_historico.is_(False)),
+            Entrega,
+        ).all()
         grouped: dict[tuple[str, str], list[Entrega]] = defaultdict(list)
         for e in entregas:
             grouped[(e.cidade or "Não Informada", e.estado or "-")].append(e)
@@ -420,10 +447,14 @@ def etiqueta_expedicao():
         dist_id = parse_int(form_data["distribuidor_id"])
         transp_id = parse_int(form_data["transportadora_id"])
 
-        entrega = Entrega.query.filter(
-            (Entrega.codigo_barras == cod) | (Entrega.codigo_entrega == cod) | (Entrega.chave == cod)
+        entrega = scope_query(Entrega.query, Entrega).filter(
+            (Entrega.codigo_barras == cod)
+            | (Entrega.codigo_entrega == cod)
+            | (Entrega.chave == cod)
         ).first() if cod else None
 
+        if not current_user.has_role("Administrador"):
+            dist_id = current_user.distribuidor_id
         dist = Distribuidor.query.get(dist_id) if dist_id else (entrega.distribuidor if entrega else None)
         transp = Transportadora.query.get(transp_id) if transp_id else (entrega.transportadora if entrega else None)
         cod_base = cod or (entrega.codigo_barras if entrega else f"EXP{date.today().strftime('%y%m%d')}01")

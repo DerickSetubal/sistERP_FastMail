@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import hmac
 import mimetypes
 import uuid
 from pathlib import Path
@@ -10,7 +11,7 @@ from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
 
 from fastmail.blueprints import role_required
-from fastmail.extensions import db
+from fastmail.extensions import csrf, db
 from fastmail.models import AuditLog, Entrega, EntregaDigitalizacao, EntregaEvento, ListaItem, Produto
 from fastmail.services.audit import get_status_meta, log_audit, parse_int
 
@@ -52,6 +53,8 @@ def entregas():
     chave = (request.args.get("chave") or "").strip().upper()
 
     query = Entrega.query
+    if not current_user.has_role("Administrador"):
+        query = query.filter(Entrega.distribuidor_id == current_user.distribuidor_id)
     if cod_barras:
         query = query.filter(Entrega.codigo_barras.ilike(f"%{cod_barras}%"))
     else:
@@ -155,13 +158,13 @@ def digitalizacao_excluir(did: int):
 
 
 @consulta_bp.route("/api/digitalizacao", methods=["POST"])
+@csrf.exempt
 def api_digitalizacao_upload():
     """Endpoint de integração para sistemas externos subirem A.Rs digitalizados diretamente."""
     api_key = request.headers.get("X-API-Key") or request.form.get("api_key") or ""
-    expected_key = current_app.config.get("DIGITALIZACAO_API_KEY", "")
-    is_auth = current_user.is_authenticated or (expected_key and api_key == expected_key)
-    if not is_auth:
-        return jsonify({"ok": False, "error": "Não autorizado. Envie X-API-Key válida ou autentique-se."}), 401
+    expected_key = current_app.config.get("DIGITALIZACAO_API_KEY")
+    if not expected_key or not api_key or not hmac.compare_digest(api_key, expected_key):
+        return jsonify({"ok": False, "error": "Não autorizado. Envie uma X-API-Key válida."}), 401
 
     payload = request.get_json(silent=True) or {}
     codigo = (

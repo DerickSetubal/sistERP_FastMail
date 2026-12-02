@@ -365,6 +365,7 @@
   <!-- ABA 3: DIGITALIZAÇÃO (EM ABERTO ATÉ SUBIR A.R DIGITALIZADO) -->
   <div id="tab-digitalizacao" class="legacy-tab-pane">
     <form method="post" action="{{ url_for('consulta.entrega_upload_digitalizacao', eid=entrega.id) }}" enctype="multipart/form-data" style="display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid #cbd5e1;flex-wrap:wrap;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label for="digImagem" style="font-weight:600;font-size:13px;">Enviar imagem:</label>
       <input type="file" id="digImagem" name="imagem" accept="image/*,.pdf" class="fm-input" style="max-width:360px;padding:4px 8px;" required>
       <button type="submit" class="btn btn-outline btn-sm">{{ icon_img('check') }} Enviar</button>
@@ -377,6 +378,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;">
           <small><strong>{{ dig.nome_arquivo }}</strong><br>{{ dig.created_at.strftime('%d/%m/%Y %H:%M') }} • {{ dig.origem }}</small>
           <form method="post" action="{{ url_for('consulta.digitalizacao_excluir', did=dig.id) }}" onsubmit="return confirm('Remover esta digitalização?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn btn-danger btn-sm" title="Excluir digitalização">{{ icon_img('cross') }}</button>
           </form>
         </div>
@@ -449,6 +451,7 @@
         <td style="text-align:center;">
           {% if not loop.first or entrega.eventos|length == 1 %}
           <form method="post" action="{{ url_for('consulta.entrega_excluir_lancamento', eid=entrega.id, ev_id=ev.id) }}" style="display:inline;" onsubmit="return confirm('Remover este lançamento ({{ ev.status_label }})? Se for uma baixa, a situação será estornada; se for lista, o A.R sairá da lista.');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" title="Apagar lançamento / estornar" style="border:none;background:transparent;padding:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">{{ icon_img('cross', 'Excluir', 20) }}</button>
           </form>
           {% endif %}
@@ -463,6 +466,7 @@
       <div class="fm-grid fm-cols-2" style="margin-top:10px;">
         <div>
           <form method="post" action="{{ url_for('consulta.entrega_arquivar', eid=entrega.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn btn-secondary btn-sm">
               {% if entrega.arquivada_historico %}{{ icon_img('refresh') }} Restaurar p/ Ativas{% else %}{{ icon_img('disk') }} Mover p/ Histórico{% endif %}
             </button>
@@ -471,6 +475,7 @@
         <div class="fm-card" style="border-color:#fecaca;margin-bottom:0;">
           <div class="fm-card-title" style="color:var(--fm-danger);">{{ icon_img('warning') }} Cancelamento / Exclusão Auditada</div>
           <form method="post" action="{{ url_for('consulta.entrega_cancelar', eid=entrega.id) }}" class="fm-grid" onsubmit="return confirm('Atenção: esta ação crítica ficará gravada permanentemente na trilha de auditoria. Deseja prosseguir?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="fm-field"><label>Motivo obrigatório *</label><input type="text" name="motivo" class="fm-input" placeholder="Ex.: Cancelado a pedido do cliente" required></div>
             <div class="fm-field">
               <label>Ação</label>

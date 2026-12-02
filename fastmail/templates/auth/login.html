@@ -9,6 +9,7 @@
     </div>
 
     <form method="post" class="fm-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="fm-field">
         <label for="username">Usuário</label>
         <input type="text" id="username" name="username" class="fm-input" placeholder="Ex.: ANA.SETUBAL" data-autofocus required>

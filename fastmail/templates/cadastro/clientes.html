@@ -78,6 +78,7 @@
             <button type="button" class="btn btn-secondary btn-sm"
               onclick='openClienteModal({{ {"id": c.id, "codigo": c.codigo, "nome": c.nome, "cnpj_cpf": c.cnpj_cpf, "telefone": c.telefone, "email": c.email, "contato": c.contato, "observacoes": c.observacoes, "ativo": c.ativo}|tojson }})'>{{ icon_img('edit') }} Editar</button>
             <form method="post" action="{{ url_for('cadastro.cliente_excluir', cid=c.id) }}" style="display:inline;" onsubmit="return confirm('Confirma excluir/inativar o cliente {{ c.nome }}? Esta ação será registrada na auditoria.');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button type="submit" class="btn btn-danger btn-sm">{{ icon_img('delete') }}</button>
             </form>
           </td>
@@ -98,6 +99,7 @@
       <button type="button" class="btn btn-outline btn-sm" data-modal-close>&times;</button>
     </div>
     <form method="post" action="{{ url_for('cadastro.cliente_salvar') }}" class="fm-grid fm-cols-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="id" id="cli_id">
       <div class="fm-field">
         <label>Código (deixe vazio p/ automático)</label>

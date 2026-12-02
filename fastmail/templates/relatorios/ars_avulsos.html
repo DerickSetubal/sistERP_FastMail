@@ -21,6 +21,7 @@
 
 <div class="fm-card no-print">
   <form method="post" class="fm-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="fm-field">
       <label>Códigos de Barras / Chaves {{ help_tip('AR Avulso', 'Aceita múltiplos códigos separados por Enter, vírgula (,) ou ponto e vírgula (;). Duplicados são removidos automaticamente.') }}
         <span id="dupBadge" class="badge badge-info" style="margin-left:8px;">0 código(s) único(s)</span>

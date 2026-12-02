@@ -11,6 +11,7 @@
 
 <div class="fm-card" style="max-width:680px;">
   <form method="post" class="fm-grid fm-cols-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="fm-field">
       <label>Agrupar Entregas Por</label>
       <select name="agrupar_por" class="fm-select">

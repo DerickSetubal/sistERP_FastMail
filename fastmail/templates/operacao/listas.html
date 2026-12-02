@@ -22,6 +22,7 @@
   {% if entregadores %}
   <div class="fm-grid fm-cols-3" style="align-items:end;">
     <form method="post" style="display:contents;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="fm-field">
         <label for="entregadorSelect">Entregador (Motorista):</label>
         <select name="entregador_id" id="entregadorSelect" class="fm-select" required>
@@ -107,6 +108,7 @@
             </button>
             {% endif %}
             <form method="post" action="{{ url_for('operacao.lista_toggle_status', lid=l.id) }}" style="display:inline;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               {% if l.situacao=='ABERTA' %}
               <button type="submit" class="btn btn-success btn-sm" title="Liberar Lista">{{ icon_img('check') }}</button>
               {% else %}
@@ -115,6 +117,7 @@
             </form>
             <a href="{{ url_for('operacao.lista_detalhe', lid=l.id, print='1') }}" class="btn btn-outline btn-sm" title="Imprimir Lista">{{ icon_img('print') }}</a>
             <form method="post" action="{{ url_for('operacao.lista_excluir', lid=l.id) }}" style="display:inline;" onsubmit="return confirm('Confirma excluir a lista {{ l.codigo }}?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button type="submit" class="btn btn-danger btn-sm" title="Excluir Lista">{{ icon_img('delete') }}</button>
             </form>
           </td>
@@ -135,6 +138,7 @@
       <button type="button" class="btn btn-outline btn-sm" data-modal-close aria-label="Fechar">&times;</button>
     </div>
     <form method="post" id="trocarMotoristaForm" class="fm-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="fm-field">
         <label for="novoMotoristaSelect">Novo motorista</label>
         <select name="entregador_id" id="novoMotoristaSelect" class="fm-select" required>

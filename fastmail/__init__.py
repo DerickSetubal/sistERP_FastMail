@@ -6,8 +6,8 @@ from flask import Flask, render_template, url_for
 from markupsafe import Markup, escape
 from sqlalchemy import inspect, text
 
-from config import Config
-from fastmail.blueprints import get_active_distribuidor
+from config import Config, validate_security_config
+from fastmail.blueprints import get_active_distribuidor, register_role_policy
 from fastmail.blueprints.auth import auth_bp
 from fastmail.blueprints.cadastro import cadastro_bp
 from fastmail.blueprints.consulta import consulta_bp
@@ -15,7 +15,7 @@ from fastmail.blueprints.main import main_bp
 from fastmail.blueprints.operacao import operacao_bp
 from fastmail.blueprints.relatorios import relatorios_bp
 from fastmail.blueprints.seguranca import seguranca_bp
-from fastmail.extensions import db, login_manager
+from fastmail.extensions import csrf, db, login_manager
 from fastmail.models import Distribuidor, Usuario
 from fastmail.seed import seed_database
 from fastmail.services.audit import get_status_meta
@@ -25,6 +25,7 @@ from fastmail.services.barcode import render_barcode_svg
 def create_app(config_class: type[Config] = Config) -> Flask:
     app = Flask(__name__)
     app.config.from_object(config_class)
+    validate_security_config(app.config)
 
     # Garante que a pasta instance exista para SQLite em desenvolvimento
     Path(app.instance_path).mkdir(parents=True, exist_ok=True)
@@ -46,6 +47,8 @@ def create_app(config_class: type[Config] = Config) -> Flask:
     app.register_blueprint(consulta_bp)
     app.register_blueprint(relatorios_bp)
     app.register_blueprint(seguranca_bp)
+    register_role_policy(app)
+    csrf.init_app(app)
 
     app.jinja_env.globals["get_status_meta"] = get_status_meta
     app.jinja_env.globals["render_barcode_svg"] = render_barcode_svg
@@ -89,13 +92,23 @@ def create_app(config_class: type[Config] = Config) -> Flask:
                         "ADD COLUMN lote_recebido VARCHAR(60) NOT NULL DEFAULT ''"
                     )
                 )
-        seed_database(include_demo=app.config.get("SEED_DEMO_DATA", False))
+        seed_database(
+            include_demo=app.config.get("SEED_DEMO_DATA", False),
+            initial_admin_password=app.config.get("INITIAL_ADMIN_PASSWORD"),
+            demo_user_password=app.config.get("DEMO_USER_PASSWORD"),
+            testing=app.config.get("TESTING", False),
+        )
 
     @app.cli.command("init-db")
     def init_db_cmd():
         """Cria todas as tabelas e inicializa acesso administrativo."""
         db.create_all()
-        seed_database(include_demo=app.config.get("SEED_DEMO_DATA", False))
+        seed_database(
+            include_demo=app.config.get("SEED_DEMO_DATA", False),
+            initial_admin_password=app.config.get("INITIAL_ADMIN_PASSWORD"),
+            demo_user_password=app.config.get("DEMO_USER_PASSWORD"),
+            testing=app.config.get("TESTING", False),
+        )
         print("Banco de dados inicializado com sucesso.")
 
     return app

@@ -57,8 +57,22 @@ def dashboard():
         flash("O vencimento selecionado não foi encontrado.", "warning")
         return redirect(url_for("main.dashboard"))
 
+    periodo_query = Entrega.query
+    agregados_query = db.session.query(
+        func.coalesce(Entrega.cliente_id, Produto.cliente_id).label("cliente_id"),
+        func.count(Entrega.id).label("total"),
+        func.sum(case((Entrega.finalizado.is_(False), 1), else_=0)).label("pendentes"),
+    ).outerjoin(Produto, Entrega.produto_id == Produto.id)
+    if not current_user.has_role("Administrador"):
+        periodo_query = periodo_query.filter(
+            Entrega.distribuidor_id == current_user.distribuidor_id
+        )
+        agregados_query = agregados_query.filter(
+            Entrega.distribuidor_id == current_user.distribuidor_id
+        )
+
     periodo = (
-        Entrega.query.outerjoin(Edicao, Entrega.edicao_id == Edicao.id)
+        periodo_query.outerjoin(Edicao, Entrega.edicao_id == Edicao.id)
         .filter(
             Entrega.arquivada_historico.is_(False),
             due_date >= month_start,
@@ -74,12 +88,7 @@ def dashboard():
     pendentes = periodo.filter(Entrega.finalizado.is_(False)).count()
     cliente_id_entrega = func.coalesce(Entrega.cliente_id, Produto.cliente_id)
     agregados_query = (
-        db.session.query(
-            cliente_id_entrega.label("cliente_id"),
-            func.count(Entrega.id).label("total"),
-            func.sum(case((Entrega.finalizado.is_(False), 1), else_=0)).label("pendentes"),
-        )
-        .outerjoin(Produto, Entrega.produto_id == Produto.id)
+        agregados_query
         .outerjoin(Edicao, Entrega.edicao_id == Edicao.id)
         .filter(
             Entrega.arquivada_historico.is_(False),
@@ -172,6 +181,12 @@ def sac_index():
                 | (Entrega.codigo_entrega == codigo_busca)
                 | (Entrega.chave == codigo_busca)
             ).first()
+            if (
+                entrega
+                and not current_user.has_role("Administrador")
+                and entrega.distribuidor_id != current_user.distribuidor_id
+            ):
+                entrega = None
 
             if not entrega:
                 flash(f"Entrega '{codigo_busca}' não encontrada para abertura de SAC.", "danger")
@@ -208,6 +223,12 @@ def sac_index():
         elif action == "update":
             occ_id = parse_int(request.form.get("occ_id"))
             occ = SacOcorrencia.query.get(occ_id) if occ_id else None
+            if (
+                occ
+                and not current_user.has_role("Administrador")
+                and (not occ.entrega or occ.entrega.distribuidor_id != current_user.distribuidor_id)
+            ):
+                occ = None
             if occ:
                 occ.status = request.form.get("status") or occ.status
                 occ.tratativa = (request.form.get("tratativa") or "").strip()
@@ -223,6 +244,12 @@ def sac_index():
     q = (request.args.get("q") or "").strip()
 
     query = SacOcorrencia.query
+    if not current_user.has_role("Administrador"):
+        query = query.filter(
+            SacOcorrencia.entrega.has(
+                Entrega.distribuidor_id == current_user.distribuidor_id
+            )
+        )
     if status_f:
         query = query.filter(SacOcorrencia.status == status_f)
     if q:
@@ -245,7 +272,7 @@ def sac_index():
     )
 
 
-@main_bp.route("/backup-exportar")
+@main_bp.route("/backup-exportar", methods=["POST"])
 @login_required
 def backup_export():
     payload = {
@@ -270,8 +297,14 @@ def backup_export():
             for e in Entrega.query.all()
         ],
     }
-    log_audit("BACKUP_EXPORTAR", "Sistema", "Exportação JSON completa realizada", commit=True)
     data = json.dumps(payload, ensure_ascii=False, indent=2)
+    log_audit(
+        "BACKUP_EXPORTAR",
+        "Sistema",
+        "Exportação JSON completa autorizada.",
+        detalhes={"resultado": "sucesso"},
+        commit=True,
+    )
     filename = f"fastmail_backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
     return Response(
         data,

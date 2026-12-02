@@ -13,6 +13,7 @@
   <div class="fm-card">
     <div class="fm-card-title">{{ icon_img('add') }} Novo Lote {{ help_tip('Lote', 'Agrupador lógico de encomendas por remessa/movimento ou lote de baixa.') }}</div>
     <form method="post" class="fm-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="action" value="create">
       <div class="fm-field">
         <label>Tipo do Lote</label>
@@ -48,12 +49,14 @@
             <td style="text-align:right;white-space:nowrap;">
               {% if lt.situacao != 'FECHADO' %}
               <form method="post" style="display:inline-flex;gap:4px;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="action" value="processar">
                 <input type="hidden" name="lote_id" value="{{ lt.id }}">
                 <input type="text" name="codigos" class="fm-input" style="width:140px;padding:3px 6px;font-size:12px;" placeholder="Vincular código...">
                 <button type="submit" class="btn btn-outline btn-sm">Vincular</button>
               </form>
               <form method="post" style="display:inline;" onsubmit="return confirm('Fechar o lote {{ lt.codigo }}?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="action" value="fechar">
                 <input type="hidden" name="lote_id" value="{{ lt.id }}">
                 <button type="submit" class="btn btn-success btn-sm">{{ icon_img('lock') }} Fechar</button>

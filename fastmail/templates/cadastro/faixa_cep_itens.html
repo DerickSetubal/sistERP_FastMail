@@ -19,6 +19,7 @@
   <div class="fm-card">
     <div class="fm-card-title">{{ icon_img('add') }} Adicionar Intervalo</div>
     <form method="post" class="fm-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="fm-grid fm-cols-2">
         <div class="fm-field"><label>CEP Inicial *</label><input type="text" name="cep_inicial" class="fm-input" placeholder="44000000" required></div>
         <div class="fm-field"><label>CEP Final *</label><input type="text" name="cep_final" class="fm-input" placeholder="44099999" required></div>
@@ -54,7 +55,7 @@
             <td>{{ i.prazo_dias }}d</td>
             <td>{{ i.distribuidor.nome if i.distribuidor else '-' }}</td>
             <td>
-              <form method="post" action="{{ url_for('cadastro.faixa_cep_item_excluir', fid=faixa.id, iid=i.id) }}" onsubmit="return confirm('Remover intervalo?');"><button class="btn btn-danger btn-sm">{{ icon_img('delete') }}</button></form>
+              <form method="post" action="{{ url_for('cadastro.faixa_cep_item_excluir', fid=faixa.id, iid=i.id) }}" onsubmit="return confirm('Remover intervalo?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-danger btn-sm">{{ icon_img('delete') }}</button></form>
             </td>
           </tr>
           {% endfor %}

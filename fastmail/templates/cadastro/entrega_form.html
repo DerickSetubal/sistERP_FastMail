@@ -19,6 +19,7 @@
 ) }}
 
 <form method="post" class="fm-grid">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <!-- BLOCO 1: ENTREGA -->
   <div class="fm-card">
     <div class="fm-card-title">Entrega</div>

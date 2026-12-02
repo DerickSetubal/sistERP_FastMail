@@ -30,7 +30,7 @@
           <td>{% if t.ativo %}<span class="badge badge-success">Ativa</span>{% else %}<span class="badge badge-secondary">Inativa</span>{% endif %}</td>
           <td style="text-align:right;">
             <button type="button" class="btn btn-secondary btn-sm" onclick='openTranspModal({{ {"id": t.id, "codigo": t.codigo, "nome": t.nome, "cnpj": t.cnpj, "telefone": t.telefone, "contato": t.contato, "email": t.email, "ativo": t.ativo}|tojson }})'>{{ icon_img('edit') }}</button>
-            <form method="post" action="{{ url_for('cadastro.transportadora_excluir', tid=t.id) }}" style="display:inline;" onsubmit="return confirm('Inativar transportadora {{ t.nome }}?');"><button class="btn btn-danger btn-sm">{{ icon_img('delete') }}</button></form>
+            <form method="post" action="{{ url_for('cadastro.transportadora_excluir', tid=t.id) }}" style="display:inline;" onsubmit="return confirm('Inativar transportadora {{ t.nome }}?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-danger btn-sm">{{ icon_img('delete') }}</button></form>
           </td>
         </tr>
         {% endfor %}
@@ -46,6 +46,7 @@
   <div class="fm-modal">
     <div class="fm-modal-head"><h3 style="margin:0;" id="trTitle">Nova Transportadora</h3><button type="button" class="btn btn-outline btn-sm" data-modal-close>&times;</button></div>
     <form method="post" class="fm-grid fm-cols-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="id" id="tr_id">
       <div class="fm-field"><label>Código</label><input type="text" name="codigo" id="tr_cod" class="fm-input" placeholder="Auto"></div>
       <div class="fm-field"><label>Ativa</label><select name="ativo" id="tr_ativo" class="fm-select"><option value="1">Ativa</option><option value="0">Inativa</option></select></div>

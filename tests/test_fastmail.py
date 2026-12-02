@@ -1,12 +1,28 @@
 from __future__ import annotations
 
+import re
 import unittest
 from datetime import date, timedelta
+from unittest.mock import patch
 
-from config import TestConfig
+from config import TestConfig, _environment_bool
 from fastmail import create_app
 from fastmail.extensions import db
-from fastmail.models import AuditLog, Cliente, Edicao, Entrega, EntregaEvento, Entregador, Lista, Lote, Produto, Usuario
+from fastmail.models import (
+    AuditLog,
+    Cliente,
+    Distribuidor,
+    Edicao,
+    Entrega,
+    EntregaEvento,
+    Entregador,
+    Lista,
+    Lote,
+    Perfil,
+    Produto,
+    Usuario,
+)
+from fastmail.seed import seed_database
 from fastmail.services.barcode import parse_bulk_codes, render_barcode_svg
 from fastmail.services.coverage import clean_cep, lookup_cep_coverage
 
@@ -28,9 +44,385 @@ class FastMailAppTestCase(unittest.TestCase):
             follow_redirects=True,
         )
 
+    def test_p0_external_login_redirects_are_rejected(self):
+        for target in (
+            "https://evil.example/",
+            "//evil.example/",
+            "javascript:alert(1)",
+            "/\\evil.com",
+            "http://[",
+        ):
+            client = self.app.test_client()
+            response = client.post(
+                "/auth/login",
+                query_string={"next": target},
+                data={"username": "ANA.SETUBAL", "password": "fastmail123"},
+            )
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(response.headers["Location"], "/")
+
+    def test_p0_debug_defaults_to_false(self):
+        with patch.dict("os.environ", {}, clear=True):
+            self.assertFalse(_environment_bool("DEBUG"))
+        self.assertFalse(self.app.config["DEBUG"])
+
+    def test_p0_local_login_redirects_are_allowed(self):
+        for target in ("/operacao", "/consulta?x=1"):
+            client = self.app.test_client()
+            response = client.post(
+                "/auth/login",
+                query_string={"next": target},
+                data={"username": "ANA.SETUBAL", "password": "fastmail123"},
+            )
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(response.headers["Location"], target)
+
+    def test_p0_user_without_role_is_denied_all_sensitive_areas(self):
+        with self.app.app_context():
+            no_role = Perfil(nome="Sem Permissões", descricao="Perfil sem acesso", permissoes="")
+            db.session.add(no_role)
+            db.session.flush()
+            user = Usuario(
+                codigo="NO-ROLE",
+                username="SEM.PAPEL",
+                nome_completo="Usuário sem papel",
+                perfil_id=no_role.id,
+                distribuidor_id=Distribuidor.query.filter_by(codigo="1").one().id,
+            )
+            user.set_password("sem-papel-password")
+            db.session.add(user)
+            db.session.commit()
+
+        self.login("SEM.PAPEL", "sem-papel-password")
+        for path in (
+            "/cadastro/clientes",
+            "/operacao/coleta",
+            "/consulta/entregas",
+            "/relatorios/",
+            "/sac",
+            "/seguranca/usuarios",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 403)
+
+        response = self.client.post(
+            "/cadastro/clientes/salvar",
+            data={"codigo": "NO-ROLE-CLIENT", "nome": "Não deve ser criado"},
+        )
+        self.assertEqual(response.status_code, 403)
+        with self.app.app_context():
+            self.assertIsNone(Cliente.query.filter_by(codigo="NO-ROLE-CLIENT").first())
+
+    def test_p0_distributor_scope_blocks_read_and_write_of_foreign_delivery(self):
+        with self.app.app_context():
+            foreign_distributor = Distribuidor.query.filter_by(codigo="2").one()
+            delivery = Entrega(
+                codigo_entrega="SCOPE-FOREIGN-AR",
+                codigo_barras="SCOPE-FOREIGN-BARCODE",
+                distribuidor_id=foreign_distributor.id,
+                status_codigo="CADASTRADA",
+                status_label="Cadastrada",
+            )
+            db.session.add(delivery)
+            db.session.commit()
+            delivery_id = delivery.id
+
+        self.login("OPERADOR.FSA", "fastmail123")
+        self.assertEqual(self.client.get("/consulta/entregas").status_code, 200)
+        self.assertNotIn(b"SCOPE-FOREIGN-BARCODE", self.client.get("/consulta/entregas").data)
+        report = self.client.get("/relatorios/entregadores/pendencias?export=csv")
+        self.assertEqual(report.status_code, 200)
+        self.assertNotIn(b"SCOPE-FOREIGN-BARCODE", report.data)
+        self.assertEqual(self.client.get(f"/consulta/entregas/{delivery_id}").status_code, 403)
+        self.assertEqual(
+            self.client.post(f"/consulta/entregas/{delivery_id}/arquivar").status_code,
+            403,
+        )
+        with self.app.app_context():
+            delivery = db.session.get(Entrega, delivery_id)
+            self.assertFalse(delivery.arquivada_historico)
+            self.assertEqual(delivery.status_codigo, "CADASTRADA")
+
+    def test_p0_non_admin_roles_are_denied_sensitive_routes_and_backup_is_audited(self):
+        self.login("SAC.FASTMAIL", "fastmail123")
+        for path in ("/cadastro/clientes", "/operacao/coleta"):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 403)
+        self.app.config["WTF_CSRF_ENABLED"] = True
+        self.assertEqual(self.client.post("/backup-exportar").status_code, 403)
+        self.app.config["WTF_CSRF_ENABLED"] = False
+
+        self.client.post("/auth/logout")
+        self.login("OPERADOR.FSA", "fastmail123")
+        self.assertEqual(self.client.post("/backup-exportar").status_code, 403)
+        with self.app.app_context():
+            other_distributor = Distribuidor.query.filter_by(codigo="2").first()
+            other_distributor_id = other_distributor.id
+        self.assertEqual(
+            self.client.post(
+                "/auth/trocar-escopo",
+                data={"distribuidor_id": str(other_distributor_id)},
+            ).status_code,
+            403,
+        )
+
+        with self.app.app_context():
+            denials = AuditLog.query.filter_by(acao="BACKUP_EXPORTAR_NEGADO").all()
+            self.assertEqual(len(denials), 2)
+            for denial in denials:
+                self.assertIn('"resultado": "negado"', denial.detalhes_json)
+                self.assertIn(denial.usuario_nome, {"SAC.FASTMAIL", "OPERADOR.FSA"})
+                self.assertIsNotNone(denial.created_at)
+
+        self.client.post("/auth/logout")
+        self.login()
+        backup = self.client.post("/backup-exportar")
+        self.assertEqual(backup.status_code, 200)
+        with self.app.app_context():
+            success = AuditLog.query.filter_by(acao="BACKUP_EXPORTAR").first()
+            self.assertIsNotNone(success)
+            self.assertIn('"resultado": "sucesso"', success.detalhes_json)
+            self.assertEqual(success.usuario_nome, "ANA.SETUBAL")
+            self.assertIsNotNone(success.created_at)
+            self.assertNotIn("destinatario", success.detalhes_json.lower())
+            self.assertNotIn("SCOPE-FOREIGN-BARCODE", success.detalhes_json)
+
+    def test_p0_api_requires_configured_key_before_payload_validation(self):
+        payloads = (
+            {},
+            {
+                "codigo_barras": "P0-AUTH-ONLY-BARCODE",
+                "nome_arquivo": "valid.jpg",
+                "imagem_base64": "dGVzdA==",
+            },
+        )
+        for payload in payloads:
+            for headers in ({}, {"X-API-Key": ""}, {"X-API-Key": "wrong-key"}):
+                with self.subTest(payload=bool(payload), headers=headers):
+                    response = self.client.post(
+                        "/consulta/api/digitalizacao",
+                        headers=headers,
+                        json=payload,
+                    )
+                    self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            self.client.post(
+                "/consulta/api/digitalizacao",
+                headers={"X-API-Key": "fastmail-scan-key"},
+                json=payloads[1],
+            ).status_code,
+            401,
+        )
+
+        self.app.config["DIGITALIZACAO_API_KEY"] = None
+        unconfigured_key = self.client.post(
+            "/consulta/api/digitalizacao",
+            headers={"X-API-Key": "test-only-digitalizacao-key"},
+            json=payloads[1],
+        )
+        self.assertEqual(unconfigured_key.status_code, 401)
+        with self.app.app_context():
+            self.assertIsNone(
+                Entrega.query.filter_by(codigo_barras="P0-AUTH-ONLY-BARCODE").first()
+            )
+
+    def test_p0_csrf_rejects_post_without_token(self):
+        self.login()
+        self.app.config["WTF_CSRF_ENABLED"] = True
+        rejected_posts = (
+            self.client.post(
+                "/cadastro/clientes/salvar",
+                data={"codigo": "CSRF-NO-TOKEN", "nome": "Não criar"},
+            ),
+            self.client.post("/auth/logout"),
+            self.client.post("/backup-exportar"),
+            self.client.post("/operacao/coleta/bipar", json={"codigo": "FM-TEST"}),
+            self.client.post(
+                "/operacao/coleta/bipar",
+                headers={"X-CSRFToken": "invalid-token"},
+                json={"codigo": "FM-TEST"},
+            ),
+            self.client.post(
+                "/backup-exportar",
+                headers={"X-CSRFToken": "invalid-token"},
+            ),
+        )
+        self.assertTrue(all(response.status_code == 400 for response in rejected_posts))
+        with self.app.app_context():
+            self.assertIsNone(Cliente.query.filter_by(codigo="CSRF-NO-TOKEN").first())
+            self.assertIsNone(AuditLog.query.filter_by(acao="BACKUP_EXPORTAR").first())
+        self.assertEqual(self.client.get("/").status_code, 200)
+
+    def test_p0_csrf_token_allows_ajax_mutation(self):
+        self.app.config["WTF_CSRF_ENABLED"] = True
+        login_page = self.client.get("/auth/login")
+        token_match = re.search(rb'name="csrf_token" value="([^"]+)"', login_page.data)
+        self.assertIsNotNone(token_match)
+        token = token_match.group(1).decode()
+
+        login_response = self.client.post(
+            "/auth/login",
+            data={
+                "username": "ANA.SETUBAL",
+                "password": "fastmail123",
+                "csrf_token": token,
+            },
+        )
+        self.assertEqual(login_response.status_code, 302)
+
+        ajax_response = self.client.post(
+            "/operacao/coleta/bipar",
+            headers={"X-CSRFToken": token},
+            json={"codigo": "CSRF-UNKNOWN-CODE"},
+        )
+        self.assertEqual(ajax_response.status_code, 404)
+        backup_response = self.client.post(
+            "/backup-exportar",
+            headers={"X-CSRFToken": token},
+        )
+        self.assertEqual(backup_response.status_code, 200)
+
+    def test_p0_startup_rejects_missing_or_weak_production_secrets(self):
+        class MissingSecretConfig(TestConfig):
+            TESTING = False
+            APP_ENV = "production"
+            SECRET_KEY = None
+
+        class WeakSecretConfig(TestConfig):
+            TESTING = False
+            APP_ENV = "production"
+            SECRET_KEY = "too-short"
+            DIGITALIZACAO_API_KEY = "d" * 40
+
+        class ExampleSecretConfig(TestConfig):
+            TESTING = False
+            APP_ENV = "production"
+            SECRET_KEY = "replace-with-a-unique-random-secret-of-at-least-32-characters"
+            DIGITALIZACAO_API_KEY = "ApiKey0123456789_-" * 3
+
+        class MissingApiKeyConfig(TestConfig):
+            TESTING = False
+            APP_ENV = "production"
+            SECRET_KEY = "AbCdEf0123456789-_" * 3
+            DIGITALIZACAO_API_KEY = None
+
+        class WeakApiKeyConfig(TestConfig):
+            TESTING = False
+            APP_ENV = "production"
+            SECRET_KEY = "AbCdEf0123456789-_" * 3
+            DIGITALIZACAO_API_KEY = "too-short"
+
+        class DebugProductionConfig(TestConfig):
+            TESTING = False
+            APP_ENV = "production"
+            SECRET_KEY = "AbCdEf0123456789-_" * 3
+            DIGITALIZACAO_API_KEY = "ApiKey0123456789_-" * 3
+            DEBUG = True
+
+        with self.assertRaisesRegex(RuntimeError, "SECRET_KEY"):
+            create_app(MissingSecretConfig)
+        with self.assertRaisesRegex(RuntimeError, "SECRET_KEY"):
+            create_app(WeakSecretConfig)
+        with self.assertRaisesRegex(RuntimeError, "SECRET_KEY"):
+            create_app(ExampleSecretConfig)
+        with self.assertRaisesRegex(RuntimeError, "DIGITALIZACAO_API_KEY"):
+            create_app(MissingApiKeyConfig)
+        with self.assertRaisesRegex(RuntimeError, "DIGITALIZACAO_API_KEY"):
+            create_app(WeakApiKeyConfig)
+        with self.assertRaisesRegex(RuntimeError, "DEBUG"):
+            create_app(DebugProductionConfig)
+        self.assertFalse(self.app.config["DEBUG"])
+        self.assertEqual(self.client.get("/console").status_code, 404)
+
+    def test_p0_empty_database_requires_initial_admin_password(self):
+        class MissingInitialPasswordConfig(TestConfig):
+            INITIAL_ADMIN_PASSWORD = None
+            SEED_DEMO_DATA = False
+
+        with self.assertRaisesRegex(RuntimeError, "INITIAL_ADMIN_PASSWORD"):
+            create_app(MissingInitialPasswordConfig)
+
+        class WeakInitialPasswordConfig(TestConfig):
+            TESTING = False
+            APP_ENV = "production"
+            SECRET_KEY = "AbCdEf0123456789-_" * 3
+            DIGITALIZACAO_API_KEY = "ApiKey0123456789_-" * 3
+            INITIAL_ADMIN_PASSWORD = "fastmail123"
+            SEED_DEMO_DATA = False
+
+        with self.assertRaisesRegex(RuntimeError, "INITIAL_ADMIN_PASSWORD"):
+            create_app(WeakInitialPasswordConfig)
+
+        class MissingDemoPasswordConfig(TestConfig):
+            DEMO_USER_PASSWORD = None
+
+        with self.assertRaisesRegex(RuntimeError, "DEMO_USER_PASSWORD"):
+            create_app(MissingDemoPasswordConfig)
+
+        class WeakDemoPasswordConfig(TestConfig):
+            TESTING = False
+            APP_ENV = "production"
+            SECRET_KEY = "AbCdEf0123456789-_" * 3
+            DIGITALIZACAO_API_KEY = "ApiKey0123456789_-" * 3
+            INITIAL_ADMIN_PASSWORD = "StrongInitialAdmin!2026"
+            DEMO_USER_PASSWORD = "fastmail123"
+
+        with self.assertRaisesRegex(RuntimeError, "DEMO_USER_PASSWORD"):
+            create_app(WeakDemoPasswordConfig)
+
+    def test_p0_default_seed_credential_does_not_authenticate(self):
+        class StrongBootstrapConfig(TestConfig):
+            INITIAL_ADMIN_PASSWORD = "PilotAdmin!W3akDefaultNotAccepted"
+            SEED_DEMO_DATA = False
+
+        app = create_app(StrongBootstrapConfig)
+        client = app.test_client()
+        try:
+            response = client.post(
+                "/auth/login",
+                data={"username": "ANA.SETUBAL", "password": "fastmail123"},
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(client.get("/").status_code, 302)
+            accepted = client.post(
+                "/auth/login",
+                data={
+                    "username": "ANA.SETUBAL",
+                    "password": "PilotAdmin!W3akDefaultNotAccepted",
+                },
+            )
+            self.assertEqual(accepted.status_code, 302)
+        finally:
+            with app.app_context():
+                db.session.remove()
+                db.drop_all()
+
+    def test_p0_legacy_seed_passwords_require_rotation_before_startup(self):
+        strong_password = "LegacyRotation!2026-Strong"
+        with self.app.app_context():
+            with self.assertRaisesRegex(RuntimeError, "credencial administrativa legada"):
+                seed_database(initial_admin_password=None, testing=False)
+
+            seed_database(
+                initial_admin_password=strong_password,
+                testing=False,
+            )
+            admin = Usuario.query.filter_by(username="ANA.SETUBAL").one()
+            demo_user = Usuario.query.filter_by(username="OPERADOR.FSA").one()
+            self.assertTrue(admin.check_password(strong_password))
+            self.assertFalse(admin.check_password("fastmail123"))
+            self.assertFalse(demo_user.ativo)
+            self.assertFalse(demo_user.check_password("fastmail123"))
+
+        rejected = self.client.post(
+            "/auth/login",
+            data={"username": "ANA.SETUBAL", "password": "fastmail123"},
+        )
+        self.assertEqual(rejected.status_code, 200)
     def test_auth_login_and_dashboard(self):
         login_page = self.client.get("/auth/login")
         self.assertEqual(login_page.status_code, 200)
+        self.assertIn(b'name="csrf_token"', login_page.data)
         self.assertNotIn(b"Acesso Inicial", login_page.data)
         self.assertNotIn(b"fastmail123", login_page.data)
 
@@ -691,10 +1083,10 @@ class FastMailAppTestCase(unittest.TestCase):
         # Upload externo de digitalização via API (sistema de scanner)
         import base64
         tiny_png = base64.b64encode(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR").decode()
-        self.client.get("/auth/logout")
+        self.client.post("/auth/logout")
         r_api_dig = self.client.post(
             "/consulta/api/digitalizacao",
-            headers={"X-API-Key": "fastmail-scan-key"},
+            headers={"X-API-Key": self.app.config["DIGITALIZACAO_API_KEY"]},
             json={
                 "codigo_barras": "FM000100008BR",
                 "nome_arquivo": "ar_escaneado.png",
@@ -768,7 +1160,7 @@ class FastMailAppTestCase(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
 
         # Troca para operador e valida 403 em /seguranca/usuarios
-        self.client.get("/auth/logout")
+        self.client.post("/auth/logout")
         self.login("OPERADOR.FSA", "fastmail123")
         r = self.client.get("/seguranca/usuarios")
         self.assertEqual(r.status_code, 403)

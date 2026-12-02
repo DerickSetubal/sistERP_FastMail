@@ -11,6 +11,7 @@
 
 <div class="fm-card no-print">
   <form method="post" class="fm-grid fm-cols-6" style="align-items:end;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="fm-field" style="grid-column:span 2;">
       <label>Código de Barras</label>
       <input type="text" name="codigo_barras" value="{{ form_data.codigo_barras }}" class="fm-input" placeholder="Ex.: FM000100004BR" data-autofocus>

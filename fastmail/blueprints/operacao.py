@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import date, datetime
 
-from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from fastmail.blueprints import get_active_distribuidor, next_numeric_code
@@ -26,6 +26,7 @@ from fastmail.models import (
 from fastmail.services.audit import get_status_meta, log_audit, parse_date, parse_float, parse_int
 from fastmail.services.barcode import parse_bulk_codes
 from fastmail.services.coverage import clean_cep, format_cep, lookup_cep_coverage
+from fastmail.services.reports import scope_query
 
 operacao_bp = Blueprint("operacao", __name__, url_prefix="/operacao")
 
@@ -59,7 +60,10 @@ STATUS_LISTA_MAP = {
 @login_required
 def coleta_individual():
     today = date.today()
-    ativos = Entrega.query.filter(Entrega.arquivada_historico.is_(False))
+    ativos = scope_query(
+        Entrega.query.filter(Entrega.arquivada_historico.is_(False)),
+        Entrega,
+    )
     stats = {
         "coletadas_hoje": ativos.filter(Entrega.data_coleta == today).count(),
         "aguardando_coleta": ativos.filter(Entrega.status_codigo.in_(["ARQUIVO_LOGICO", "PRE_NOTA", "CADASTRADA"])).count(),
@@ -72,12 +76,20 @@ def coleta_individual():
         .all()
     )
     active_dist = get_active_distribuidor()
+    distribuidores = Distribuidor.query.filter_by(ativo=True)
+    if not current_user.has_role("Administrador"):
+        distribuidores = distribuidores.filter(
+            Distribuidor.id == current_user.distribuidor_id
+        )
     return render_template(
         "operacao/coleta.html",
         stats=stats,
         ultimas_coletas=ultimas_coletas,
-        distribuidores=Distribuidor.query.filter_by(ativo=True).order_by(Distribuidor.nome.asc()).all(),
-        entregadores=Entregador.query.filter_by(ativo=True).order_by(Entregador.nome.asc()).all(),
+        distribuidores=distribuidores.order_by(Distribuidor.nome.asc()).all(),
+        entregadores=scope_query(
+            Entregador.query.filter_by(ativo=True),
+            Entregador,
+        ).order_by(Entregador.nome.asc()).all(),
         clientes=Cliente.query.filter_by(ativo=True).order_by(Cliente.nome.asc()).all(),
         active_dist_id=active_dist.id if active_dist else None,
         hoje=today.isoformat(),
@@ -98,7 +110,14 @@ def coleta_bipar():
     if not codigo:
         return jsonify({"ok": False, "message": "Informe ou bipe um código de barras."}), 400
 
-    entrega = Entrega.query.filter(
+    if not current_user.has_role("Administrador"):
+        distribuidor_id = current_user.distribuidor_id
+        if entregador_id:
+            entregador = db.session.get(Entregador, entregador_id)
+            if not entregador or entregador.distribuidor_id != distribuidor_id:
+                abort(403)
+
+    entrega = scope_query(Entrega.query, Entrega).filter(
         (Entrega.codigo_barras == codigo)
         | (Entrega.codigo_entrega == codigo)
         | (Entrega.chave == codigo)
@@ -165,7 +184,10 @@ def coleta_bipar():
     db.session.commit()
 
     today = date.today()
-    ativos = Entrega.query.filter(Entrega.arquivada_historico.is_(False))
+    ativos = scope_query(
+        Entrega.query.filter(Entrega.arquivada_historico.is_(False)),
+        Entrega,
+    )
     return jsonify({
         "ok": True,
         "message": f"Coleta registrada: {entrega.codigo_barras}" + (" (Pré Nota criada)" if created_new else ""),
@@ -202,6 +224,11 @@ def listas():
         if not entregador:
             flash("Entregador selecionado não encontrado.", "danger")
             return redirect(url_for("operacao.listas"))
+        if (
+            not current_user.has_role("Administrador")
+            and entregador.distribuidor_id != current_user.distribuidor_id
+        ):
+            abort(403)
 
         codigo = next_numeric_code(Lista, "codigo", start=1)
         while Lista.query.filter_by(codigo=codigo).first():
@@ -226,7 +253,7 @@ def listas():
     entregador_f = parse_int(request.args.get("entregador_id"))
     situacao_f = (request.args.get("situacao") or "").strip().upper()
 
-    query = Lista.query
+    query = scope_query(Lista.query, Lista)
     if entregador_f:
         query = query.filter(Lista.entregador_id == entregador_f)
     if situacao_f == "LIBERADA":
@@ -239,7 +266,10 @@ def listas():
         listas=query.order_by(Lista.created_at.desc(), Lista.id.desc()).all(),
         entregador_f=entregador_f,
         situacao_f=situacao_f,
-        entregadores=Entregador.query.filter_by(ativo=True).order_by(Entregador.nome.asc()).all(),
+        entregadores=scope_query(
+            Entregador.query.filter_by(ativo=True),
+            Entregador,
+        ).order_by(Entregador.nome.asc()).all(),
     )
 
 
@@ -271,6 +301,11 @@ def lista_trocar_motorista(lid: int):
     if not novo_entregador or not novo_entregador.ativo:
         flash("Selecione um motorista ativo cadastrado no sistema.", "warning")
         return redirect(url_for("operacao.listas"))
+    if (
+        not current_user.has_role("Administrador")
+        and novo_entregador.distribuidor_id != current_user.distribuidor_id
+    ):
+        abort(403)
 
     entregador_anterior_id = lst.entregador_id
     motorista_anterior = lst.entregador.nome if lst.entregador else "Sem motorista"
@@ -304,7 +339,7 @@ def lista_trocar_motorista(lid: int):
 def lista_excluir(lid: int):
     lst = Lista.query.get_or_404(lid)
     cod = lst.codigo
-    for e in Entrega.query.filter_by(lista_atual_id=lst.id).all():
+    for e in scope_query(Entrega.query.filter_by(lista_atual_id=lst.id), Entrega).all():
         e.lista_atual_id = None
     db.session.delete(lst)
     log_audit("LISTA_EXCLUIR", "Lista", f"Lista {cod} excluída", lid)
@@ -345,7 +380,7 @@ def lista_ler_codigo(lid: int):
     errors: list[dict[str, str]] = []
 
     for code in codes:
-        ent = Entrega.query.filter(
+        ent = scope_query(Entrega.query, Entrega).filter(
             (Entrega.codigo_barras == code)
             | (Entrega.codigo_entrega == code)
             | (Entrega.chave == code)
@@ -473,7 +508,7 @@ def lista_detalhe(lid: int):
             st_lbl, st_var, st_fin = get_status_meta(target_status)
 
             for code in codes:
-                ent = Entrega.query.filter(
+                ent = scope_query(Entrega.query, Entrega).filter(
                     (Entrega.codigo_barras == code)
                     | (Entrega.codigo_entrega == code)
                     | (Entrega.chave == code)
@@ -543,9 +578,12 @@ def lista_detalhe(lid: int):
             return redirect(url_for("operacao.lista_detalhe", lid=lst.id))
 
     elegiveis = (
-        Entrega.query.filter(
+        scope_query(
+            Entrega.query.filter(
             Entrega.arquivada_historico.is_(False),
             Entrega.finalizado.is_(False),
+            ),
+            Entrega,
         )
         .order_by(Entrega.id.desc())
         .limit(20)
@@ -563,10 +601,13 @@ def listas_automaticas():
         status_origem = request.form.get("status_origem") or "COLETADA"
         distribuidor_id = parse_int(request.form.get("distribuidor_id"))
 
-        query = Entrega.query.filter(
-            Entrega.arquivada_historico.is_(False),
-            Entrega.finalizado.is_(False),
-            Entrega.status_codigo == status_origem,
+        query = scope_query(
+            Entrega.query.filter(
+                Entrega.arquivada_historico.is_(False),
+                Entrega.finalizado.is_(False),
+                Entrega.status_codigo == status_origem,
+            ),
+            Entrega,
         )
         if distribuidor_id:
             query = query.filter(Entrega.distribuidor_id == distribuidor_id)
@@ -651,7 +692,7 @@ def _executar_baixa_codigos(
     erros_baixa: list[dict[str, str]] = []
 
     for code in codes:
-        ent = Entrega.query.filter(
+        ent = scope_query(Entrega.query, Entrega).filter(
             (Entrega.codigo_barras == code)
             | (Entrega.codigo_entrega == code)
             | (Entrega.chave == code)
@@ -772,14 +813,14 @@ def baixa_bipar():
     lote_id = parse_int(payload.get("lote_id"))
     lote_codigo = (payload.get("lote_codigo") or "").strip().upper()
     if not lote_id and lote_codigo:
-        lt_match = Lote.query.filter_by(codigo=lote_codigo).first()
+        lt_match = scope_query(Lote.query, Lote).filter_by(codigo=lote_codigo).first()
         if lt_match:
             lote_id = lt_match.id
 
     res = _executar_baixa_codigos(raw, novo_status, dt_baixa, recebedor, recebedor_doc, motivo, lote_id)
     lote_itens = {
         str(lt.id): len(lt.entregas)
-        for lt in Lote.query.filter(Lote.tipo == "BAIXA").all()
+        for lt in scope_query(Lote.query.filter(Lote.tipo == "BAIXA"), Lote).all()
     }
     res["ok"] = bool(res["baixadas"])
     res["lote_itens"] = lote_itens
@@ -838,7 +879,7 @@ def baixa():
 
         if action == "excluir_lote":
             lid = parse_int(request.form.get("lote_id"))
-            lt = Lote.query.get_or_404(lid)
+            lt = scope_query(Lote.query, Lote).filter_by(id=lid).first_or_404()
             if lt.entregas:
                 flash(f"O lote {lt.codigo} possui {len(lt.entregas)} entrega(s) vinculada(s) e não pode ser excluído.", "warning")
                 return redirect(url_for("operacao.baixa", lote_id=lt.id))
@@ -863,7 +904,7 @@ def baixa():
         lendo_limite = parse_int(request.form.get("lendo_limite"), 100) or 100
 
         if not lote_id and lote_codigo:
-            lt_match = Lote.query.filter_by(codigo=lote_codigo).first()
+            lt_match = scope_query(Lote.query, Lote).filter_by(codigo=lote_codigo).first()
             if lt_match:
                 lote_id = lt_match.id
         selected_lote_id = lote_id
@@ -882,11 +923,14 @@ def baixa():
             flash("Nenhum código informado para baixa.", "warning")
 
     lotes_baixa = (
-        Lote.query.filter(Lote.tipo == "BAIXA")
+        scope_query(Lote.query.filter(Lote.tipo == "BAIXA"), Lote)
         .order_by(Lote.created_at.desc(), Lote.id.desc())
         .all()
     )
-    lotes_todos = Lote.query.order_by(Lote.created_at.desc(), Lote.id.desc()).all()
+    lotes_todos = scope_query(
+        Lote.query.order_by(Lote.created_at.desc(), Lote.id.desc()),
+        Lote,
+    ).all()
     if not selected_lote_id:
         fast_lt = next((lt for lt in lotes_baixa if lt.codigo == "FAST000547"), None)
         if fast_lt:
@@ -895,7 +939,13 @@ def baixa():
             selected_lote_id = lotes_baixa[0].id
 
     em_aberto = (
-        Entrega.query.filter(Entrega.arquivada_historico.is_(False), Entrega.finalizado.is_(False))
+        scope_query(
+            Entrega.query.filter(
+                Entrega.arquivada_historico.is_(False),
+                Entrega.finalizado.is_(False),
+            ),
+            Entrega,
+        )
         .order_by(Entrega.updated_at.desc())
         .limit(15)
         .all()
@@ -945,7 +995,7 @@ def lotes():
                 codes: list[str] = parse_bulk_codes(raw_codes)["codes"]  # type: ignore[assignment]
                 vinc = 0
                 for c in codes:
-                    ent = Entrega.query.filter(
+                    ent = scope_query(Entrega.query, Entrega).filter(
                         (Entrega.codigo_barras == c) | (Entrega.codigo_entrega == c) | (Entrega.chave == c)
                     ).first()
                     if ent:
@@ -961,12 +1011,12 @@ def lotes():
 
         elif action == "processar":
             lid = parse_int(request.form.get("lote_id"))
-            lt = Lote.query.get_or_404(lid)
+            lt = scope_query(Lote.query, Lote).filter_by(id=lid).first_or_404()
             raw_codes = request.form.get("codigos") or ""
             codes = parse_bulk_codes(raw_codes)["codes"]  # type: ignore[assignment]
             count = 0
             for c in codes:
-                ent = Entrega.query.filter(
+                ent = scope_query(Entrega.query, Entrega).filter(
                     (Entrega.codigo_barras == c) | (Entrega.codigo_entrega == c) | (Entrega.chave == c)
                 ).first()
                 if ent:
@@ -980,7 +1030,7 @@ def lotes():
 
         elif action == "fechar":
             lid = parse_int(request.form.get("lote_id"))
-            lt = Lote.query.get_or_404(lid)
+            lt = scope_query(Lote.query, Lote).filter_by(id=lid).first_or_404()
             lt.situacao = "FECHADO"
             lt.fechado_at = now_local()
             log_audit("LOTE_FECHAR", "Lote", f"Lote {lt.codigo} fechado", lt.id)
@@ -990,7 +1040,10 @@ def lotes():
 
     return render_template(
         "operacao/lotes.html",
-        lotes=Lote.query.order_by(Lote.created_at.desc()).all(),
+        lotes=scope_query(
+            Lote.query.order_by(Lote.created_at.desc()),
+            Lote,
+        ).all(),
         clientes=Cliente.query.filter_by(ativo=True).order_by(Cliente.nome.asc()).all(),
         distribuidores=Distribuidor.query.filter_by(ativo=True).order_by(Distribuidor.nome.asc()).all(),
     )
@@ -1011,7 +1064,7 @@ def prestacao_contas():
             dt_fim = parse_date(request.form.get("periodo_fim"), date.today()) or date.today()
             taxa_repasse = parse_float(request.form.get("valor_por_entrega"), 4.25)
 
-            q = Entrega.query.filter(
+            q = scope_query(Entrega.query, Entrega).filter(
                 Entrega.distribuidor_id == dist_id,
                 Entrega.data_movimento >= dt_ini,
                 Entrega.data_movimento <= dt_fim,
@@ -1053,7 +1106,10 @@ def prestacao_contas():
 
         elif action == "aprovar":
             pc_id = parse_int(request.form.get("pc_id"))
-            pc = PrestacaoContas.query.get_or_404(pc_id)
+            pc = scope_query(
+                PrestacaoContas.query,
+                PrestacaoContas,
+            ).filter_by(id=pc_id).first_or_404()
             pc.situacao = "APROVADA"
             log_audit("PRESTACAO_APROVAR", "PrestacaoContas", f"Prestação {pc.codigo} aprovada", pc.id)
             db.session.commit()
@@ -1062,7 +1118,10 @@ def prestacao_contas():
 
     return render_template(
         "operacao/prestacao_contas.html",
-        prestacoes=PrestacaoContas.query.order_by(PrestacaoContas.created_at.desc()).all(),
+        prestacoes=scope_query(
+            PrestacaoContas.query.order_by(PrestacaoContas.created_at.desc()),
+            PrestacaoContas,
+        ).all(),
         distribuidores=Distribuidor.query.filter_by(ativo=True).order_by(Distribuidor.nome.asc()).all(),
         entregadores=Entregador.query.filter_by(ativo=True).order_by(Entregador.nome.asc()).all(),
         hoje=date.today().isoformat(),
@@ -1080,7 +1139,7 @@ def postagem_ar():
         codigo_ar = (request.form.get("codigo_postagem_ar") or "").strip().upper()
         dt_post = parse_date(request.form.get("data_postagem"), date.today()) or date.today()
 
-        ent = Entrega.query.filter(
+        ent = scope_query(Entrega.query, Entrega).filter(
             (Entrega.codigo_barras == codigo_entrega)
             | (Entrega.codigo_entrega == codigo_entrega)
             | (Entrega.chave == codigo_entrega)
@@ -1109,7 +1168,10 @@ def postagem_ar():
             flash(f"Postagem AR '{codigo_ar}' vinculada à entrega {ent.codigo_barras}!", "success")
             return redirect(url_for("operacao.postagem_ar"))
 
-    recentes = Entrega.query.filter(Entrega.codigo_postagem_ar != "").order_by(Entrega.updated_at.desc()).limit(20).all()
+    recentes = scope_query(
+        Entrega.query.filter(Entrega.codigo_postagem_ar != ""),
+        Entrega,
+    ).order_by(Entrega.updated_at.desc()).limit(20).all()
     return render_template("operacao/postagem_ar.html", recentes=recentes, hoje=date.today().isoformat())
 
 
