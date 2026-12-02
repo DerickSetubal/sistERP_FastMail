@@ -7,6 +7,7 @@ from fastmail.blueprints import next_numeric_code, role_required
 from fastmail.extensions import db
 from fastmail.models import AuditLog, Cliente, Distribuidor, Perfil, Usuario
 from fastmail.services.audit import log_audit, parse_int
+from fastmail.services.security import password_policy_error
 
 seguranca_bp = Blueprint("seguranca", __name__, url_prefix="/seguranca")
 
@@ -30,13 +31,17 @@ def usuarios():
             flash(f"Já existe um usuário com o login '{username}'.", "danger")
             return redirect(url_for("seguranca.usuarios"))
 
+        if not uid and not senha:
+            flash("Informe uma senha para o novo usuário.", "warning")
+            return redirect(url_for("seguranca.usuarios"))
+        if senha and (policy_error := password_policy_error(senha)) is not None:
+            flash(policy_error, "warning")
+            return redirect(url_for("seguranca.usuarios"))
+
         if uid:
             u = Usuario.query.get_or_404(uid)
             acao = "USUARIO_EDITAR"
         else:
-            if len(senha) < 6:
-                flash("Para novos usuários, informe uma senha com ao menos 6 caracteres.", "warning")
-                return redirect(url_for("seguranca.usuarios"))
             u = Usuario()
             u.codigo = (request.form.get("codigo") or "").strip() or next_numeric_code(Usuario)
             db.session.add(u)

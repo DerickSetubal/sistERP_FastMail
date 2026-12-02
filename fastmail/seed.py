@@ -29,6 +29,7 @@ from fastmail.models import (
     Transportadora,
     Usuario,
 )
+from fastmail.services.security import password_policy_error
 
 
 UNM_CARTA_COB_PRODUTOS = [
@@ -54,24 +55,9 @@ UNM_CARTA_COB_PRODUTOS = [
 def _validate_bootstrap_password(password: str, name: str, testing: bool) -> None:
     if testing:
         return
-    weak_passwords = {
-        "password1234",
-        "password12345",
-        "fastmail123",
-        "admin12345678",
-        "changeme12345",
-        "replace-with-a-unique-password-of-at-least-12-characters",
-    }
-    if (
-        len(password) < 14
-        or len(set(password)) < 8
-        or password != password.strip()
-        or password.lower() in weak_passwords
-    ):
-        raise RuntimeError(
-            f"{name} deve ter pelo menos 14 caracteres, variedade suficiente "
-            "e não pode ser uma senha comum."
-        )
+    policy_error = password_policy_error(password)
+    if policy_error:
+        raise RuntimeError(f"{name} inválida. {policy_error}")
 
 
 VILA_RICA_PRODUTOS = [

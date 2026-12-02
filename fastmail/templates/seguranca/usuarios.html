@@ -91,7 +91,7 @@
       <div class="fm-field"><label>Perfil *</label><select name="perfil_id" id="u_perfil" class="fm-select">{% for p in perfis %}<option value="{{ p.id }}">{{ p.nome }}</option>{% endfor %}</select></div>
       <div class="fm-field"><label>Distribuidor</label><select name="distribuidor_id" id="u_dist" class="fm-select"><option value="">Global</option>{% for d in distribuidores %}<option value="{{ d.id }}">{{ d.nome }}</option>{% endfor %}</select></div>
       <div class="fm-field"><label>Cliente (se portal)</label><select name="cliente_id" id="u_cli" class="fm-select"><option value="">Nenhum</option>{% for c in clientes %}<option value="{{ c.id }}">{{ c.nome }}</option>{% endfor %}</select></div>
-      <div class="fm-field"><label>Senha (deixe vazio p/ manter na edição)</label><input type="password" name="password" id="u_pass" class="fm-input" minlength="6"></div>
+      <div class="fm-field"><label>Senha (14 a 128 caracteres; vazio mantém na edição)</label><input type="password" name="password" id="u_pass" class="fm-input" minlength="14" maxlength="128"></div>
       <div class="fm-field"><label>Ativo</label><select name="ativo" id="u_ativo" class="fm-select"><option value="1">Ativo</option><option value="0">Inativo</option></select></div>
       <div style="grid-column:span 2;display:flex;justify-content:flex-end;gap:8px;"><button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button><button type="submit" class="btn btn-primary">{{ icon_img('disk') }} Salvar Usuário</button></div>
     </form>

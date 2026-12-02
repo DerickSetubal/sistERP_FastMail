@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import re
+import time
 import unittest
 from datetime import date, timedelta
+from pathlib import Path
 from unittest.mock import patch
 
 from config import TestConfig, _environment_bool
@@ -14,6 +16,7 @@ from fastmail.models import (
     Distribuidor,
     Edicao,
     Entrega,
+    EntregaDigitalizacao,
     EntregaEvento,
     Entregador,
     Lista,
@@ -65,6 +68,156 @@ class FastMailAppTestCase(unittest.TestCase):
         with patch.dict("os.environ", {}, clear=True):
             self.assertFalse(_environment_bool("DEBUG"))
         self.assertFalse(self.app.config["DEBUG"])
+
+    def test_p1_cookie_flags_security_headers_and_proxy_defaults(self):
+        response = self.client.get(
+            "/auth/login", headers={"X-Forwarded-Proto": "https"}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.app.config["SESSION_COOKIE_HTTPONLY"], True)
+        self.assertEqual(self.app.config["SESSION_COOKIE_SAMESITE"], "Lax")
+        self.assertEqual(self.app.config["REMEMBER_COOKIE_HTTPONLY"], True)
+        self.assertEqual(self.app.config["REMEMBER_COOKIE_SAMESITE"], "Lax")
+        self.assertEqual(self.app.config["TRUSTED_PROXY_COUNT"], 0)
+        cookies = response.headers.getlist("Set-Cookie")
+        session_cookie = next(cookie for cookie in cookies if cookie.startswith("session="))
+        self.assertIn("HttpOnly", session_cookie)
+        self.assertIn("SameSite=Lax", session_cookie)
+        self.assertNotIn("Secure", session_cookie)
+        self.assertIn("nosniff", response.headers["X-Content-Type-Options"])
+        self.assertEqual(
+            response.headers["Referrer-Policy"], "strict-origin-when-cross-origin"
+        )
+        csp = response.headers["Content-Security-Policy"]
+        self.assertIn("frame-ancestors 'none'", csp)
+        self.assertIn("base-uri 'self'", csp)
+        self.assertNotIn("Strict-Transport-Security", response.headers)
+
+    def test_p1_trusted_https_enables_secure_cookie_and_opt_in_hsts(self):
+        class TrustedHttpsTestConfig(TestConfig):
+            SESSION_COOKIE_SECURE = True
+            TRUSTED_PROXY_COUNT = 1
+            ENABLE_HSTS = True
+
+        app = create_app(TrustedHttpsTestConfig)
+        try:
+            client = app.test_client()
+            http_response = client.get("/auth/login")
+            self.assertNotIn("Strict-Transport-Security", http_response.headers)
+
+            https_response = client.get(
+                "/auth/login", headers={"X-Forwarded-Proto": "https"}
+            )
+            cookie = next(
+                value
+                for value in https_response.headers.getlist("Set-Cookie")
+                if value.startswith("session=")
+            )
+            self.assertIn("Secure", cookie)
+            self.assertIn(
+                "max-age=31536000",
+                https_response.headers["Strict-Transport-Security"],
+            )
+        finally:
+            with app.app_context():
+                db.session.remove()
+                db.drop_all()
+
+    def test_p1_scan_upload_validation_and_path_safety(self):
+        import base64
+        import io
+        import tempfile
+        import uuid
+
+        with self.app.app_context():
+            delivery = Entrega.query.first()
+            barcode = delivery.codigo_barras
+            delivery_id = delivery.id
+            original_count = EntregaDigitalizacao.query.count()
+
+        self.app.config["MAX_SCAN_FILE_SIZE"] = 32
+        upload_root = Path(self.app.instance_path) / "uploads" / "digitalizacoes"
+
+        def upload(filename: str, raw_bytes: bytes):
+            return self.client.post(
+                "/consulta/api/digitalizacao",
+                headers={"X-API-Key": self.app.config["DIGITALIZACAO_API_KEY"]},
+                json={
+                    "codigo_barras": barcode,
+                    "nome_arquivo": filename,
+                    "imagem_base64": base64.b64encode(raw_bytes).decode("ascii"),
+                },
+            )
+
+        oversized = upload("too-large.png", b"\x89PNG\r\n\x1a\n" + b"x" * 25)
+        self.assertEqual(oversized.status_code, 413)
+
+        forbidden_extension = upload("bad.exe", b"\x89PNG\r\n\x1a\n")
+        self.assertEqual(forbidden_extension.status_code, 400)
+
+        false_pdf = upload("fake.pdf", b"<html>not a PDF</html>")
+        self.assertEqual(false_pdf.status_code, 400)
+
+        outside_name = f"{uuid.uuid4().hex}.pdf"
+        traversal = upload(f"../../{outside_name}", b"%PDF-1.7\n")
+        self.assertEqual(traversal.status_code, 400)
+        self.assertFalse((Path(self.app.instance_path).parent / outside_name).exists())
+
+        self.login()
+        manual_fake_pdf = self.client.post(
+            f"/consulta/entregas/{delivery_id}/digitalizacao",
+            data={"imagem": (io.BytesIO(b"<html>not a PDF</html>"), "fake.pdf")},
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(manual_fake_pdf.status_code, 302)
+
+        valid = upload("valid.png", b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
+        self.assertEqual(valid.status_code, 201)
+        with self.app.app_context():
+            self.assertEqual(EntregaDigitalizacao.query.count(), original_count + 1)
+            saved = EntregaDigitalizacao.query.order_by(EntregaDigitalizacao.id.desc()).first()
+            saved_id = saved.id
+            original_relative_path = saved.caminho_relativo
+            saved_path = (Path(self.app.instance_path) / saved.caminho_relativo).resolve()
+            self.assertEqual(saved.mime_type, "image/png")
+            self.assertEqual(saved_path.parent, upload_root.resolve())
+            self.assertRegex(saved_path.name, r"^[0-9a-f]{32}\.png$")
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            outside_file = Path(temp_dir) / "must-not-be-read-or-deleted.txt"
+            outside_file.write_text("outside upload directory", encoding="utf-8")
+            with self.app.app_context():
+                saved = db.session.get(EntregaDigitalizacao, saved_id)
+                saved.caminho_relativo = str(outside_file)
+                db.session.commit()
+
+            self.assertEqual(
+                self.client.get(f"/consulta/digitalizacoes/{saved_id}/arquivo").status_code,
+                404,
+            )
+            self.assertEqual(
+                self.client.post(f"/consulta/digitalizacoes/{saved_id}/excluir").status_code,
+                404,
+            )
+            self.assertTrue(outside_file.exists())
+
+        with self.app.app_context():
+            saved = db.session.get(EntregaDigitalizacao, saved_id)
+            saved.caminho_relativo = original_relative_path
+            db.session.commit()
+        saved_path.unlink(missing_ok=True)
+
+        max_request_length = self.app.config["MAX_CONTENT_LENGTH"]
+        self.app.config["MAX_CONTENT_LENGTH"] = 128
+        try:
+            body_limit_response = self.client.post(
+                "/consulta/api/digitalizacao",
+                headers={"X-API-Key": self.app.config["DIGITALIZACAO_API_KEY"]},
+                json={"codigo_barras": barcode, "padding": "x" * 512},
+            )
+            self.assertEqual(body_limit_response.status_code, 413)
+        finally:
+            self.app.config["MAX_CONTENT_LENGTH"] = max_request_length
 
     def test_p0_local_login_redirects_are_allowed(self):
         for target in ("/operacao", "/consulta?x=1"):
@@ -419,6 +572,217 @@ class FastMailAppTestCase(unittest.TestCase):
             data={"username": "ANA.SETUBAL", "password": "fastmail123"},
         )
         self.assertEqual(rejected.status_code, 200)
+
+    def test_authenticated_sessions_expire_after_idle_and_absolute_limits(self):
+        for expired_key in ("_session_last_seen", "_session_created_at"):
+            with self.subTest(expired_key=expired_key):
+                client = self.app.test_client()
+                login_response = client.post(
+                    "/auth/login",
+                    data={"username": "ANA.SETUBAL", "password": "fastmail123"},
+                )
+                self.assertEqual(login_response.status_code, 302)
+                with client.session_transaction() as browser_session:
+                    self.assertTrue(browser_session.permanent)
+                    timeout = (
+                        self.app.config["SESSION_IDLE_TIMEOUT_SECONDS"]
+                        if expired_key == "_session_last_seen"
+                        else self.app.config["SESSION_ABSOLUTE_TIMEOUT_SECONDS"]
+                    )
+                    browser_session[expired_key] = time.time() - timeout - 1
+
+                response = client.get("/", follow_redirects=False)
+                self.assertEqual(response.status_code, 302)
+                self.assertIn("/auth/login", response.headers["Location"])
+                with client.session_transaction() as browser_session:
+                    self.assertNotIn("_user_id", browser_session)
+
+    def test_logout_clears_authenticated_session(self):
+        client = self.app.test_client()
+        login_response = client.post(
+            "/auth/login",
+            data={"username": "ANA.SETUBAL", "password": "fastmail123"},
+        )
+        self.assertEqual(login_response.status_code, 302)
+        with client.session_transaction() as browser_session:
+            self.assertIn("_session_auth_fingerprint", browser_session)
+
+        logout_response = client.post("/auth/logout", follow_redirects=False)
+        self.assertEqual(logout_response.status_code, 302)
+        with client.session_transaction() as browser_session:
+            self.assertNotIn("_user_id", browser_session)
+            self.assertNotIn("_session_auth_fingerprint", browser_session)
+        self.assertEqual(client.get("/", follow_redirects=False).status_code, 302)
+
+    def test_password_policy_is_applied_and_password_change_ends_session(self):
+        self.login()
+        for weak_password in (
+            "short",
+            "passwordpassword",
+            " " + "A" * 20,
+            "A" * 20,
+            "A" * 129,
+        ):
+            with self.subTest(weak_password=weak_password):
+                response = self.client.post(
+                    "/auth/alterar-senha",
+                    data={
+                        "senha_atual": "fastmail123",
+                        "nova_senha": weak_password,
+                        "confirmar_senha": weak_password,
+                    },
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertNotIn(
+                    f'value="{weak_password}"'.encode(), response.data
+                )
+                with self.app.app_context():
+                    admin = Usuario.query.filter_by(username="ANA.SETUBAL").one()
+                    self.assertTrue(admin.check_password("fastmail123"))
+
+        new_password = "correct horse battery staple 2026"
+        changed = self.client.post(
+            "/auth/alterar-senha",
+            data={
+                "senha_atual": "fastmail123",
+                "nova_senha": new_password,
+                "confirmar_senha": new_password,
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(changed.status_code, 302)
+        self.assertIn("/auth/login", changed.headers["Location"])
+        self.assertEqual(self.client.get("/", follow_redirects=False).status_code, 302)
+        self.assertEqual(self.login(password=new_password).status_code, 200)
+
+    def test_admin_user_creation_uses_the_same_password_policy(self):
+        self.login()
+        with self.app.app_context():
+            operator_profile_id = Perfil.query.filter_by(
+                nome="Operador Logístico"
+            ).one().id
+
+        base_data = {
+            "username": "P1.POLICY",
+            "nome_completo": "Conta de teste de política",
+            "perfil_id": str(operator_profile_id),
+            "ativo": "1",
+        }
+        missing_password = self.client.post(
+            "/seguranca/usuarios",
+            data=base_data,
+        )
+        self.assertEqual(missing_password.status_code, 302)
+        rejected = self.client.post(
+            "/seguranca/usuarios",
+            data={**base_data, "password": "passwordpassword"},
+        )
+        self.assertEqual(rejected.status_code, 302)
+        with self.app.app_context():
+            self.assertIsNone(Usuario.query.filter_by(username="P1.POLICY").first())
+
+        accepted = self.client.post(
+            "/seguranca/usuarios",
+            data={**base_data, "password": "correct horse battery staple 2026"},
+        )
+        self.assertEqual(accepted.status_code, 302)
+        with self.app.app_context():
+            created = Usuario.query.filter_by(username="P1.POLICY").one()
+            self.assertTrue(created.check_password("correct horse battery staple 2026"))
+
+    def test_sessions_are_invalidated_after_password_privilege_or_status_change(self):
+        cases = ("password", "privilege", "status")
+        for mutation in cases:
+            with self.subTest(mutation=mutation):
+                client = self.app.test_client()
+                logged_in = client.post(
+                    "/auth/login",
+                    data={"username": "OPERADOR.FSA", "password": "fastmail123"},
+                )
+                self.assertEqual(logged_in.status_code, 302)
+
+                with self.app.app_context():
+                    operator = Usuario.query.filter_by(username="OPERADOR.FSA").one()
+                    if mutation == "password":
+                        operator.set_password("updated password for test 2026")
+                    elif mutation == "privilege":
+                        operator.perfil_id = Perfil.query.filter_by(
+                            nome="Conferente / Baixa"
+                        ).one().id
+                    else:
+                        operator.ativo = False
+                    db.session.commit()
+
+                response = client.get("/", follow_redirects=False)
+                self.assertEqual(response.status_code, 302)
+                self.assertIn("/auth/login", response.headers["Location"])
+
+                with self.app.app_context():
+                    operator = Usuario.query.filter_by(username="OPERADOR.FSA").one()
+                    if mutation == "password":
+                        operator.set_password("fastmail123")
+                    elif mutation == "privilege":
+                        operator.perfil_id = Perfil.query.filter_by(
+                            nome="Operador Logístico"
+                        ).one().id
+                    else:
+                        operator.ativo = True
+                    db.session.commit()
+
+    def test_rate_limits_are_per_ip_and_return_retry_after(self):
+        class RateLimitedConfig(TestConfig):
+            RATELIMIT_ENABLED = True
+            LOGIN_RATE_LIMIT = "3 per minute"
+            SCAN_API_RATE_LIMIT = "2 per minute"
+
+        app = create_app(RateLimitedConfig)
+        try:
+            login_client = app.test_client()
+            login_client.environ_base["REMOTE_ADDR"] = "203.0.113.10"
+            for _ in range(3):
+                response = login_client.post(
+                    "/auth/login",
+                    data={"username": "ANA.SETUBAL", "password": "wrong"},
+                )
+                self.assertEqual(response.status_code, 200)
+            limited_login = login_client.post(
+                "/auth/login",
+                data={"username": "ANA.SETUBAL", "password": "wrong"},
+            )
+            self.assertEqual(limited_login.status_code, 429)
+            self.assertIn("Retry-After", limited_login.headers)
+            self.assertIn(b"Muitas tentativas", limited_login.data)
+
+            other_ip = app.test_client()
+            other_ip.environ_base["REMOTE_ADDR"] = "203.0.113.11"
+            allowed_login = other_ip.post(
+                "/auth/login",
+                data={"username": "ANA.SETUBAL", "password": "fastmail123"},
+            )
+            self.assertEqual(allowed_login.status_code, 302)
+
+            api_client = app.test_client()
+            api_client.environ_base["REMOTE_ADDR"] = "203.0.113.20"
+            for _ in range(2):
+                response = api_client.post(
+                    "/consulta/api/digitalizacao",
+                    headers={"X-API-Key": "wrong"},
+                    json={},
+                )
+                self.assertEqual(response.status_code, 401)
+            limited_api = api_client.post(
+                "/consulta/api/digitalizacao",
+                headers={"X-API-Key": "wrong"},
+                json={},
+            )
+            self.assertEqual(limited_api.status_code, 429)
+            self.assertEqual(limited_api.json, {"ok": False, "error": "rate_limited"})
+            self.assertIn("Retry-After", limited_api.headers)
+        finally:
+            with app.app_context():
+                db.session.remove()
+                db.drop_all()
+
     def test_auth_login_and_dashboard(self):
         login_page = self.client.get("/auth/login")
         self.assertEqual(login_page.status_code, 200)

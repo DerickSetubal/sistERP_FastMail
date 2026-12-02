@@ -1,13 +1,15 @@
 from __future__ import annotations
 
+import time
 from urllib.parse import urlsplit
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 
-from fastmail.extensions import db
+from fastmail.extensions import db, limiter
 from fastmail.models import Distribuidor, Usuario, now_local
 from fastmail.services.audit import log_audit, parse_int
+from fastmail.services.security import password_policy_error, session_auth_fingerprint
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 
@@ -38,6 +40,7 @@ def _default_redirect_for_user(user: Usuario) -> str:
 
 
 @auth_bp.route("/login", methods=["GET", "POST"])
+@limiter.limit(lambda: current_app.config["LOGIN_RATE_LIMIT"], methods=["POST"])
 def login():
     if current_user.is_authenticated:
         return redirect(_default_redirect_for_user(current_user))
@@ -55,7 +58,16 @@ def login():
             flash("Este usuário está inativo. Contate o administrador.", "warning")
             return render_template("auth/login.html")
 
+        csrf_token = session.get("csrf_token")
+        session.clear()
+        if csrf_token:
+            session["csrf_token"] = csrf_token
         login_user(user)
+        session.permanent = True
+        now = time.time()
+        session["_session_created_at"] = now
+        session["_session_last_seen"] = now
+        session["_session_auth_fingerprint"] = session_auth_fingerprint(user)
         user.last_login = now_local()
         if user.distribuidor_id:
             session["active_distribuidor_id"] = user.distribuidor_id
@@ -73,7 +85,7 @@ def login():
 def logout():
     log_audit("LOGOUT", "Usuario", f"Logout de {current_user.username}", current_user.id, commit=True)
     logout_user()
-    session.pop("active_distribuidor_id", None)
+    session.clear()
     flash("Sessão encerrada com segurança.", "info")
     return redirect(url_for("auth.login"))
 
@@ -88,16 +100,20 @@ def change_password():
 
         if not current_user.check_password(atual):
             flash("A senha atual informada está incorreta.", "danger")
-        elif len(nova) < 6:
-            flash("A nova senha deve ter no mínimo 6 caracteres.", "warning")
+        elif (policy_error := password_policy_error(nova)) is not None:
+            flash(policy_error, "warning")
+        elif current_user.check_password(nova):
+            flash("A nova senha deve ser diferente da senha atual.", "warning")
         elif nova != confirma:
             flash("A confirmação da nova senha não confere.", "warning")
         else:
             current_user.set_password(nova)
             log_audit("ALTERAR_SENHA", "Usuario", f"Senha alterada pelo usuário {current_user.username}", current_user.id)
             db.session.commit()
-            flash("Senha atualizada com sucesso!", "success")
-            return redirect(_default_redirect_for_user(current_user))
+            logout_user()
+            session.clear()
+            flash("Senha atualizada. Entre novamente com a nova senha.", "success")
+            return redirect(url_for("auth.login"))
 
     return render_template("auth/change_password.html")
 

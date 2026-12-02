@@ -52,18 +52,22 @@ Estimativas são indicativas, para uma pessoa familiarizada com o código; não 
 
 ### P1 — Sessões, autenticação e hardening HTTP (3–5 dias)
 
-- [ ] Definir política de senha proporcional ao risco: comprimento adequado, bloqueio de senhas comuns/vazadas quando viável e feedback seguro. Avaliar MFA primeiro para administradores e contas privilegiadas; não impor expiração periódica arbitrária sem requisito de risco.
-- [ ] Adicionar rate limit e proteção contra tentativa automatizada no login/API, com resposta consistente e sem permitir bloqueio abusivo de contas como vetor de negação de serviço.
-- [ ] Configurar duração de sessão e expiração por inatividade; invalidar sessão ao sair, trocar senha, desativar usuário ou mudar privilégios.
-- [ ] Em HTTPS de produção, ativar cookies `Secure`, `HttpOnly` e `SameSite` apropriado. Configurar proxy confiável corretamente; não confiar em cabeçalhos encaminhados de qualquer origem.
-- [ ] Implementar headers de segurança: CSP compatível com os templates, `X-Content-Type-Options`, `Referrer-Policy` e proteção contra framing via CSP `frame-ancestors` (ou `X-Frame-Options`). HSTS somente depois de HTTPS funcional em todo o domínio.
-- [ ] Restringir tamanho e tipo de uploads de digitalização, validar conteúdo real, nomes e caminhos, e impedir gravação fora do diretório autorizado.
+**Status:** política de senha, sessões, rate limit, cookies/proxy, headers HTTP e validação de uploads implementados e cobertos por testes. A decisão de MFA está documentada: MFA será requisito para contas administrativas/privilegiadas antes de beta externo ou produção com dados sensíveis; não se adotará expiração periódica arbitrária de senha. MFA ainda não está implementado, portanto o gate de beta externo permanece NO-GO.
+
+- [x] Definir política de senha: 14–128 caracteres, pelo menos oito caracteres distintos, bloqueio local de senhas comuns/conhecidas e feedback sem ecoar a senha; aceitar frases-senha sem exigir classes arbitrárias.
+- [x] Definir MFA como requisito para administradores/contas privilegiadas antes de exposição externa ou produção com dados sensíveis; não impor expiração periódica arbitrária de senha. (MFA ainda pendente de implementação.)
+- [x] Limitar login (10 POSTs/15 min) e API de digitalização (120 POSTs/min) por IP, com resposta 429/`Retry-After`; não bloquear contas. Para múltiplos workers, configurar armazenamento compartilhado em `RATELIMIT_STORAGE_URI`.
+- [x] Aplicar expiração de sessão após 30 minutos de inatividade e limite absoluto de 12 horas; invalidar sessões ao sair, trocar senha, desativar conta ou alterar privilégios/escopo do usuário.
+- [x] Configurar cookies `Secure` automaticamente em produção (com override explícito para HTTP local), além de `HttpOnly`/`SameSite=Lax`; habilitar `ProxyFix` somente com `TRUSTED_PROXY_COUNT` positivo e proxy confiável configurado para sobrescrever os cabeçalhos encaminhados.
+- [x] Implementar CSP com `frame-ancestors 'none'`, `base-uri 'self'`, `X-Content-Type-Options` e `Referrer-Policy`; documentar a exceção `'unsafe-inline'` exigida pelos templates. HSTS é opt-in e só enviado em requisições HTTPS.
+- [x] Limitar upload a 10 MiB por arquivo e 15 MiB por requisição; validar extensão e assinatura PNG/JPEG/GIF/WEBP/PDF, rejeitar nomes com path traversal, gerar nomes internos UUID e garantir contenção canônica no diretório de uploads para gravação/leitura/exclusão.
 
 **Critérios de saída P1**
 
-- Testes automatizados verificam flags de cookie em HTTPS, timeout/invalidação, rate limit e headers esperados.
-- Upload excedente, tipo não permitido e tentativa de path traversal são rejeitados sem gravar arquivo fora da área de armazenamento.
-- CSP não quebra fluxos legítimos; exceções devem ser explícitas e justificadas.
+- [x] Testes automatizados verificam flags `HttpOnly`, `SameSite` e `Secure` via HTTPS confiável, headers esperados e ausência de HSTS por padrão.
+- [x] Testes automatizados verificam timeout/invalidação de sessão e limites de login/API.
+- [x] Upload excedente, tipo não permitido, assinatura incompatível e tentativa de path traversal são rejeitados sem gravar arquivo fora da área de armazenamento.
+- [x] CSP mantém os assets locais e documenta a exceção inline necessária; HSTS fica desabilitado por padrão.
 
 ### P2 — Proteger dados e preparar operação de produção (1–2 semanas)
 
@@ -108,7 +112,7 @@ Os resultados incluem alguns casos que não demonstram aquilo que o nome sugere.
 ## Gate de liberação
 
 - **Piloto interno:** **GO (liberado para piloto interno controlado)** no ambiente local validado, com segredos próprios fora do Git e banco piloto isolado. Preferir dados sintéticos; limitar rede e usuários, manter plano de reversão e não expor diretamente o servidor WSGI à internet.
-- **Beta externo:** P0 e P1 concluídos, matriz de papéis revisada e testes negativos verdes; operar apenas em HTTPS.
+- **Beta externo:** **NO-GO** até implementar e validar MFA para contas administrativas/privilegiadas, revisar matriz de papéis e operar apenas em HTTPS; então exigir P0/P1 concluídos e testes negativos verdes.
 - **Produção com dados sensíveis:** P0–P2 concluídos; sem achados críticos/altos abertos; revisão independente, backup/restauração testados, processo de incidentes e revisão de privacidade aprovados.
 
 **Decisão atualizada em 02/12/2026:** P0 passou na suíte e no smoke test local via Waitress; **GO para piloto interno controlado** no ambiente local configurado. Continua **NO-GO** para internet pública e para produção com dados sensíveis até concluir os gates P1/P2 aplicáveis. O piloto funcional não deve ser confundido com autorização para produção.

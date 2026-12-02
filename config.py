@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -14,6 +15,17 @@ def _environment_bool(name: str, default: bool = False) -> bool:
     if normalized in {"0", "false", "no", "off"}:
         return False
     raise RuntimeError(f"{name} deve ser definido como true ou false.")
+
+
+def _trusted_proxy_count() -> int:
+    value = os.environ.get("TRUSTED_PROXY_COUNT", "0").strip()
+    try:
+        count = int(value)
+    except ValueError as exc:
+        raise RuntimeError("TRUSTED_PROXY_COUNT deve ser um inteiro não negativo.") from exc
+    if count < 0:
+        raise RuntimeError("TRUSTED_PROXY_COUNT deve ser um inteiro não negativo.")
+    return count
 
 
 def _normalize_database_url(url: str | None) -> str:
@@ -68,6 +80,19 @@ def validate_security_config(config) -> None:
 class Config:
     APP_ENV = os.environ.get("APP_ENV", "development").strip().lower()
     DEBUG = _environment_bool("DEBUG", False)
+    SESSION_COOKIE_SECURE = _environment_bool(
+        "SESSION_COOKIE_SECURE", APP_ENV == "production"
+    )
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+    REMEMBER_COOKIE_SECURE = SESSION_COOKIE_SECURE
+    REMEMBER_COOKIE_HTTPONLY = True
+    REMEMBER_COOKIE_SAMESITE = "Lax"
+    TRUSTED_PROXY_COUNT = _trusted_proxy_count()
+    ENABLE_HSTS = _environment_bool("ENABLE_HSTS", False)
+    HSTS_MAX_AGE_SECONDS = 31536000
+    MAX_SCAN_FILE_SIZE = 10 * 1024 * 1024
+    MAX_CONTENT_LENGTH = 15 * 1024 * 1024
     SECRET_KEY = (os.environ.get("SECRET_KEY") or "").strip() or None
     SQLALCHEMY_DATABASE_URI = _normalize_database_url(os.environ.get("DATABASE_URL"))
     SQLALCHEMY_TRACK_MODIFICATIONS = False
@@ -75,6 +100,14 @@ class Config:
     APP_NAME = "Fast Mail"
     COMPANY_NAME = "Fast Mail"
     ITEMS_PER_PAGE = 25
+    PERMANENT_SESSION_LIFETIME = timedelta(minutes=30)
+    SESSION_IDLE_TIMEOUT_SECONDS = 30 * 60
+    SESSION_ABSOLUTE_TIMEOUT_SECONDS = 12 * 60 * 60
+    RATELIMIT_STORAGE_URI = os.environ.get("RATELIMIT_STORAGE_URI", "memory://")
+    RATELIMIT_HEADERS_ENABLED = True
+    RATELIMIT_ENABLED = True
+    LOGIN_RATE_LIMIT = "10 per 15 minutes"
+    SCAN_API_RATE_LIMIT = "120 per minute"
     SEED_DEMO_DATA = os.environ.get("SEED_DEMO_DATA", "0") == "1"
     DIGITALIZACAO_API_KEY = (os.environ.get("DIGITALIZACAO_API_KEY") or "").strip() or None
     INITIAL_ADMIN_PASSWORD = os.environ.get("INITIAL_ADMIN_PASSWORD")
@@ -93,3 +126,7 @@ class TestConfig(Config):
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     WTF_CSRF_ENABLED = False
     SEED_DEMO_DATA = True
+    RATELIMIT_ENABLED = False
+    SESSION_COOKIE_SECURE = False
+    TRUSTED_PROXY_COUNT = 0
+    ENABLE_HSTS = False
