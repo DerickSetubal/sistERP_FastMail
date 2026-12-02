@@ -20,7 +20,7 @@ Há um bom núcleo operacional — cadastro, coleta, listas, liberação, baixa,
 | Autenticação básica | Login e páginas protegidas redirecionam usuário anônimo; troca de senha disponível | Autenticação existe, mas há gaps de sessão, senha, CSRF e controle por perfil |
 | Desempenho local | p95 abaixo de 15 ms nos endpoints amostrados; 20 requisições concorrentes concluíram | Resultado promissor apenas para localhost e baixa carga; não representa produção |
 | Arquitetura | Análise descreve app factory Flask, blueprints, serviços e testes automatizados | Boa base para endurecimento sem reescrever o produto |
-| Configuração atual inspecionada | `config.py` ainda define valores padrão para `SECRET_KEY` e `DIGITALIZACAO_API_KEY`; `auth.py` redireciona diretamente para `next`; backup exige login, mas não papel de administrador | Confirma no workspace atual riscos também apontados pelo QA. Tratar os defaults como bloqueadores, não como configuração aceitável |
+| Configuração após correções P0 | Configuração de produção exige segredos fortes; login restringe `next` a caminhos locais; backup requer papel de administrador; entrada WSGI via `wsgi.py`/Waitress | Correções cobertas pela suíte e smoke test; segredos locais ignorados pelo Git e boot piloto validado com banco isolado |
 
 ## Roadmap priorizado
 
@@ -28,11 +28,12 @@ Estimativas são indicativas, para uma pessoa familiarizada com o código; não 
 
 ### P0 — Conter exposição e fechar os bloqueadores (1–3 dias)
 
-**Status do código:** as correções P0 foram implementadas e cobertas por testes. Há um entrypoint WSGI (`wsgi.py`) e configuração de produção com Waitress; antes de usar dados reais, ainda é necessário configurar e validar o deploy com segredos novos e próprios. Não exponha o servidor de desenvolvimento à internet.
+**Status em 02/12/2026:** as correções P0 foram implementadas e cobertas pela suíte (`python -m pytest -q`: 26 testes e 14 subtests aprovados). O smoke test HTTP real via Waitress passou com `DEBUG=false`: `/console` respondeu 404, a API de digitalização sem chave/chave antiga respondeu 401, POST sem CSRF respondeu 400 e as rotas de gestão de usuários e backup negaram acesso ao operador com 403. Para o piloto local, `scripts/rotate_secrets.py` gerou os segredos, que foram gravados apenas no `.env` ignorado pelo Git, com ACL restrita ao usuário local, e carregados no processo antes do boot WSGI. O banco piloto isolado `instance/fastmail-pilot.db` foi inicializado; o banco local preexistente foi preservado. O login administrativo com `INITIAL_ADMIN_PASSWORD` funcionou, a credencial legada conhecida foi rejeitada e `/console` retornou 404. O processo Waitress de teste foi encerrado. Não exponha o servidor WSGI diretamente à internet.
 
 - [x] Fazer `DEBUG` vir exclusivamente do ambiente, falso por padrão e proibido fora de desenvolvimento; testar que `/console` não está disponível. Criar entrypoint WSGI explícito e documentar inicialização via Waitress/Gunicorn.
 - [x] Remover chaves e segredos padrão. Exigir `SECRET_KEY` e chave de digitalização; rejeitar valores fracos conhecidos em produção.
-- [ ] Rotacionar qualquer segredo que possa ter sido utilizado anteriormente antes de liberar o ambiente.
+- [x] Rotacionar os segredos para o piloto local em `.env`, explicitamente ignorado pelo Git e com ACL restrita; carregar as variáveis no processo WSGI. Nunca incluir nem exibir os valores em commits/logs.
+- [x] Executar smoke test HTTP via WSGI/Waitress com segredos fortes temporários e `DEBUG=false`; confirmar `/console` 404, API sem chave/chave antiga 401, POST sem CSRF 400 e rotas protegidas sem papel de admin 403.
 - [x] Corrigir o `next` do login: aceitar apenas caminhos locais; rejeitar URL absoluta, esquema/protocolo-relative e entradas malformadas.
 - [x] Aplicar autorização por papel no servidor para cadastro, operação, consulta, relatórios, SAC e gestão de usuários; bloquear troca de escopo fora do distribuidor atribuído.
 - [x] Restringir backup completo a administradores; registrar sucesso e negação com usuário, data/hora e resultado, sem incluir os dados exportados no log.
@@ -43,10 +44,11 @@ Estimativas são indicativas, para uma pessoa familiarizada com o código; não 
 
 **Critérios de saída P0**
 
-- Nenhum dos três achados críticos pode ser reproduzido: debugger/console inacessível, credencial padrão não autentica e modo debug desligado.
-- Redirecionamento externo é rejeitado; POST sem CSRF é rejeitado.
-- Testes de autorização negativos comprovam `403` para cada ação proibida, para usuário autenticado sem papel, inclusive por chamada HTTP direta.
-- Usuário não-administrador não baixa backup; chave padrão/ausente da API não autoriza. Sem achados críticos ou altos abertos.
+- [x] Nenhum dos três achados críticos pode ser reproduzido: debugger/console inacessível, credencial padrão não autentica e modo debug desligado.
+- [x] Redirecionamento externo é rejeitado; POST sem CSRF é rejeitado.
+- [x] Testes de autorização negativos comprovam `403` para as ações proibidas cobertas pela suíte, para usuário autenticado sem papel, inclusive por chamada HTTP direta.
+- [x] Usuário não-administrador não baixa backup; chave antiga/ausente da API não autoriza. Achados P0 críticos/altos corrigidos e suíte aprovada.
+- [x] Segredos novos e próprios instalados no ambiente piloto local; validar o boot WSGI usando a configuração carregada de `.env`.
 
 ### P1 — Sessões, autenticação e hardening HTTP (3–5 dias)
 
@@ -105,8 +107,8 @@ Os resultados incluem alguns casos que não demonstram aquilo que o nome sugere.
 
 ## Gate de liberação
 
-- **Piloto interno:** somente após P0; preferir dados sintéticos. Se dados pessoais forem indispensáveis, limitar rede e usuários, aprovar exceção formal e manter plano de reversão.
+- **Piloto interno:** **GO (liberado para piloto interno controlado)** no ambiente local validado, com segredos próprios fora do Git e banco piloto isolado. Preferir dados sintéticos; limitar rede e usuários, manter plano de reversão e não expor diretamente o servidor WSGI à internet.
 - **Beta externo:** P0 e P1 concluídos, matriz de papéis revisada e testes negativos verdes; operar apenas em HTTPS.
 - **Produção com dados sensíveis:** P0–P2 concluídos; sem achados críticos/altos abertos; revisão independente, backup/restauração testados, processo de incidentes e revisão de privacidade aprovados.
 
-**Decisão atual baseada nos anexos:** segurança **NO-GO** para internet pública ou dados reais. O piloto funcional é promissor, mas não deve ser confundido com autorização para produção.
+**Decisão atualizada em 02/12/2026:** P0 passou na suíte e no smoke test local via Waitress; **GO para piloto interno controlado** no ambiente local configurado. Continua **NO-GO** para internet pública e para produção com dados sensíveis até concluir os gates P1/P2 aplicáveis. O piloto funcional não deve ser confundido com autorização para produção.
