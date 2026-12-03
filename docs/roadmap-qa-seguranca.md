@@ -98,9 +98,13 @@ Estimativas são indicativas, para uma pessoa familiarizada com o código; não 
 - [x] Automatizar a regressão RBAC de cada rota/método protegido e os casos conhecidos de API de digitalização, console/debugger, logs, CSRF, cookies e headers; CI roda em push/PR com migrations, suíte completa e verificação de segredos/arquivos de ambiente. `qa-resultados.json` não estava disponível no workspace, então esta cobertura se baseia nos achados já registrados neste roadmap e nos testes existentes.
 - [x] Corrigir as asserções regressivas documentadas para a API exigir 401 antes de validar payload, console/debugger indisponível em configuração de produção e ausência de segredos/PIN nos logs; validar tokens CSRF e flags de segurança.
 - [ ] Reexecutar QA de sistema, alfa, beta, segurança, conformidade e desempenho em ambiente próximo de produção, com dados sintéticos e perfis reais de privilégio.
-- [ ] Revisar limites do teste de carga atual: volume, concorrência, duração, uso de banco, uploads, geração de relatórios e comportamento sob falhas. Definir SLOs antes de chamar performance de aprovada.
-- [ ] Confirmar com a operação se os filtros de consulta removidos são regressão; priorizar importação por layout e tipos de lista conforme o comparativo.
-- [ ] Decidir explicitamente se Financeiro, WMS, Telemarketing e demais módulos faltantes estão fora do produto atual ou entram em releases futuras. Não misturar paridade funcional com gate de segurança.
+- [x] Adicionar benchmark sintético parametrizável (`scripts/load_check.py`) com percentis, taxa/status de erros e cenários de consulta, listagem/exportação e digitalização; execução limitada a loopback/host allowlist e limites conservadores. Testes automatizados exercitam requisições reduzidas, métricas e proteções.
+- [x] Documentar publicação/interpretação de resultados e SLOs iniciais de referência (`docs/performance-slos.md`); metas ainda não validadas em ambiente próximo de produção.
+- [ ] Executar benchmark autorizado próximo de produção com hardware, conjunto sintético representativo, concorrência/duração acordadas e monitoramento; aprovar ou revisar os SLOs com operação.
+- [x] Inventariar filtros e comportamento atuais da consulta, registrar o que não pode ser confirmado sem o comparativo e propor prioridade de importação por layout/tipos de lista (`docs/escopo-funcional-p3.md`).
+- [ ] Confirmar com a operação quais diferenças de filtro/layout são regressões e quais tipos de lista são necessários; o arquivo comparativo citado no roadmap não está disponível neste workspace.
+- [x] Publicar matriz proposta para módulos atuais, Financeiro, WMS, Telemarketing e paridade não justificada (`docs/escopo-funcional-p3.md`); propostas não equivalem a aprovação de produto.
+- [ ] Aprovar com produto/negócio quais módulos entram em release futura e quais ficam fora do escopo. Não misturar paridade funcional com gate de segurança.
 
 **Critérios contínuos:** CI verde; nenhum segredo em repositório/log; testes negativos de autorização obrigatórios; reteste dos achados antes de release; aprovação de produto e segurança documentada.
 
