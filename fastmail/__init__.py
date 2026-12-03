@@ -7,7 +7,8 @@ from pathlib import Path
 from flask import Flask, flash, jsonify, redirect, render_template, request, session, url_for
 from flask_login import current_user, logout_user
 from markupsafe import Markup, escape
-from sqlalchemy import inspect, text
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config import Config, validate_security_config
@@ -108,6 +109,16 @@ def create_app(config_class: type[Config] = Config) -> Flask:
         src = url_for("static", filename=f"img/icons/{name}.png")
         aria = ' aria-hidden="true"' if not alt else ""
         return Markup(
+    @app.get("/healthz")
+    def healthz():
+        try:
+            with db.engine.connect() as connection:
+                connection.execute(text("SELECT 1"))
+        except SQLAlchemyError:
+            app.logger.warning("Health check failed")
+            return jsonify({"status": "unavailable"}), 503
+        return jsonify({"status": "ok"}), 200
+
             f'<img src="{escape(src)}" alt="{escape(alt)}" width="{int(size)}" height="{int(size)}" '
             f'class="fm-icon" style="width:{int(size)}px;height:{int(size)}px;"{aria}>'
         )
@@ -172,34 +183,24 @@ def create_app(config_class: type[Config] = Config) -> Flask:
             )
         return response
 
-    with app.app_context():
-        db.create_all()
-        entrega_columns = {column["name"] for column in inspect(db.engine).get_columns("entregas")}
-        if "lote_recebido" not in entrega_columns:
-            with db.engine.begin() as connection:
-                connection.execute(
-                    text(
-                        "ALTER TABLE entregas "
-                        "ADD COLUMN lote_recebido VARCHAR(60) NOT NULL DEFAULT ''"
-                    )
-                )
-        seed_database(
-            include_demo=app.config.get("SEED_DEMO_DATA", False),
-            initial_admin_password=app.config.get("INITIAL_ADMIN_PASSWORD"),
-            demo_user_password=app.config.get("DEMO_USER_PASSWORD"),
-            testing=app.config.get("TESTING", False),
-        )
-
     @app.cli.command("init-db")
     def init_db_cmd():
-        """Cria todas as tabelas e inicializa acesso administrativo."""
-        db.create_all()
+        """Aplica as migrations e inicializa o acesso administrativo."""
+        from alembic import command
+        from alembic.config import Config as AlembicConfig
+
+        alembic_config = AlembicConfig(
+            str(Path(__file__).resolve().parents[1] / "alembic.ini")
+        )
+        with db.engine.begin() as connection:
+            alembic_config.attributes["connection"] = connection
+            command.upgrade(alembic_config, "head")
         seed_database(
             include_demo=app.config.get("SEED_DEMO_DATA", False),
             initial_admin_password=app.config.get("INITIAL_ADMIN_PASSWORD"),
             demo_user_password=app.config.get("DEMO_USER_PASSWORD"),
             testing=app.config.get("TESTING", False),
         )
-        print("Banco de dados inicializado com sucesso.")
+        print("Migrations aplicadas e banco inicializado.")
 
     return app

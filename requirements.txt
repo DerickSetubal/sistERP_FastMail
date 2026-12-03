@@ -4,7 +4,8 @@ Flask-Login>=0.6.3
 Flask-WTF>=1.2.2
 Flask-Limiter[redis]>=3.8.0
 SQLAlchemy>=2.0.0
+alembic>=1.13.0
+cryptography>=42.0.0
+psycopg[binary]>=3.2.0
 Werkzeug>=3.1.0
 waitress>=3.0.2
-# Para produção com PostgreSQL, descomente:
-# psycopg[binary]>=3.2.0

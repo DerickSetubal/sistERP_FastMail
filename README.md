@@ -36,14 +36,34 @@ Antes do deploy:
 1. Pare as instâncias e gere valores novos para `SECRET_KEY`, `DIGITALIZACAO_API_KEY` e `INITIAL_ADMIN_PASSWORD`.
 2. Armazene os segredos no cofre de produção ou em um arquivo `.env` local protegido e ignorado pelo Git; nunca os registre em logs ou no repositório.
 3. Configure `APP_ENV=production`, `DEBUG=false` e `DATABASE_URL`. Para banco novo, forneça `INITIAL_ADMIN_PASSWORD`; se uma credencial seed legada for encontrada, o boot exige essa senha para rotacionar o administrador e desativa contas seed não-administrativas ainda usando a senha antiga.
-4. Reinicie o serviço e valide login/API. A troca da `SECRET_KEY` invalida sessões assinadas existentes, mas a rotação da chave de API deve ser coordenada com os sistemas de digitalização.
+4. Aplique `flask --app wsgi:app init-db` para migrations e seed inicial; em atualizações de schema, faça backup e execute `alembic upgrade head` antes de reiniciar o serviço. Migrations não são aplicadas automaticamente no boot.
+5. Reinicie o serviço e valide login/API. A troca da `SECRET_KEY` invalida sessões assinadas existentes, mas a rotação da chave de API deve ser coordenada com os sistemas de digitalização.
 
 No PowerShell, gere as linhas de configuração e copie-as para o gerenciador de segredos do deploy (não as publique em logs ou no controle de versão):
 ```powershell
 python scripts\rotate_secrets.py | Set-Content -Encoding ascii .env
 ```
 
-Configure no ambiente do serviço `APP_ENV=production`, `DEBUG=false`, `SECRET_KEY` e `DIGITALIZACAO_API_KEY`, além de `DATABASE_URL` para PostgreSQL. Os dois segredos precisam ter no mínimo 32 caracteres, diversidade suficiente e não podem ser valores conhecidos/fracos. `INITIAL_ADMIN_PASSWORD` é exigida somente ao criar o primeiro usuário em um banco vazio; use senha forte e exclusiva. Para `SEED_DEMO_DATA=1`, configure também `DEMO_USER_PASSWORD` forte. Nunca reutilize credenciais de demonstração em ambientes reais.
+Configure no ambiente do serviço `APP_ENV=production`, `DEBUG=false`, `SECRET_KEY` e `DIGITALIZACAO_API_KEY`, além de `DATABASE_URL` para PostgreSQL, por exemplo `postgresql+psycopg://usuario:senha@host:5432/fastmail`. Codifique caracteres especiais da URL; não passe credenciais em logs ou argumentos de shell. SQLite em `instance/fastmail.db` continua sendo o padrão de desenvolvimento/testes. Os dois segredos precisam ter no mínimo 32 caracteres, diversidade suficiente e não podem ser valores conhecidos/fracos. `INITIAL_ADMIN_PASSWORD` é exigida somente ao criar o primeiro usuário em um banco vazio; use senha forte e exclusiva. Para `SEED_DEMO_DATA=1`, configure também `DEMO_USER_PASSWORD` forte. Nunca reutilize credenciais de demonstração em ambientes reais.
+
+### Migrations reproduzíveis
+
+O factory da aplicação não cria nem altera tabelas no boot. Para um banco novo, `flask --app wsgi:app init-db` aplica as migrations Alembic e cria o acesso inicial. Para ambientes existentes, faça backup e compare o schema com a migration inicial antes de qualquer alteração: use `alembic stamp head` somente se o schema já corresponder integralmente; se divergir, escreva/revise uma migration de transição. Depois execute `alembic upgrade head` no deploy e inicie o WSGI. Gere migrations com `alembic revision --autogenerate -m "descricao"` e revise o arquivo gerado antes de versioná-lo; nunca use `create_all()` nem alterações manuais de schema em produção. O `alembic.ini` usa a configuração `DATABASE_URL` do processo; não armazene a URL com credenciais no repositório.
+
+### Backups e restauração isolada
+
+Gere uma chave Fernet própria para backups e armazene-a em um cofre separado de `SECRET_KEY` e do banco:
+
+```powershell
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+$env:BACKUP_ENCRYPTION_KEY = "<carregue do cofre, não registre no histórico>"
+python scripts\backup_restore.py backup --output C:\backups\fastmail-20261203.fmb --uploads-dir C:\app\instance\uploads
+python scripts\backup_restore.py restore --artifact C:\backups\fastmail-20261203.fmb --target C:\restore\verificacao
+```
+
+O script cria snapshot SQLite consistente ou usa `pg_dump`/`pg_restore` para PostgreSQL (instale os utilitários cliente compatíveis), inclui somente uploads apontados explicitamente e detecta alterações no diretório durante a cópia. Para coerência entre o estado do banco e o conjunto de arquivos, pause gravações/uploads ou use snapshots coordenados da infraestrutura. A restauração só aceita uma pasta nova cujo diretório pai já exista; proteja essa pasta com ACL/criptografia do host porque o banco restaurado e os uploads ficam descriptografados nela. Para restaurar um dump PostgreSQL de fato, informe também `--database-url` apontando para um banco novo/vazio e isolado; o destino não pode ser o banco de origem. O dump PostgreSQL extraído permanece em `database.dump` para verificação. A saída JSON informa idade do backup, duração e se o banco foi restaurado, sem dados pessoais nem URLs. Agende a execução em scheduler protegido, monitore o código de saída e teste restaurações regularmente; defina RPO/RTO operacionais antes de produção. A chave não é impressa pelo script; faça rotação com retenção segura das chaves necessárias para backups antigos.
+
+`GET /healthz` retorna apenas `{"status":"ok"}` ou uma indisponibilidade genérica e verifica a conexão ao banco. O endpoint não expõe mensagens de driver, URLs nem conteúdo pessoal; conecte o monitor de disponibilidade a esse endpoint e gere alertas no monitor, sem encaminhar payloads ou detalhes de exceções.
 
 As senhas de usuários devem ter 14–128 caracteres, pelo menos oito caracteres distintos e não podem corresponder à lista local de senhas comuns/conhecidas; não há regras de classes arbitrárias (maiúscula, número ou símbolo obrigatório). A aplicação limita tentativas de login por IP a 10 POSTs por 15 minutos e a API de digitalização a 120 POSTs por minuto; respostas limitadas usam HTTP 429 e `Retry-After`, sem bloqueio por conta. Sessões autenticadas expiram após 30 minutos sem atividade ou 12 horas no máximo e são invalidadas ao sair, trocar senha, desativar a conta ou alterar privilégios. O armazenamento de rate limit padrão (`memory://`) é apropriado para Waitress em processo único; para múltiplos workers, configure `RATELIMIT_STORAGE_URI` para armazenamento compartilhado, por exemplo Redis, e mantenha as credenciais do serviço no cofre de segredos.
 

@@ -74,11 +74,14 @@ Estimativas são indicativas, para uma pessoa familiarizada com o código; não 
 - [ ] Inventariar dados pessoais tratados (destinatários, endereços, CEP, códigos, ocorrências, digitalizações), finalidade, base legal, responsáveis, integrações e perfis que precisam de acesso.
 - [ ] Aplicar menor privilégio também a consultas, relatórios, CSVs e escopos de distribuidor/cliente. Minimizar campos retornados e evitar dados pessoais em URLs, mensagens de erro, logs e telemetria.
 - [ ] Definir retenção e descarte para registros operacionais, auditoria, arquivos digitalizados e backups, com processo verificável e compatível com obrigações legais/contratuais.
-- [ ] Usar TLS em trânsito e criptografia em repouso para banco, arquivos e backups; guardar chaves separadas dos dados e documentar rotação e acesso.
-- [ ] Fazer backup automatizado, cifrado e com acesso restrito; testar restauração em ambiente isolado e registrar RPO/RTO. Exportação manual não substitui backup protegido.
-- [ ] Implantar PostgreSQL gerenciado/operado com controle de acesso e rede; introduzir migrations (ex.: Alembic) antes de evoluir schema em produção, em vez de depender de `create_all()`/ALTER improvisado.
+- [ ] Usar TLS em trânsito e criptografia em repouso para banco e arquivos; guardar chaves separadas dos dados e documentar rotação e acesso.
+- [x] Disponibilizar CLI de backup cifrado com chave dedicada, snapshot do banco/arquivos autorizados, validação de caminhos e restauração em alvo isolado; registrar idade do backup e duração sem payload pessoal.
+- [ ] Agendar e monitorar backups cifrados com acesso restrito; testar restauração em ambiente isolado e definir/validar RPO/RTO. Exportação manual não substitui backup protegido.
+- [x] Configurar suporte a PostgreSQL e migrations Alembic versionadas, com upgrade explícito antes do deploy e sem `create_all()`/ALTER improvisado no boot.
+- [ ] Provisionar PostgreSQL gerenciado/operado com controle de acesso e rede.
 - [ ] Rodar Flask por servidor WSGI apropriado atrás de proxy HTTPS; separar configuração, segredos e banco por ambiente; restringir rede e privilégios do processo.
-- [ ] Adicionar monitoramento de disponibilidade e alertas de falha/atividade suspeita, sem coletar payloads pessoais. Documentar resposta a incidente, comunicação, contenção e recuperação.
+- [x] Adicionar `/healthz` com verificação de conectividade ao banco e resposta/log genéricos sem payloads pessoais nem segredos.
+- [ ] Integrar alertas de falha/atividade suspeita e documentar resposta a incidente, comunicação, contenção e recuperação, sem coletar payloads pessoais.
 - [ ] Publicar aviso de privacidade acessível no login e canal de contato; validar conteúdo, base legal, papéis de controlador/operador, contratos e prazos com responsável jurídico/privacidade.
 
 **Critérios de saída P2**
