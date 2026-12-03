@@ -76,8 +76,10 @@ Estimativas são indicativas, para uma pessoa familiarizada com o código; não 
 - [ ] Definir retenção e descarte para registros operacionais, auditoria, arquivos digitalizados e backups, com processo verificável e compatível com obrigações legais/contratuais.
 - [ ] Usar TLS em trânsito e criptografia em repouso para banco e arquivos; guardar chaves separadas dos dados e documentar rotação e acesso.
 - [x] Disponibilizar CLI de backup cifrado com chave dedicada, snapshot do banco/arquivos autorizados, validação de caminhos e restauração em alvo isolado; registrar idade do backup e duração sem payload pessoal.
-- [ ] Agendar e monitorar backups cifrados com acesso restrito; testar restauração em ambiente isolado e definir/validar RPO/RTO. Exportação manual não substitui backup protegido.
+- [x] Criar drill automatizado de backup cifrado/restaura??o isolada com integridade e m?tricas observadas de RPO/RTO, sem dados pessoais (`scripts/drill_restore.py`); teste local SQLite aprovado. Drill PostgreSQL real e metas aprovadas continuam pendentes.
+- [ ] Agendar e monitorar backups cifrados com acesso restrito; demonstrar restaura??o PostgreSQL em ambiente provisionado e validar RPO/RTO de produ??o. Exporta??o manual n?o substitui backup protegido.
 - [x] Configurar suporte a PostgreSQL e migrations Alembic versionadas, com upgrade explícito antes do deploy e sem `create_all()`/ALTER improvisado no boot.
+- [x] Documentar checklist reproduz?vel de deploy de produ??o, configura??o de infraestrutura, migrations, TLS, WSGI, alertas e verifica??o (`docs/deploy-producao.md`); provisionamento e opera??o reais continuam pendentes.
 - [ ] Provisionar PostgreSQL gerenciado/operado com controle de acesso e rede.
 - [ ] Rodar Flask por servidor WSGI apropriado atrás de proxy HTTPS; separar configuração, segredos e banco por ambiente; restringir rede e privilégios do processo.
 - [x] Adicionar `/healthz` com verificação de conectividade ao banco e resposta/log genéricos sem payloads pessoais nem segredos.
