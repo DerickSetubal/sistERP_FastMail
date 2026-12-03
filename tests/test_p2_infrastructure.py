@@ -44,7 +44,7 @@ def test_healthcheck_is_generic_and_does_not_log_database_errors(
     response = client.get("/healthz")
     assert response.status_code == 200
     assert response.get_json() == {"status": "ok"}
-    assert b"test-only-secret-key" not in response.data
+    assert TestConfig.SECRET_KEY.encode() not in response.data
 
     with app.app_context():
         monkeypatch.setattr(

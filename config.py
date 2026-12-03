@@ -119,8 +119,10 @@ class TestConfig(Config):
     TESTING = True
     APP_ENV = "testing"
     DEBUG = False
-    SECRET_KEY = "test-only-secret-key"
-    DIGITALIZACAO_API_KEY = "test-only-digitalizacao-key"
+    SECRET_KEY = os.environ.get("TEST_SECRET_KEY", "test-only-secret-key")
+    DIGITALIZACAO_API_KEY = os.environ.get(
+        "TEST_DIGITALIZACAO_API_KEY", "test-only-digitalizacao-key"
+    )
     INITIAL_ADMIN_PASSWORD = "fastmail123"
     DEMO_USER_PASSWORD = "fastmail123"
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"

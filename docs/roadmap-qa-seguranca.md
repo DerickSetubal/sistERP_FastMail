@@ -95,7 +95,8 @@ Estimativas são indicativas, para uma pessoa familiarizada com o código; não 
 
 ### P3 — Regressão contínua e escopo funcional (contínuo)
 
-- [ ] Transformar os achados de segurança do JSON em testes de regressão na CI; incluir pelo menos um caso permitido e um negado por papel e por endpoint de escrita/exportação.
+- [x] Automatizar a regressão RBAC de cada rota/método protegido e os casos conhecidos de API de digitalização, console/debugger, logs, CSRF, cookies e headers; CI roda em push/PR com migrations, suíte completa e verificação de segredos/arquivos de ambiente. `qa-resultados.json` não estava disponível no workspace, então esta cobertura se baseia nos achados já registrados neste roadmap e nos testes existentes.
+- [x] Corrigir as asserções regressivas documentadas para a API exigir 401 antes de validar payload, console/debugger indisponível em configuração de produção e ausência de segredos/PIN nos logs; validar tokens CSRF e flags de segurança.
 - [ ] Reexecutar QA de sistema, alfa, beta, segurança, conformidade e desempenho em ambiente próximo de produção, com dados sintéticos e perfis reais de privilégio.
 - [ ] Revisar limites do teste de carga atual: volume, concorrência, duração, uso de banco, uploads, geração de relatórios e comportamento sob falhas. Definir SLOs antes de chamar performance de aprovada.
 - [ ] Confirmar com a operação se os filtros de consulta removidos são regressão; priorizar importação por layout e tipos de lista conforme o comparativo.
