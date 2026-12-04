@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Comparativo Logist (mapa) × Fast Mail Web</title>
+<style>
+:root {
+  --bg:#f4f2ec; --surface:#fff; --ink:#1a1916; --muted:#5a564e; --line:#ddd6c8;
+  --accent:#0f4c5c; --ok:#1b5e3b; --okbg:#e7f5ee; --warn:#8a5a00; --warnbg:#fff3d6;
+  --bad:#8b1e1e; --badbg:#fdeceb; --info:#1a4a7a; --infobg:#e8f1fa;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 18px 64px}
+header,section,nav{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:22px 24px;margin-bottom:14px}
+h1{margin:0 0 8px;color:var(--accent);font-size:1.55rem}
+h2{margin:0 0 12px;color:var(--accent);font-size:1.2rem;border-bottom:1px solid var(--line);padding-bottom:8px}
+h3{margin:16px 0 8px;font-size:1.02rem}
+h4{margin:0 0 6px}
+.meta{color:var(--muted);font-size:.92rem}
+.muted{color:var(--muted)}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.pill{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:4px 10px;font-size:.8rem;color:var(--muted)}
+nav a{color:var(--accent);text-decoration:none;margin-right:12px;font-size:.9rem}
+nav a:hover{text-decoration:underline}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;text-align:center}
+.stat b{display:block;font-size:1.35rem;color:var(--accent)}
+.stat span{font-size:.78rem;color:var(--muted)}
+.callout{border-radius:8px;padding:12px 14px;margin:12px 0;border:1px solid var(--line)}
+.callout.info{background:var(--infobg);border-color:#c5d8ec}
+.callout.warn{background:var(--warnbg);border-color:#ecd9a0}
+.callout.ok{background:var(--okbg);border-color:#b7d8c5}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.bar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:#e7e2d8;margin:8px 0}
+.bar .ok{background:var(--ok)}.bar .warn{background:#d4a017}.bar .bad{background:var(--bad)}
+table{width:100%;border-collapse:collapse;font-size:.88rem;margin-top:8px}
+th,td{border:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{background:var(--bg)}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.75rem;font-weight:600}
+.tag.ok{background:var(--okbg);color:var(--ok)}
+.tag.warn{background:var(--warnbg);color:var(--warn)}
+.tag.bad{background:var(--badbg);color:var(--bad)}
+tr.ok td:nth-child(4), tr.ok td:nth-child(3){}.actions button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;font:inherit}
+footer{text-align:center;color:var(--muted);font-size:.82rem;margin-top:20px}
+@media(max-width:800px){.stats,.grid2,.grid3{grid-template-columns:1fr}}
+@media print{body{background:#fff}.actions,nav{display:none}.wrap{padding:0} a{color:inherit;text-decoration:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Comparativo: mapa Logist (legado) × Fast Mail Web</h1>
+  <p class="meta">
+    Fonte do mapa: <a href="https://mapa-do-sistema-logist-fast-mail-3ytc.pages.grok.bot/">mapa-do-sistema-logist-fast-mail (Grok Bot)</a>
+    · criado 26/11/2026 · 62 telas · 36 relatórios · 6 módulos<br/>
+    Web: repositório <code>sistERP_FastMail</code> · commit <code>3dbf501</code> · 01/12/2026<br/>
+    Legado nas screenshots: <code>docs/telas_referencia/</code>
+  </p>
+  <div class="pills">
+    <span class="pill">Legado: PHP + PostgreSQL (© 2002–2016)</span>
+    <span class="pill">Web: Flask 3 + SQLAlchemy 2</span>
+    <span class="pill">Objetivo: paridade operacional do núcleo Logist</span>
+  </div>
+  <div class="actions" style="margin-top:12px"><button onclick="window.print()">Imprimir / salvar PDF</button></div>
+</header>
+
+<nav>
+  <strong>Índice</strong><br/>
+  <a href="#resumo">Resumo</a>
+  <a href="#ciclo">Ciclo</a>
+  <a href="#modulos">Módulos</a>
+  <a href="#telas">Telas 1:1</a>
+  <a href="#relatorios">Relatórios</a>
+  <a href="#extras">Só no web</a>
+  <a href="#prioridades">Prioridades</a>
+</nav>
+
+<section id="resumo">
+  <h2>1. Resumo executivo</h2>
+  <div class="callout info">
+    O mapa descreve o <strong>Logist legado completo</strong> (Logist + Security + Financeiro + Telemarketing + Arquivos + WMS).
+    O web Fast Mail cobre sobretudo o <strong>núcleo Logist</strong> (cadastro, listas, baixa, consulta, parte de relatórios/SAC/segurança),
+    com UX moderna e regras de baixa bem testadas. Financeiro, WMS, importação por layout e várias listas especializadas ainda faltam.
+  </div>
+  <div class="stats">
+    <div class="stat"><b>62</b><span>telas do mapa</span></div>
+    <div class="stat"><b>17</b><span>no web (ok)</span></div>
+    <div class="stat"><b>19</b><span>parcial</span></div>
+    <div class="stat"><b>26</b><span>faltando</span></div>
+  </div>
+  <div class="stats">
+    <div class="stat"><b>43%</b><span>cobertura ponderada telas</span></div>
+    <div class="stat"><b>36</b><span>telas com algum suporte</span></div>
+    <div class="stat"><b>10</b><span>relatórios ok</span></div>
+    <div class="stat"><b>9</b><span>relatórios faltando</span></div>
+  </div>
+  <div class="grid3"><div class="card"><h4>Logist</h4>
+  <div class="bar"><span class="ok" style="width:37.5%"></span><span class="warn" style="width:40.0%"></span><span class="bad" style="width:22.5%"></span></div>
+  <p class="muted">15 no web · 16 parcial · 9 falta · cobertura ponderada ~58%</p></div><div class="card"><h4>Security</h4>
+  <div class="bar"><span class="ok" style="width:40.0%"></span><span class="warn" style="width:40.0%"></span><span class="bad" style="width:20.0%"></span></div>
+  <p class="muted">2 no web · 2 parcial · 1 falta · cobertura ponderada ~60%</p></div><div class="card"><h4>Financeiro</h4>
+  <div class="bar"><span class="ok" style="width:0.0%"></span><span class="warn" style="width:0.0%"></span><span class="bad" style="width:100.0%"></span></div>
+  <p class="muted">0 no web · 0 parcial · 2 falta · cobertura ponderada ~0%</p></div><div class="card"><h4>Telemarketing</h4>
+  <div class="bar"><span class="ok" style="width:0.0%"></span><span class="warn" style="width:0.0%"></span><span class="bad" style="width:100.0%"></span></div>
+  <p class="muted">0 no web · 0 parcial · 1 falta · cobertura ponderada ~0%</p></div><div class="card"><h4>Arquivos</h4>
+  <div class="bar"><span class="ok" style="width:0.0%"></span><span class="warn" style="width:50.0%"></span><span class="bad" style="width:50.0%"></span></div>
+  <p class="muted">0 no web · 1 parcial · 1 falta · cobertura ponderada ~25%</p></div><div class="card"><h4>WMS</h4>
+  <div class="bar"><span class="ok" style="width:0.0%"></span><span class="warn" style="width:0.0%"></span><span class="bad" style="width:100.0%"></span></div>
+  <p class="muted">0 no web · 0 parcial · 12 falta · cobertura ponderada ~0%</p></div></div>
+</section>
+
+<section id="ciclo">
+  <h2>2. Ciclo de vida — legado vs web</h2>
+  <div class="grid2">
+    <div class="card">
+      <h4>Mapa (legado)</h4>
+      <p>Cadastro → Entrada (importação/manual/código/insumos) → Coleta → Listas/Expedição (declaração) → Baixa → Consulta/SAC/Faturamento</p>
+      <p class="muted">Máquina de estados rica (mapa: 111 transições no ciclo 1). Situação inicial Aberto / Arquivo Lógico.</p>
+    </div>
+    <div class="card">
+      <h4>Web Fast Mail</h4>
+      <p>Cadastro → Coleta → Lista → Liberação → Baixa → Consulta/timeline</p>
+      <p class="muted">Status canônicos implementados (PRE_NOTA…CANCELADA). Sem importação layout, sem declaração de transporte, sem faturamento financeiro.</p>
+    </div>
+  </div>
+  <div class="callout warn">
+    Paridade forte no caminho feliz de A.R. (cadastro→bip→lista→baixa).
+    Lacunas grandes: <strong>entrada em massa (Arquivos)</strong>, <strong>expedição/manifesto</strong>, <strong>WMS</strong>, <strong>financeiro</strong>.
+  </div>
+</section>
+
+<section id="modulos">
+  <h2>3. Visão por módulo do mapa</h2>
+  <table>
+    <thead><tr><th>Módulo mapa</th><th>Papel</th><th>Web</th></tr></thead>
+    <tbody>
+      <tr><td>Logist</td><td>Núcleo operacional</td><td><span class="tag ok">Principal foco</span> — boa cobertura com buracos em listas especiais e ordens de coleta</td></tr>
+      <tr><td>Security</td><td>Usuários/perfis/permissões</td><td><span class="tag warn">Parcial</span> — login+usuários ok; permissões por menu faltam</td></tr>
+      <tr><td>Financeiro</td><td>Preço, pré-nota, cobrança</td><td><span class="tag bad">Ausente</span></td></tr>
+      <tr><td>Telemarketing</td><td>Recontato</td><td><span class="tag bad">Só tipo de lista</span></td></tr>
+      <tr><td>Arquivos</td><td>Import/export layouts</td><td><span class="tag bad">Ausente</span> (CSV/JSON pontuais ≠ layouts cliente)</td></tr>
+      <tr><td>WMS/Estoque</td><td>Armazém, pick/pack</td><td><span class="tag bad">Ausente</span> (insumo simplificado)</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="telas">
+  <h2>4. Inventário 1:1 — telas do mapa × web</h2>
+  <p class="muted">Status: <span class="tag ok">No web</span> funcionalidade equivalente · <span class="tag warn">Parcial</span> cobre parte · <span class="tag bad">Falta</span> sem equivalente claro.</p>
+  <table>
+    <thead><tr><th>Sistema</th><th>Menu</th><th>Tela (mapa)</th><th>Status</th><th>Nota</th></tr></thead>
+    <tbody>
+      <tr class='ok'><td>Logist</td><td>Cadastro</td><td>Clientes</td><td><span class='tag ok'>No web</span></td><td>CRUD web com soft/delete e filtros</td></tr>
+<tr class='warn'><td>Logist</td><td>Cadastro</td><td>Produtos</td><td><span class='tag warn'>Parcial</span></td><td>Web: produto+edições. Legado: 7 abas (Contatos, Manuseio, Financeiro, Estoque, Prazos)</td></tr>
+<tr class='warn'><td>Logist</td><td>Cadastro</td><td>Destinatários</td><td><span class='tag warn'>Parcial</span></td><td>CRUD existe; reclamacoes/Procon/sequenciais do legado pouco evidentes</td></tr>
+<tr class='ok'><td>Logist</td><td>Cadastro</td><td>Entregas (cadastro manual)</td><td><span class='tag ok'>No web</span></td><td>Form completo + cobertura CEP</td></tr>
+<tr class='ok'><td>Logist</td><td>Cadastro</td><td>Entregas (Somente Código)</td><td><span class='tag ok'>No web</span></td><td>Bulk por leitor</td></tr>
+<tr class='warn'><td>Logist</td><td>Cadastro</td><td>Entregas (Insumos)</td><td><span class='tag warn'>Parcial</span></td><td>Entrega de insumo + estoque simples; sem WMS pick/pack</td></tr>
+<tr class='bad'><td>Logist</td><td>Cadastro</td><td>Ordens de Coleta</td><td><span class='tag bad'>Falta</span></td><td>Pedido de coleta no endereço do cliente — sem tela equivalente</td></tr>
+<tr class='warn'><td>Logist</td><td>Cadastro</td><td>Distribuidores</td><td><span class='tag warn'>Parcial</span></td><td>CRUD básico; abas Contatos/Repasse R$/Rotas/dados bancários do legado incompletas</td></tr>
+<tr class='warn'><td>Logist</td><td>Cadastro</td><td>Entregadores</td><td><span class='tag warn'>Parcial</span></td><td>CRUD + vínculo distribuidor; aba Roteiros/tabela repasse limitada</td></tr>
+<tr class='ok'><td>Logist</td><td>Cadastro</td><td>Faixas de Cep</td><td><span class='tag ok'>No web</span></td><td>Faixas + itens + export CSV; listas automáticas usam</td></tr>
+<tr class='ok'><td>Logist</td><td>Cadastro</td><td>Transportadoras</td><td><span class='tag ok'>No web</span></td><td>CRUD</td></tr>
+<tr class='warn'><td>Logist</td><td>Cadastro</td><td>Modalidades</td><td><span class='tag warn'>Parcial</span></td><td>CRUD existe; SLA/prazos/tabs faturamento-repasse do legado frágeis</td></tr>
+<tr class='warn'><td>Logist</td><td>Cadastro</td><td>Ciclo de Vida</td><td><span class='tag warn'>Parcial</span></td><td>Ciclos/etapas existem; mapa cita 111 transições no ciclo 1 — web não replica máquina completa</td></tr>
+<tr class='ok'><td>Logist</td><td>Operação</td><td>Coleta Individual</td><td><span class='tag ok'>No web</span></td><td>AJAX bip + Pré Nota</td></tr>
+<tr class='warn'><td>Logist</td><td>Operação</td><td>Lista de Remessa</td><td><span class='tag warn'>Parcial</span></td><td>Tipo REMESSA nas listas unificadas; fluxo legado separado por tela</td></tr>
+<tr class='ok'><td>Logist</td><td>Operação</td><td>Lista de Entrega</td><td><span class='tag ok'>No web</span></td><td>Tipo ENTREGA + trocar motorista + impressão (pull recente)</td></tr>
+<tr class='ok'><td>Logist</td><td>Operação</td><td>Lista de Postagem</td><td><span class='tag ok'>No web</span></td><td>Tipo POSTAGEM/ARS</td></tr>
+<tr class='warn'><td>Logist</td><td>Operação</td><td>Lista de Remessa de Devolução</td><td><span class='tag warn'>Parcial</span></td><td>Coberta via tipo DEVOLUCAO genérico — paridade de UX duvidosa</td></tr>
+<tr class='warn'><td>Logist</td><td>Operação</td><td>Lista de Devolução ao Cliente</td><td><span class='tag warn'>Parcial</span></td><td>Mesmo tipo DEVOLUCAO; filtro Cliente/Produto do legado incompleto</td></tr>
+<tr class='ok'><td>Logist</td><td>Operação</td><td>Lista de Custódia</td><td><span class='tag ok'>No web</span></td><td>Tipo CUSTODIA</td></tr>
+<tr class='warn'><td>Logist</td><td>Operação</td><td>Lista de Telemarketing</td><td><span class='tag warn'>Parcial</span></td><td>Tipo TELEMARKETING; formulário de resultado do TM não mapeado/implementado</td></tr>
+<tr class='bad'><td>Logist</td><td>Operação</td><td>Lista de Devolução na Agência</td><td><span class='tag bad'>Falta</span></td><td>Tela específica com filtro Agência</td></tr>
+<tr class='warn'><td>Logist</td><td>Operação</td><td>Lista de Remessa de AR</td><td><span class='tag warn'>Parcial</span></td><td>Possível via tipo ARS; destino/distribuidor específico a validar</td></tr>
+<tr class='bad'><td>Logist</td><td>Operação</td><td>Lista de Devolução de AR</td><td><span class='tag bad'>Falta</span></td><td>Fluxo dedicado de devolução de comprovantes AR</td></tr>
+<tr class='bad'><td>Logist</td><td>Operação</td><td>Lista de Faturamento</td><td><span class='tag bad'>Falta</span></td><td>Lote de cobrança de entregues</td></tr>
+<tr class='ok'><td>Logist</td><td>Operação</td><td>Lista de Remessa Automática</td><td><span class='tag ok'>No web</span></td><td>/operacao/listas/automaticas</td></tr>
+<tr class='warn'><td>Logist</td><td>Operação</td><td>Lista de Entrega Automática</td><td><span class='tag warn'>Parcial</span></td><td>Mesma tela de automáticas; roteiro por data do legado a validar</td></tr>
+<tr class='bad'><td>Logist</td><td>Operação</td><td>Declaração de Transporte</td><td><span class='tag bad'>Falta</span></td><td>Manifesto itens/peso/valor — fora do web</td></tr>
+<tr class='bad'><td>Logist</td><td>Operação</td><td>Expedição de Declaração</td><td><span class='tag bad'>Falta</span></td><td>Despacho por transportadora</td></tr>
+<tr class='bad'><td>Logist</td><td>Operação</td><td>Coleta de Declaração</td><td><span class='tag bad'>Falta</span></td><td>Confirma chegada no destino</td></tr>
+<tr class='ok'><td>Logist</td><td>Operação</td><td>Baixa Individual</td><td><span class='tag ok'>No web</span></td><td>Regras fortes (lista liberada, data) + testes</td></tr>
+<tr class='bad'><td>Logist</td><td>Operação</td><td>Baixa de Listas</td><td><span class='tag bad'>Falta</span></td><td>Baixa de lista inteira de uma vez</td></tr>
+<tr class='ok'><td>Logist</td><td>Operação</td><td>Prestação de Contas</td><td><span class='tag ok'>No web</span></td><td>Gerar/aprovar PC com taxa</td></tr>
+<tr class='ok'><td>Logist</td><td>Operação</td><td>Baixa em Lote</td><td><span class='tag ok'>No web</span></td><td>Lotes BAIXA/MOVIMENTO</td></tr>
+<tr class='ok'><td>Logist</td><td>Operação</td><td>Atribuição de AR de Postagem</td><td><span class='tag ok'>No web</span></td><td>/operacao/postagem-ar</td></tr>
+<tr class='ok'><td>Logist</td><td>Operação</td><td>Análise de Abrangência</td><td><span class='tag ok'>No web</span></td><td>/operacao/analise-cobertura (ViaCEP/BrasilAPI)</td></tr>
+<tr class='warn'><td>Logist</td><td>Consulta</td><td>Consulta de Entregas</td><td><span class='tag warn'>Parcial</span></td><td>Timeline/digitalização/cancelar OK; pull 3dbf501 removeu filtros avançados (escopo/status/datas)</td></tr>
+<tr class='warn'><td>Logist</td><td>Consulta</td><td>Consulta de Entregas Backup</td><td><span class='tag warn'>Parcial</span></td><td>arquivada_historico + backup JSON; sem tela Backup dedicada do legado</td></tr>
+<tr class='warn'><td>Logist</td><td>Sac</td><td>Sac Responde</td><td><span class='tag warn'>Parcial</span></td><td>Tela SAC unificada de ocorrências</td></tr>
+<tr class='bad'><td>Logist</td><td>Sac</td><td>Sac Autoriza</td><td><span class='tag bad'>Falta</span></td><td>Fluxo de autorização separado</td></tr>
+<tr class='ok'><td>Security</td><td>Segurança</td><td>Usuários</td><td><span class='tag ok'>No web</span></td><td>CRUD + toggle ativo (Admin)</td></tr>
+<tr class='warn'><td>Security</td><td>Segurança</td><td>Perfis</td><td><span class='tag warn'>Parcial</span></td><td>Lista perfis; campo permissoes pouco enforced</td></tr>
+<tr class='bad'><td>Security</td><td>Segurança</td><td>Permissões</td><td><span class='tag bad'>Falta</span></td><td>Permissão por item de menu do legado</td></tr>
+<tr class='warn'><td>Security</td><td>Admin</td><td>Alteração de Entregas</td><td><span class='tag warn'>Parcial</span></td><td>Lançamento/estorno de eventos; não é tela admin dedicada</td></tr>
+<tr class='ok'><td>Security</td><td>Admin</td><td>Exclusão de Entregas</td><td><span class='tag ok'>No web</span></td><td>Cancelar/excluir com role Admin</td></tr>
+<tr class='bad'><td>Financeiro</td><td>Cadastro</td><td>Tabela de Preço</td><td><span class='tag bad'>Falta</span></td><td>Módulo Financeiro fora do web</td></tr>
+<tr class='bad'><td>Financeiro</td><td>Lançamentos</td><td>Coletas</td><td><span class='tag bad'>Falta</span></td><td>Lanctos financeiros de coleta</td></tr>
+<tr class='bad'><td>Telemarketing</td><td>Lançamento</td><td>Lançamento</td><td><span class='tag bad'>Falta</span></td><td>Só lista tipo TELEMARKETING; sem lançamento TM</td></tr>
+<tr class='bad'><td>Arquivos</td><td>Arquivos</td><td>Importação</td><td><span class='tag bad'>Falta</span></td><td>Importação por layout de cliente</td></tr>
+<tr class='warn'><td>Arquivos</td><td>Arquivos</td><td>Exportação</td><td><span class='tag warn'>Parcial</span></td><td>CSV/JSON pontuais; sem gerador de retorno layout cliente</td></tr>
+<tr class='bad'><td>WMS</td><td>Cadastro</td><td>Produtos (estoque)</td><td><span class='tag bad'>Falta</span></td><td>WMS fora do web (insumo simples só)</td></tr>
+<tr class='bad'><td>WMS</td><td>Cadastro</td><td>Armazéns</td><td><span class='tag bad'>Falta</span></td><td>—</td></tr>
+<tr class='bad'><td>WMS</td><td>Cadastro</td><td>Setores</td><td><span class='tag bad'>Falta</span></td><td>—</td></tr>
+<tr class='bad'><td>WMS</td><td>Cadastro</td><td>Prateleiras</td><td><span class='tag bad'>Falta</span></td><td>—</td></tr>
+<tr class='bad'><td>WMS</td><td>Cadastro</td><td>Posições</td><td><span class='tag bad'>Falta</span></td><td>—</td></tr>
+<tr class='bad'><td>WMS</td><td>Cadastro</td><td>Armazéns x Cliente</td><td><span class='tag bad'>Falta</span></td><td>—</td></tr>
+<tr class='bad'><td>WMS</td><td>Manuseio</td><td>Solicitações de Pick e Pack</td><td><span class='tag bad'>Falta</span></td><td>—</td></tr>
+<tr class='bad'><td>WMS</td><td>Manuseio</td><td>Conferência de Itens de Entrega</td><td><span class='tag bad'>Falta</span></td><td>—</td></tr>
+<tr class='bad'><td>WMS</td><td>Manuseio</td><td>Fechamento do Manuseio</td><td><span class='tag bad'>Falta</span></td><td>—</td></tr>
+<tr class='bad'><td>WMS</td><td>Lançamentos</td><td>Entradas</td><td><span class='tag bad'>Falta</span></td><td>—</td></tr>
+<tr class='bad'><td>WMS</td><td>Lançamentos</td><td>Saídas</td><td><span class='tag bad'>Falta</span></td><td>—</td></tr>
+<tr class='bad'><td>WMS</td><td>Lançamentos</td><td>Transferências</td><td><span class='tag bad'>Falta</span></td><td>—</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="relatorios">
+  <h2>5. Relatórios do mapa × web</h2>
+  <div class="stats">
+    <div class="stat"><b>27</b><span>grupos/itens comparados</span></div>
+    <div class="stat"><b>10</b><span>ok</span></div>
+    <div class="stat"><b>8</b><span>parcial</span></div>
+    <div class="stat"><b>9</b><span>falta</span></div>
+  </div>
+  <table>
+    <thead><tr><th>Grupo</th><th>Relatório (mapa)</th><th>Status</th><th>Nota</th></tr></thead>
+    <tbody>
+      <tr class='warn'><td>Listas</td><td>2ª Via de Lista</td><td><span class='tag warn'>Parcial</span></td><td>Impressão de lista no web (print=1); não é relatório 2ª via clássico</td></tr>
+<tr class='ok'><td>Performance</td><td>Situação das Entregas</td><td><span class='tag ok'>No web</span></td><td>/relatorios/performance</td></tr>
+<tr class='warn'><td>Performance</td><td>Prazo de Pendência Detalhada</td><td><span class='tag warn'>Parcial</span></td><td>Visões performance existem; faixas de dias a validar</td></tr>
+<tr class='warn'><td>Performance</td><td>Prazo de Entrega Detalhado</td><td><span class='tag warn'>Parcial</span></td><td>No legado já dava erro; web tem performance genérica</td></tr>
+<tr class='warn'><td>Performance</td><td>Regiões do Brasil</td><td><span class='tag warn'>Parcial</span></td><td>Idem (legado com erro)</td></tr>
+<tr class='warn'><td>Performance</td><td>Distribuidor</td><td><span class='tag warn'>Parcial</span></td><td>Possível via performance; saída a validar</td></tr>
+<tr class='bad'><td>Performance</td><td>Expedição</td><td><span class='tag bad'>Falta</span></td><td>Previsões expedição/fechamento</td></tr>
+<tr class='ok'><td>Entregadores</td><td>Pendências</td><td><span class='tag ok'>No web</span></td><td>/relatorios/entregadores</td></tr>
+<tr class='warn'><td>Entregadores</td><td>Performance de Entrega</td><td><span class='tag warn'>Parcial</span></td><td>Cobertura parcial nas visões entregadores</td></tr>
+<tr class='ok'><td>Entregadores</td><td>Pendências Cliente/Produto</td><td><span class='tag ok'>No web</span></td><td>Visão pendencias_cliente_produto</td></tr>
+<tr class='bad'><td>Resumo</td><td>Resumo de Movimento</td><td><span class='tag bad'>Falta</span></td><td>Legado quebrava (crosstab); web sem equivalente claro</td></tr>
+<tr class='bad'><td>Resumo</td><td>Resumo (Quebra de Cep)</td><td><span class='tag bad'>Falta</span></td><td>—</td></tr>
+<tr class='ok'><td>Movimentos</td><td>Tabulares (data/produto/situação/lotes/devol/pend)</td><td><span class='tag ok'>No web</span></td><td>/relatorios/movimentos (8 visões)</td></tr>
+<tr class='warn'><td>Movimentos</td><td>Gráficos</td><td><span class='tag warn'>Parcial</span></td><td>Web menciona tabular/gráfico; legado 5 gráficos davam 400</td></tr>
+<tr class='warn'><td>Movimentos</td><td>Cadastradas/Coletadas no dia</td><td><span class='tag warn'>Parcial</span></td><td>Dashboard tem coletadas hoje; relatório dia a validar</td></tr>
+<tr class='bad'><td>Movimentos</td><td>Crítica de Digitalização</td><td><span class='tag bad'>Falta</span></td><td>—</td></tr>
+<tr class='ok'><td>Outros</td><td>Lotes de Baixa</td><td><span class='tag ok'>No web</span></td><td>/relatorios/outros</td></tr>
+<tr class='ok'><td>Outros</td><td>Totalização por Cidade</td><td><span class='tag ok'>No web</span></td><td>/relatorios/outros</td></tr>
+<tr class='bad'><td>Outros</td><td>Postados em Abrangência</td><td><span class='tag bad'>Falta</span></td><td>—</td></tr>
+<tr class='bad'><td>Outros</td><td>Roteiros Detalhado/Resumo</td><td><span class='tag bad'>Falta</span></td><td>—</td></tr>
+<tr class='ok'><td>AR&#x27;s e Etiquetas</td><td>AR&#x27;s por Movimento</td><td><span class='tag ok'>No web</span></td><td>/relatorios/ars-etiquetas/ars-movimento</td></tr>
+<tr class='ok'><td>AR&#x27;s e Etiquetas</td><td>AR&#x27;s Avulsos</td><td><span class='tag ok'>No web</span></td><td>Com dedupe</td></tr>
+<tr class='ok'><td>AR&#x27;s e Etiquetas</td><td>Etiquetas</td><td><span class='tag ok'>No web</span></td><td>Code39 SVG</td></tr>
+<tr class='ok'><td>AR&#x27;s e Etiquetas</td><td>Etiqueta Expedição</td><td><span class='tag ok'>No web</span></td><td>—</td></tr>
+<tr class='bad'><td>Financeiro</td><td>Pré Nota / Coletas / Dados Movimentados</td><td><span class='tag bad'>Falta</span></td><td>Módulo financeiro ausente</td></tr>
+<tr class='bad'><td>Financeiro</td><td>Pequenas Encomendas</td><td><span class='tag bad'>Falta</span></td><td>Já 404 no legado</td></tr>
+<tr class='bad'><td>WMS</td><td>Estoque/Movimentação</td><td><span class='tag bad'>Falta</span></td><td>WMS ausente</td></tr>
+    </tbody>
+  </table>
+  <div class="callout ok">
+    Web já entrega o bloco que mais dói no dia a dia: movimentos, performance, ARs/etiquetas, pendências de entregador.
+    Financeiro/WMS/roteiros/abrangência postados ainda abertos.
+  </div>
+</section>
+
+<section id="extras">
+  <h2>6. O que o web tem além do mapa</h2>
+  <ul>
+    <li>Dashboard por vencimento do mês + filtro VCT/Vila Rica + barras por cliente</li><li>UX autodidática: guide_card, tooltips, empty states</li><li>API digitalização AR com X-API-Key</li><li>Troca de motorista em lista com AuditLog</li><li>Impressão lista (resumo/detalhe/romaneio)</li><li>Stack Flask moderna vs PHP legado 2002–2016</li><li>Testes automatizados unittest (13 cases)</li>
+  </ul>
+  <div class="callout info">
+    O mapa também lista <em>oportunidades de redesenho</em> (CEP único, manifesto unificado, layouts configuráveis, insumos→WMS).
+    O web já avançou em UX autodidática e unificação de listas; manifesto/WMS/import ainda não.
+  </div>
+  <h3>Problemas do legado que o web evita (mapa, anexo)</h3>
+  <ul>
+    <li>Gráficos JpGraph 400 / GD ausente</li>
+    <li>Pequenas Encomendas 404</li>
+    <li>Resumo crosstab quebrado</li>
+    <li>Layout fixo não responsivo (© 2002–2016)</li>
+    <li>SQL/caminhos vazando em alertas</li>
+  </ul>
+</section>
+
+<section id="prioridades">
+  <h2>7. Prioridades sugeridas de paridade</h2>
+  <ol>
+    <li><strong>P0 operação:</strong> restaurar/ampliar filtros da Consulta; validar tipos de lista vs telas legadas (devolução agência, devolução AR, faturamento).</li>
+    <li><strong>P0 entrada:</strong> importação por layout (Arquivos) — sem isso, cadastro manual não escala.</li>
+    <li><strong>P1 expedição:</strong> declaração de transporte / manifesto (3 telas do mapa).</li>
+    <li><strong>P1 segurança:</strong> permissões por menu + CSRF/segredos (ver análise técnica).</li>
+    <li><strong>P2:</strong> ordens de coleta, baixa de lista inteira, SAC Autoriza, telemarketing lançamento.</li>
+    <li><strong>P3 / outro produto:</strong> Financeiro completo e WMS — decidir se entram no mesmo ERP web ou ficam no legado.</li>
+  </ol>
+  <div class="callout warn">
+    Leitura honesta: o web já é um <strong>substituto crível do núcleo Logist de chão</strong> (bip/lista/baixa/consulta/etiquetas).
+    Ainda <strong>não</strong> é substituto do ecossistema completo do mapa (6 módulos).
+  </div>
+</section>
+
+<footer>
+  Documento comparativo · 01/12/2026 · fontes: Grok Bot mapa Logist + código sistERP_FastMail@3dbf501 ·
+  arquivo <code>docs/comparativo-logist-vs-web.html</code>
+</footer>
+</div>
+</body>
+</html>

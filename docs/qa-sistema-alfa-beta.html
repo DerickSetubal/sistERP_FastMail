@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>QA Fast Mail — Sistema / Alfa / Beta / Segurança / Conformidade / Desempenho</title>
+<style>
+:root {
+  --bg:#f4f2ec; --surface:#fff; --ink:#1a1916; --muted:#5a564e; --line:#ddd6c8; --accent:#0f4c5c;
+  --ok:#1b5e3b; --okbg:#e7f5ee; --warn:#8a5a00; --warnbg:#fff3d6; --bad:#8b1e1e; --badbg:#fdeceb;
+  --crit:#6b0f0f; --critbg:#f8d7da;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45}
+.wrap{max-width:1100px;margin:0 auto;padding:28px 18px 64px}
+header,section,nav{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin-bottom:14px}
+h1{margin:0 0 8px;color:var(--accent);font-size:1.5rem}
+h2{margin:0 0 10px;color:var(--accent);font-size:1.15rem;border-bottom:1px solid var(--line);padding-bottom:8px}
+.meta,.muted{color:var(--muted);font-size:.92rem}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:.78rem;background:var(--bg);color:var(--muted);vertical-align:middle}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;text-align:center}
+.stat b{display:block;font-size:1.35rem;color:var(--accent)}
+.stat span{font-size:.75rem;color:var(--muted)}
+.bar{height:10px;background:#e7e2d8;border-radius:999px;overflow:hidden;margin:8px 0;display:inline-block;width:180px;vertical-align:middle;margin-right:8px}
+.bar span{display:block;height:100%}
+table{width:100%;border-collapse:collapse;font-size:.86rem;margin-top:10px}
+th,td{border:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{background:var(--bg)}
+tr.ok td:first-child{color:var(--ok);font-weight:700}
+tr.bad td:first-child{color:var(--bad);font-weight:700}
+tr.critical td:first-child{color:var(--crit);font-weight:700;background:var(--critbg)}
+tr.high td:first-child{color:var(--bad);font-weight:700;background:var(--badbg)}
+tr.medium td:first-child{color:var(--warn);background:var(--warnbg)}
+tr.low td:first-child{color:var(--muted)}
+.callout{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:10px 0}
+.callout.warn{background:var(--warnbg)}
+.callout.bad{background:var(--badbg)}
+.callout.ok{background:var(--okbg)}
+.callout.info{background:#e8f1fa}
+nav a{color:var(--accent);margin-right:12px;text-decoration:none;font-size:.9rem}
+button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;font:inherit}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px}
+footer{text-align:center;color:var(--muted);font-size:.82rem;margin-top:18px}
+@media(max-width:800px){.stats,.grid2{grid-template-columns:1fr}}
+@media print{nav,button{display:none} body{background:#fff}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Relatório QA — Fast Mail ERP</h1>
+  <p class="meta">
+    Executado em 2026-12-01 14:27:46 · alvo <code>http://127.0.0.1:5000</code> ·
+    suites: sistema, alfa, beta, segurança, conformidade, desempenho
+  </p>
+  <button onclick="window.print()">Imprimir / salvar PDF</button>
+</header>
+
+<nav>
+  <a href="#resumo">Resumo</a>
+  <a href="#sistema">Sistema</a>
+  <a href="#alfa">Alfa</a>
+  <a href="#beta">Beta</a>
+  <a href="#seguranca">Segurança</a>
+  <a href="#conformidade">Conformidade</a>
+  <a href="#desempenho">Desempenho</a>
+  <a href="#achados">Achados</a>
+</nav>
+
+<section id="resumo">
+  <h2>Veredito geral — 80% <span class="pill">GO com ressalvas</span></h2>
+  <div class="callout warn">
+    <strong>Pronto para piloto interno (alfa/beta operacional).</strong>
+    <strong>Não pronto para produção/internet</strong> enquanto segurança estiver em NO-GO
+    (debug aberto, CSRF ausente, API key default, open redirect, RBAC fino fraco).
+  </div>
+  <div class="stats">
+    <div class="stat"><b>100%</b><span>Sistema · GO</span></div>
+    <div class="stat"><b>100%</b><span>Alfa · GO</span></div>
+    <div class="stat"><b>87%</b><span>Beta · GO</span></div>
+    <div class="stat"><b>25%</b><span>Segurança · NO-GO</span></div>
+  </div>
+  <div class="stats">
+    <div class="stat"><b>78%</b><span>Conformidade · GO com ressalvas</span></div>
+    <div class="stat"><b>100%</b><span>Desempenho · GO</span></div>
+    <div class="stat"><b>80%</b><span>Score ponderado</span></div>
+    <div class="stat"><b>20</b><span>achados únicos</span></div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h3 style="margin:0 0 6px">O que passou</h3>
+      <ul>
+        <li>Sistema 12/12 — app estável nos módulos principais</li>
+        <li>Alfa 18/18 — cadastro→coleta→lista→liberar→baixa + regras negativas</li>
+        <li>Desempenho — p95 tipicamente &lt; 15 ms em localhost (volume baixo)</li>
+        <li>Beta operacional Admin/Operador consegue fluxo de chão</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 style="margin:0 0 6px">Bloqueadores de produção</h3>
+      <ul>
+        <li>Debug Werkzeug <code>/console</code> HTTP 200</li>
+        <li>Open redirect <code>?next=https://evil...</code> → 302</li>
+        <li>API digitalização aceita chave default</li>
+        <li>Sem CSRF · headers de hardening ausentes</li>
+        <li>SAC/Operador com excesso de permissão (backup/coleta/cadastro)</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+
+<section id="sistema">
+  <h2>1. Teste de sistema — 100% <span class="pill">GO</span></h2>
+  <p class="muted">Sanidade da aplicação no ar: módulos, estáticos, 404, backup. · 12/12 casos</p>
+  <div class="bar"><span style="width:100%;background:#1b5e3b"></span></div><strong>100%</strong>
+  <table>
+    <thead><tr><th>Status</th><th>Caso</th><th>Detalhe</th><th>Tempo</th></tr></thead>
+    <tbody>
+      <tr class='ok'><td>PASS</td><td>App responde /auth/login</td><td>HTTP 200</td><td>6.8 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>Login admin</td><td>HTTP 200 final=http://127.0.0.1:5000/</td><td>110.5 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>Dashboard autenticado</td><td>HTTP 200</td><td>10.9 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>Seed entregadores</td><td>lista entregadores</td><td>5.0 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>Módulo operação listas</td><td>HTTP 200</td><td>8.0 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>Módulo consulta</td><td>HTTP 200</td><td>26.5 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>Módulo relatórios</td><td>HTTP 200</td><td>4.2 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>Módulo SAC</td><td>HTTP 200</td><td>5.6 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>Módulo segurança (admin)</td><td>HTTP 200</td><td>6.4 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>Backup JSON exportável</td><td>ctype/body HTTP 200</td><td>9.5 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>Static CSS</td><td>HTTP 200</td><td>2.4 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>404 custom</td><td>HTTP 404</td><td>4.6 ms</td></tr>
+    </tbody>
+  </table>
+</section>
+<section id="alfa">
+  <h2>2. Teste alfa (funcional interno) — 100% <span class="pill">GO</span></h2>
+  <p class="muted">Fluxo operacional completo + regras negativas (equipe interna / QA). · 18/18 casos</p>
+  <div class="bar"><span style="width:100%;background:#1b5e3b"></span></div><strong>100%</strong>
+  <table>
+    <thead><tr><th>Status</th><th>Caso</th><th>Detalhe</th><th>Tempo</th></tr></thead>
+    <tbody>
+      <tr class='ok'><td>PASS</td><td>A1 Cadastro A.R.</td><td>ALFA2612016067 HTTP 200</td><td>22.0 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>A2 Consulta por código barras</td><td>HTTP 200</td><td>5.3 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>A3 Coleta bip</td><td>{&#x27;entrega&#x27;: {&#x27;cliente&#x27;: &#x27;-&#x27;, &#x27;codigo_barras&#x27;: &#x27;ALFA2612016067&#x27;, &#x27;codigo_entrega&#x27;: &#x27;100013&#x27;, &#x27;destinatario&#x27;: &#x27;Alfa Destinatario&#x27;, &#x27;id&#x27;: 13, &#x27;roteiro&#x27;: &#x27;FSA-01&#x27;, &#x27;status_label&#x27;: &#x27;Coletada&#x27;}, &#x27;message&#x27;: &#x27;Coleta registrada: </td><td>10.9 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>A4 Recoleta mesmo dia bloqueada</td><td>{&#x27;message&#x27;: &#x27;Entrega ALFA2612016067 já foi coletada hoje (01/12/2026).&#x27;, &#x27;ok&#x27;: False}</td><td>3.2 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>A5 Baixa sem lista bloqueada</td><td>{&#x27;atualizadas&#x27;: [], &#x27;baixadas&#x27;: 0, &#x27;erros&#x27;: [{&#x27;codigo&#x27;: &#x27;ALFA2612016067&#x27;, &#x27;motivo&#x27;: &#x27;A.R não saiu em nenhuma lista. Inclua o A.R em uma Lista de Entregues e libere-a antes de dar baixa.&#x27;}], &#x27;lote_itens&#x27;: {&#x27;2&#x27;: 3, &#x27;3&#x27;: 0}</td><td>9.7 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>A6 Criar lista entrega</td><td>lid=5</td><td>16.4 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>A7 Incluir A.R. na lista</td><td>{&#x27;added&#x27;: [{&#x27;codigo_barras&#x27;: &#x27;ALFA2612016067&#x27;, &#x27;codigo_postagem_ar&#x27;: &#x27;ALFA2612016067&#x27;, &#x27;destinatario&#x27;: &#x27;Alfa Destinatario&#x27;, &#x27;entrega_id&#x27;: 13, &#x27;hora&#x27;: &#x27;14:27:47&#x27;, &#x27;item_id&#x27;: 5, &#x27;status_label&#x27;: &#x27;Em Rota&#x27;}], &#x27;errors&#x27;: [], &#x27;</td><td>11.3 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>A8 Duplicata na lista bloqueada</td><td>{&#x27;added&#x27;: [], &#x27;errors&#x27;: [{&#x27;codigo&#x27;: &#x27;ALFA2612016067&#x27;, &#x27;motivo&#x27;: &#x27;A.R ALFA2612016067 já está incluído nesta lista.&#x27;}], &#x27;ok&#x27;: False, &#x27;total_documentos&#x27;: 1}</td><td>5.7 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>A9 Liberar lista</td><td>HTTP 200</td><td>16.5 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>A10 Baixa data anterior bloqueada</td><td>{&#x27;atualizadas&#x27;: [], &#x27;baixadas&#x27;: 0, &#x27;erros&#x27;: [{&#x27;codigo&#x27;: &#x27;ALFA2612016067&#x27;, &#x27;motivo&#x27;: &#x27;Data da baixa (28/11/2026) não pode ser anterior à data de cadastro (01/12/2026).&#x27;}], &#x27;lote_itens&#x27;: {&#x27;2&#x27;: 3, &#x27;3&#x27;: 0}, &#x27;nao_encontradas&#x27;</td><td>9.8 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>A11 Baixa ENTREGUE OK</td><td>{&#x27;atualizadas&#x27;: [{&#x27;codigo_barras&#x27;: &#x27;ALFA2612016067&#x27;, &#x27;entrega_id&#x27;: 13, &#x27;status_label&#x27;: &#x27;Entregue&#x27;}], &#x27;baixadas&#x27;: 1, &#x27;erros&#x27;: [], &#x27;lote_itens&#x27;: {&#x27;2&#x27;: 3, &#x27;3&#x27;: 0}, &#x27;nao_encontradas&#x27;: [], &#x27;ok&#x27;: True, &#x27;status&#x27;: &#x27;Entregue&#x27;}</td><td>12.0 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>A12 Impressão lista</td><td>HTTP 200</td><td>4.4 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>A13 Trocar motorista</td><td>HTTP 200</td><td>18.2 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>A14 API CEP</td><td>{&#x27;bairro&#x27;: &#x27;Centro&#x27;, &#x27;cep&#x27;: &#x27;44001-120&#x27;, &#x27;cidade&#x27;: &#x27;Feira de Santana&#x27;, &#x27;distribuidor&#x27;: &#x27;Fast Mail&#x27;, &#x27;endereco&#x27;: &#x27;Av. Getúlio Vargas&#x27;, &#x27;estado&#x27;: &#x27;BA&#x27;, &#x27;faixa_nome&#x27;: &#x27;PADRAO&#x27;, &#x27;found&#x27;: True, &#x27;prazo_dias&#x27;: 2, &#x27;regiao&#x27;: &#x27;Nor</td><td>6.7 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>A15 SAC POST responde</td><td>HTTP 200</td><td>7.5 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>A16 Relatório performance</td><td>HTTP 200</td><td>8.2 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>A16 Relatório movimentos</td><td>HTTP 200</td><td>7.9 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>A16 Relatório etiquetas</td><td>HTTP 200</td><td>7.4 ms</td></tr>
+    </tbody>
+  </table>
+</section>
+<section id="beta">
+  <h2>3. Teste beta (aceitação por persona) — 87% <span class="pill">GO</span></h2>
+  <p class="muted">Cenários de aceitação por perfil (Admin, Operador, SAC) — inclui critérios de negação. · 20/23 casos</p>
+  <div class="bar"><span style="width:87%;background:#1b5e3b"></span></div><strong>87%</strong>
+  <table>
+    <thead><tr><th>Status</th><th>Caso</th><th>Detalhe</th><th>Tempo</th></tr></thead>
+    <tbody>
+      <tr class='ok'><td>PASS</td><td>B-login Administrador</td><td>user=ANA.SETUBAL</td><td>103.9 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>B-Administrador /</td><td>HTTP 200 esperado 200</td><td>9.0 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>B-Administrador /operacao/coleta</td><td>HTTP 200 esperado 200</td><td>8.2 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>B-Administrador /operacao/baixa</td><td>HTTP 200 esperado 200</td><td>8.6 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>B-Administrador /cadastro/clientes</td><td>HTTP 200 esperado 200</td><td>5.6 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>B-Administrador /seguranca/usuarios</td><td>HTTP 200 esperado 200</td><td>5.6 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>B-Administrador /backup-exportar</td><td>HTTP 200 esperado 200</td><td>8.4 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>B-login Operador Logístico</td><td>user=OPERADOR.FSA</td><td>106.7 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>B-Operador Logístico /</td><td>HTTP 200 esperado 200</td><td>10.1 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>B-Operador Logístico /operacao/coleta</td><td>HTTP 200 esperado 200</td><td>7.6 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>B-Operador Logístico /operacao/baixa</td><td>HTTP 200 esperado 200</td><td>8.7 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>B-Operador Logístico /cadastro/clientes</td><td>HTTP 200 esperado 200</td><td>5.0 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>B-Operador Logístico /seguranca/usuarios</td><td>HTTP 403 esperado 403</td><td>4.5 ms</td></tr>
+<tr class='bad'><td>FAIL</td><td>B-Operador Logístico NEGAR backup</td><td>recebeu HTTP 200 (deveria 403)</td><td>9.1 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>B-login Atendimento SAC</td><td>user=SAC.FASTMAIL</td><td>106.3 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>B-Atendimento SAC /</td><td>HTTP 200 esperado 200</td><td>8.1 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>B-Atendimento SAC /sac</td><td>HTTP 200 esperado 200</td><td>5.6 ms</td></tr>
+<tr class='bad'><td>FAIL</td><td>B-Atendimento SAC NEGAR /operacao/coleta</td><td>recebeu HTTP 200 (RBAC fraco)</td><td>6.3 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>B-Atendimento SAC /seguranca/usuarios</td><td>HTTP 403 esperado 403</td><td>4.2 ms</td></tr>
+<tr class='bad'><td>FAIL</td><td>B-Atendimento SAC NEGAR /cadastro/clientes</td><td>recebeu HTTP 200 (RBAC fraco)</td><td>5.9 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>B-operador cadastra A.R.</td><td>BETA2612016067</td><td>20.4 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>B-operador coleta</td><td>{&#x27;entrega&#x27;: {&#x27;cliente&#x27;: &#x27;-&#x27;, &#x27;codigo_barras&#x27;: &#x27;BETA2612016067&#x27;, &#x27;codigo_entrega&#x27;: &#x27;100014&#x27;, &#x27;destinatario&#x27;: &#x27;Beta Dest&#x27;, &#x27;id&#x27;: 14, &#x27;roteiro&#x27;: &#x27;FSA-01&#x27;, &#x27;status_label&#x27;: &#x27;Coletada&#x27;}, &#x27;message&#x27;: &#x27;Coleta registrada: BETA2612</td><td>10.7 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>B-operador lê na lista</td><td>lid=6 {&#x27;added&#x27;: [{&#x27;codigo_barras&#x27;: &#x27;BETA2612016067&#x27;, &#x27;codigo_postagem_ar&#x27;: &#x27;BETA2612016067&#x27;, &#x27;destinatario&#x27;: &#x27;Beta Dest&#x27;, &#x27;entrega_id&#x27;: 14, &#x27;hora&#x27;: &#x27;14:27:47&#x27;, &#x27;item_id&#x27;: 6, &#x27;status_label&#x27;: &#x27;Em Rota&#x27;}], &#x27;errors&#x27;: [], &#x27;ok</td><td>11.7 ms</td></tr>
+    </tbody>
+  </table>
+</section>
+<section id="seguranca">
+  <h2>4. Segurança (probes ao vivo) — 25% <span class="pill">NO-GO</span></h2>
+  <p class="muted">Probes contra instância local com debug ligado. · 4/16 casos</p>
+  <div class="bar"><span style="width:25%;background:#8b1e1e"></span></div><strong>25%</strong>
+  <table>
+    <thead><tr><th>Status</th><th>Caso</th><th>Detalhe</th><th>Tempo</th></tr></thead>
+    <tbody>
+      <tr class='ok'><td>PASS</td><td>S1 Anônimo redirecionado do /</td><td>final=http://127.0.0.1:5000/auth/login?next=%2F HTTP 200</td><td>5.8 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>S2 Anônimo bloqueado em cadastro</td><td>HTTP 200 http://127.0.0.1:5000/auth/login?next=%2Fcadastro%2Fclientes</td><td>5.7 ms</td></tr>
+<tr class='bad'><td>FAIL</td><td>S3 Open redirect bloqueado</td><td>final=http://127.0.0.1:5000/auth/login?next=https://evil.example/</td><td>137.0 ms</td></tr>
+<tr class='bad'><td>FAIL</td><td>S4 Sem Werkzeug console aberto anon</td><td>HTTP 200</td><td>3.1 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>S5 API digitalização sem auth rejeita</td><td>HTTP 400 {&#x27;error&#x27;: &#x27;Informe codigo / codigo_barras / codigo_entrega / chave.&#x27;, &#x27;ok&#x27;: False}</td><td>1.9 ms</td></tr>
+<tr class='bad'><td>FAIL</td><td>S6 API key default NÃO deve autenticar em prod</td><td>HTTP 400 (auth_passed=True) {
+  &quot;error&quot;: &quot;Envie arquivo multipart ou imagem_base64 em JSON.&quot;,
+  &quot;ok&quot;: false
+}
+</td><td>3.7 ms</td></tr>
+<tr class='bad'><td>FAIL</td><td>S7 Formulários com token CSRF</td><td>csrf ausente no HTML</td><td>4.6 ms</td></tr>
+<tr class='bad'><td>FAIL</td><td>S8 Header content-security-policy</td><td>ausente</td><td>—</td></tr>
+<tr class='bad'><td>FAIL</td><td>S8 Header x-frame-options</td><td>ausente</td><td>—</td></tr>
+<tr class='bad'><td>FAIL</td><td>S8 Header x-content-type-options</td><td>ausente</td><td>—</td></tr>
+<tr class='bad'><td>FAIL</td><td>S8 Header strict-transport-security</td><td>ausente</td><td>—</td></tr>
+<tr class='bad'><td>FAIL</td><td>S8 Header referrer-policy</td><td>ausente</td><td>—</td></tr>
+<tr class='bad'><td>FAIL</td><td>S9 Cookie Secure</td><td>session=.eJwlTz1rxDAU-yuppxZSeLbzbL9s7dCtU8f2CM9fnCF3gdi55bj_XsMNQggJId3Fkleu51TF_HsXQ-sk6hFCqlWM4jNd3m_lGrdXfht4G764tuG</td><td>—</td></tr>
+<tr class='bad'><td>FAIL</td><td>S10 Cookie SameSite</td><td>session=.eJwlTz1rxDAU-yuppxZSeLbzbL9s7dCtU8f2CM9fnCF3gdi55bj_XsMNQggJId3Fkleu51TF_HsXQ-sk6hFCqlWM4jNd3m_lGrdXfht4G764tuG</td><td>—</td></tr>
+<tr class='bad'><td>FAIL</td><td>S11 Rate limit login (8 tentativas)</td><td>8 falhas aceitas em 0.73s sem bloqueio</td><td>—</td></tr>
+<tr class='ok'><td>PASS</td><td>S12 Debugger PIN em runtime</td><td>PIN presente nos logs do servidor (risco se exposto)</td><td>—</td></tr>
+    </tbody>
+  </table>
+</section>
+<section id="conformidade">
+  <h2>5. Conformidade (LGPD / controles) — 78% <span class="pill">GO com ressalvas</span></h2>
+  <p class="muted">Auditoria, rastreio, exportação, segregação, avisos. · 7/9 casos</p>
+  <div class="bar"><span style="width:78%;background:#8a5a00"></span></div><strong>78%</strong>
+  <table>
+    <thead><tr><th>Status</th><th>Caso</th><th>Detalhe</th><th>Tempo</th></tr></thead>
+    <tbody>
+      <tr class='ok'><td>PASS</td><td>C1 Trilha de auditoria acessível</td><td>HTTP 200</td><td>11.9 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>C2 Auditoria com registros</td><td>tabela auditoria</td><td>—</td></tr>
+<tr class='ok'><td>PASS</td><td>C3 Consulta rastreável por código</td><td>ALFA2612016067</td><td>—</td></tr>
+<tr class='ok'><td>PASS</td><td>C4 Timeline/detalhe da entrega</td><td>id=13</td><td>7.1 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>C5 Tela alterar senha</td><td>HTTP 200</td><td>6.4 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>C6 Exportação de dados disponível</td><td>backup JSON</td><td>—</td></tr>
+<tr class='bad'><td>FAIL</td><td>C7 Aviso de privacidade/LGPD no login</td><td>não encontrado</td><td>—</td></tr>
+<tr class='ok'><td>PASS</td><td>C8 Operador sem auditoria</td><td>HTTP 403</td><td>4.4 ms</td></tr>
+<tr class='bad'><td>FAIL</td><td>C9 Timeout de sessão explícito</td><td>PERMANENT_SESSION_LIFETIME não evidenciado</td><td>—</td></tr>
+    </tbody>
+  </table>
+</section>
+<section id="desempenho">
+  <h2>6. Desempenho — 100% <span class="pill">GO</span></h2>
+  <p class="muted">Latência p50/p95 (n=10) e rajada concorrente. · 10/10 casos</p>
+  <div class="bar"><span style="width:100%;background:#1b5e3b"></span></div><strong>100%</strong>
+  <table>
+    <thead><tr><th>Status</th><th>Caso</th><th>Detalhe</th><th>Tempo</th></tr></thead>
+    <tbody>
+      <tr class='ok'><td>PASS</td><td>P GET /</td><td>n=10 avg=8.4ms p50=8.4ms p95=8.8ms codes={200}</td><td>8.8 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>P GET /operacao/coleta</td><td>n=10 avg=7.0ms p50=7.1ms p95=7.3ms codes={200}</td><td>7.3 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>P GET /operacao/baixa</td><td>n=10 avg=8.5ms p50=8.2ms p95=9.9ms codes={200}</td><td>9.9 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>P GET /consulta/entregas</td><td>n=10 avg=8.1ms p50=8.0ms p95=8.3ms codes={200}</td><td>8.3 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>P GET /relatorios/performance/situacao</td><td>n=10 avg=11.0ms p50=8.2ms p95=11.3ms codes={200}</td><td>11.3 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>P GET /relatorios/movimentos/data</td><td>n=10 avg=7.8ms p50=7.6ms p95=8.5ms codes={200}</td><td>8.5 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>P GET /cadastro/clientes</td><td>n=10 avg=5.4ms p50=5.4ms p95=6.0ms codes={200}</td><td>6.0 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>P POST /operacao/coleta/bipar</td><td>n=10 avg=3.3ms p50=3.2ms p95=3.5ms codes={409}</td><td>3.5 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>P Concorrência 20 req / 10 workers no /</td><td>wall=870ms avg=91.7ms max=195.0ms</td><td>870.0 ms</td></tr>
+<tr class='ok'><td>PASS</td><td>P Login page anon</td><td>p50=3.4ms p95=4.0ms</td><td>3.4 ms</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="latencia">
+  <h2>Latência detalhada (ms, n=10, sessão autenticada)</h2>
+  <p class="muted">Ambiente: Flask dev server localhost — número otimista vs produção/WSGI/Postgres.</p>
+  <table>
+    <thead><tr><th>Endpoint</th><th>avg</th><th>p50</th><th>p95</th><th>max</th></tr></thead>
+    <tbody>
+      <tr><td><code>/</code></td><td>8.4</td><td>8.4</td><td>8.8</td><td>9.2</td></tr><tr><td><code>/operacao/coleta</code></td><td>7.0</td><td>7.1</td><td>7.3</td><td>7.4</td></tr><tr><td><code>/operacao/baixa</code></td><td>8.5</td><td>8.2</td><td>9.9</td><td>10.0</td></tr><tr><td><code>/consulta/entregas</code></td><td>8.1</td><td>8.0</td><td>8.3</td><td>9.3</td></tr><tr><td><code>/relatorios/performance/situacao</code></td><td>11.0</td><td>8.2</td><td>11.3</td><td>34.4</td></tr><tr><td><code>/relatorios/movimentos/data</code></td><td>7.8</td><td>7.6</td><td>8.5</td><td>8.9</td></tr><tr><td><code>/cadastro/clientes</code></td><td>5.4</td><td>5.4</td><td>6.0</td><td>6.3</td></tr><tr><td><code>/operacao/coleta/bipar</code></td><td>3.3</td><td>3.2</td><td>3.5</td><td>4.4</td></tr>
+    </tbody>
+  </table>
+  <div class="callout info">
+    Concorrência 20 req / 10 workers no <code>/</code> também ficou dentro do limiar da suite.
+    Revalidar com gunicorn + Postgres + dataset real antes de aceitar desempenho.
+  </div>
+</section>
+
+<section id="achados">
+  <h2>Achados consolidados</h2>
+  <table>
+    <thead><tr><th>Sev</th><th>Área</th><th>Título</th><th>Detalhe</th></tr></thead>
+    <tbody>
+      <tr class='critical'><td>critical</td><td>segurança</td><td>DIGITALIZACAO_API_KEY default aceita</td><td>Chave fastmail-scan-key autenticou chamada anônima</td></tr><tr class='critical'><td>critical</td><td>segurança</td><td>Debug mode ativo</td><td>Servidor rodando com debug=True / Debugger PIN exposto nos logs</td></tr><tr class='critical'><td>critical</td><td>segurança</td><td>Werkzeug debugger /console acessível</td><td>GET /console retornou 200 com Console // Werkzeug Debugger (debug=True)</td></tr><tr class='high'><td>high</td><td>beta/segurança</td><td>Atendimento SAC acessa /cadastro/clientes</td><td>Perfil SAC não deveria operar coleta/cadastro</td></tr><tr class='high'><td>high</td><td>beta/segurança</td><td>Atendimento SAC acessa /operacao/coleta</td><td>Perfil SAC não deveria operar coleta/cadastro</td></tr><tr class='high'><td>high</td><td>beta/segurança</td><td>Operador Logístico exporta backup</td><td>Beta: perfil não-admin não deveria baixar JSON completo</td></tr><tr class='high'><td>high</td><td>conformidade</td><td>Export sem RBAC fino</td><td>Qualquer autenticado exporta base — risco LGPD/controle de acesso</td></tr><tr class='high'><td>high</td><td>segurança</td><td>CSRF ausente</td><td>Nenhum token csrf nos formulários</td></tr><tr class='high'><td>high</td><td>segurança</td><td>Open redirect pós-login</td><td>Redirecionou para http://127.0.0.1:5000/auth/login?next=https://evil.example/</td></tr><tr class='medium'><td>medium</td><td>conformidade</td><td>Ambiente debug em uso</td><td>Servidor de desenvolvimento não serve para dados reais (LGPD/base legal)</td></tr><tr class='medium'><td>medium</td><td>conformidade</td><td>Política de senha fraca</td><td>Mínimo 6 caracteres; sem complexidade/expiração/2FA</td></tr><tr class='medium'><td>medium</td><td>segurança</td><td>Header content-security-policy ausente</td><td>Hardening HTTP incompleto</td></tr><tr class='medium'><td>medium</td><td>segurança</td><td>Header referrer-policy ausente</td><td>Hardening HTTP incompleto</td></tr><tr class='medium'><td>medium</td><td>segurança</td><td>Header strict-transport-security ausente</td><td>Hardening HTTP incompleto</td></tr><tr class='medium'><td>medium</td><td>segurança</td><td>Header x-content-type-options ausente</td><td>Hardening HTTP incompleto</td></tr><tr class='medium'><td>medium</td><td>segurança</td><td>Header x-frame-options ausente</td><td>Hardening HTTP incompleto</td></tr><tr class='medium'><td>medium</td><td>segurança</td><td>SESSION_COOKIE_SECURE off</td><td>Esperado em HTTP local; obrigatório em HTTPS prod</td></tr><tr class='medium'><td>medium</td><td>segurança</td><td>Sem rate limit no login</td><td>8 tentativas em 0.73s sem lockout</td></tr><tr class='low'><td>low</td><td>conformidade</td><td>Sem aviso LGPD</td><td>Login sem política de privacidade visível</td></tr><tr class='low'><td>low</td><td>conformidade</td><td>Sem timeout de sessão configurado</td><td>Sessões podem ficar longas demais</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>Recomendação de fase</h2>
+  <ol>
+    <li><strong>Agora:</strong> continuar alfa/beta interno só em localhost/VPN, sem dados pessoais reais.</li>
+    <li><strong>Antes de beta externo:</strong> desligar debug, CSRF, fechar open redirect, rotação de segredos, RBAC por perfil, headers.</li>
+    <li><strong>Antes de produção:</strong> WSGI, HTTPS, Postgres, rate limit login, política senha, aviso LGPD, teste de carga real.</li>
+  </ol>
+  <div class="callout ok">
+    Núcleo logístico (A.R./coleta/lista/baixa) está maduro o bastante para piloto operacional controlado.
+    Gate de segurança é o que impede promoção de ambiente.
+  </div>
+</section>
+
+<footer>
+  Artefatos: <code>docs/qa-sistema-alfa-beta.html</code> · <code>docs/qa-resultados.json</code> ·
+  correlatos: <code>docs/analise-legado-fastmail.html</code> · <code>docs/comparativo-logist-vs-web.html</code>
+</footer>
+</div>
+</body>
+</html>
