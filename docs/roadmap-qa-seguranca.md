@@ -52,10 +52,10 @@ Estimativas são indicativas, para uma pessoa familiarizada com o código; não 
 
 ### P1 — Sessões, autenticação e hardening HTTP (3–5 dias)
 
-**Status:** política de senha, sessões, rate limit, cookies/proxy, headers HTTP e validação de uploads implementados e cobertos por testes. A decisão de MFA está documentada: MFA será requisito para contas administrativas/privilegiadas antes de beta externo ou produção com dados sensíveis; não se adotará expiração periódica arbitrária de senha. MFA ainda não está implementado, portanto o gate de beta externo permanece NO-GO.
+**Status:** política de senha, sessões, rate limit, cookies/proxy, headers HTTP, validação de uploads e MFA TOTP obrigatório para administradores implementados e cobertos por testes. O MFA usa segredo cifrado, QR local, confirmação CSRF, códigos de recuperação de uso único e segundo fator no login; não se adotará expiração periódica arbitrária de senha.
 
 - [x] Definir política de senha: 14–128 caracteres, pelo menos oito caracteres distintos, bloqueio local de senhas comuns/conhecidas e feedback sem ecoar a senha; aceitar frases-senha sem exigir classes arbitrárias.
-- [x] Definir MFA como requisito para administradores/contas privilegiadas antes de exposição externa ou produção com dados sensíveis; não impor expiração periódica arbitrária de senha. (MFA ainda pendente de implementação.)
+- [x] Exigir MFA TOTP de administradores antes do acesso às demais rotas; cifrar o segredo em repouso, armazenar hashes dos códigos de recuperação e exigir segundo fator no login. Administradores podem reiniciar o MFA de outra conta, com invalidação de sessões e auditoria sem segredos.
 - [x] Limitar login (10 POSTs/15 min) e API de digitalização (120 POSTs/min) por IP, com resposta 429/`Retry-After`; não bloquear contas. Para múltiplos workers, configurar armazenamento compartilhado em `RATELIMIT_STORAGE_URI`.
 - [x] Aplicar expiração de sessão após 30 minutos de inatividade e limite absoluto de 12 horas; invalidar sessões ao sair, trocar senha, desativar conta ou alterar privilégios/escopo do usuário.
 - [x] Configurar cookies `Secure` automaticamente em produção (com override explícito para HTTP local), além de `HttpOnly`/`SameSite=Lax`; habilitar `ProxyFix` somente com `TRUSTED_PROXY_COUNT` positivo e proxy confiável configurado para sobrescrever os cabeçalhos encaminhados.
@@ -66,38 +66,49 @@ Estimativas são indicativas, para uma pessoa familiarizada com o código; não 
 
 - [x] Testes automatizados verificam flags `HttpOnly`, `SameSite` e `Secure` via HTTPS confiável, headers esperados e ausência de HSTS por padrão.
 - [x] Testes automatizados verificam timeout/invalidação de sessão e limites de login/API.
+- [x] Testes automatizados verificam enrollment obrigatório e protegido por CSRF, confirmação TOTP, códigos de recuperação de uso único, segundo fator, rate limit por IP, invalidação de sessões no reset e ausência de segredos em logs/auditoria.
 - [x] Upload excedente, tipo não permitido, assinatura incompatível e tentativa de path traversal são rejeitados sem gravar arquivo fora da área de armazenamento.
 - [x] CSP mantém os assets locais e documenta a exceção inline necessária; HSTS fica desabilitado por padrão.
 
 ### P2 — Proteger dados e preparar operação de produção (1–2 semanas)
 
-- [ ] Inventariar dados pessoais tratados (destinatários, endereços, CEP, códigos, ocorrências, digitalizações), finalidade, base legal, responsáveis, integrações e perfis que precisam de acesso.
-- [ ] Aplicar menor privilégio também a consultas, relatórios, CSVs e escopos de distribuidor/cliente. Minimizar campos retornados e evitar dados pessoais em URLs, mensagens de erro, logs e telemetria.
-- [ ] Definir retenção e descarte para registros operacionais, auditoria, arquivos digitalizados e backups, com processo verificável e compatível com obrigações legais/contratuais.
-- [ ] Usar TLS em trânsito e criptografia em repouso para banco e arquivos; guardar chaves separadas dos dados e documentar rotação e acesso.
+**Status parcial:** os artefatos técnicos e testes estão disponíveis: inventário/matriz de acesso, política e CLI de expurgo, alertas/runbook, suporte PostgreSQL/Alembic, backup cifrado, drill, `/healthz`, template de ambiente e configuração de deploy, preflight e verificação externa HTTPS. O checklist de deploy e o pacote formal de liberação consolidam a execução e aprovação. Nenhum artefato local comprova provisionamento, criptografia efetiva, agendamento/monitoramento, drill PostgreSQL real, revisão independente ou aprovação humana.
+
+- [x] Inventariar dados pessoais tratados, tabelas/campos, finalidades, bases legais sugeridas, retenção, integrações e matriz de acesso; aprovação por controlador/jurídico e responsáveis continua pendente (`docs/lgpd-inventario-acesso.md`).
+- [x] Aplicar escopo de distribuidor/cliente em consultas, relatórios, SAC e exportações; minimizar campos pessoais de perfis não administrativos e enviar buscas com dados pessoais por POST em vez de URLs.
+- [x] Sanitizar logs e auditoria, pseudonimizar o usuário nos eventos, evitar payloads nos registros e retornar erros genéricos sem stack traces ou consultas SQL.
+- [x] Publicar aviso acessível em `/privacidade`, adicionar links no login/rodapé e configurar o canal por `PRIVACY_CONTACT_EMAIL`. Revisão legal e definição de retenção ainda pendentes.
+- [x] Documentar prazos propostos e descarte para registros operacionais, auditoria, arquivos e backups; CLI `scripts/retention_purge.py` usa dry-run por padrão e exige `--execute`. Aprovação legal/contratual e operação periódica ainda pendentes (`docs/retencao-descarte.md`).
+- [x] Fornecer configuração/documentação reproduzível para PostgreSQL com TLS, proxy HTTPS/HSTS, volumes protegidos e chaves segregadas (`.env.production.example`, `deploy/`, `docs/deploy-producao.md`).
+- [ ] Provisionar e comprovar em infraestrutura real TLS validado e criptografia em repouso para banco, arquivos e backups; aprovar acesso, segregação e rotação de chaves.
 - [x] Disponibilizar CLI de backup cifrado com chave dedicada, snapshot do banco/arquivos autorizados, validação de caminhos e restauração em alvo isolado; registrar idade do backup e duração sem payload pessoal.
-- [x] Criar drill automatizado de backup cifrado/restaura??o isolada com integridade e m?tricas observadas de RPO/RTO, sem dados pessoais (`scripts/drill_restore.py`); teste local SQLite aprovado. Drill PostgreSQL real e metas aprovadas continuam pendentes.
-- [ ] Agendar e monitorar backups cifrados com acesso restrito; demonstrar restaura??o PostgreSQL em ambiente provisionado e validar RPO/RTO de produ??o. Exporta??o manual n?o substitui backup protegido.
+- [x] Criar drill automatizado de backup cifrado/restauração SQLite e PostgreSQL isolada, com integridade, revisão Alembic e evidência JSON RPO/RTO sanitizada (`scripts/drill_restore.py`, `docs/evidencias-rpo-rto.md`); testes locais/mocks aprovados, sem drill contra PostgreSQL real.
+- [x] Disponibilizar configuração/rotina de backup cifrado e retenção no artefato de deploy (`deploy/docker-compose.prod.yml`).
+- [ ] Ativar e monitorar backup em ambiente real; demonstrar restauração PostgreSQL provisionada e aprovar metas RPO/RTO com evidência operacional. Exportação manual não substitui backup protegido.
 - [x] Configurar suporte a PostgreSQL e migrations Alembic versionadas, com upgrade explícito antes do deploy e sem `create_all()`/ALTER improvisado no boot.
-- [x] Documentar checklist reproduz?vel de deploy de produ??o, configura??o de infraestrutura, migrations, TLS, WSGI, alertas e verifica??o (`docs/deploy-producao.md`); provisionamento e opera??o reais continuam pendentes.
+- [x] Criar template `.env.production.example`, artefatos em `deploy/`, preflight (`scripts/preflight_prod.py`) e checklist reproduzível de deploy/migrations/TLS/WSGI/alertas (`docs/deploy-producao.md`).
 - [ ] Provisionar PostgreSQL gerenciado/operado com controle de acesso e rede.
 - [ ] Rodar Flask por servidor WSGI apropriado atrás de proxy HTTPS; separar configuração, segredos e banco por ambiente; restringir rede e privilégios do processo.
 - [x] Adicionar `/healthz` com verificação de conectividade ao banco e resposta/log genéricos sem payloads pessoais nem segredos.
-- [ ] Integrar alertas de falha/atividade suspeita e documentar resposta a incidente, comunicação, contenção e recuperação, sem coletar payloads pessoais.
-- [ ] Publicar aviso de privacidade acessível no login e canal de contato; validar conteúdo, base legal, papéis de controlador/operador, contratos e prazos com responsável jurídico/privacidade.
+- [x] Emitir alertas agregados para falha do banco, rajadas de 401/403/429 e falha do CLI de backup; documentar resposta, contenção, rotação e recuperação sem payloads pessoais (`docs/resposta-incidentes.md`).
+- [ ] Configurar/testar webhook, monitoramento central, contatos e exercícios operacionais no ambiente real.
+- [x] Documentar os gates de infraestrutura, privacidade, QA, revisão independente e Go-Live em `docs/pacote-liberacao-producao.md`; preencher e assinar somente após anexar evidências reais.
 
 **Critérios de saída P2**
 
-- Checklist de deploy reproduzível; HTTPS obrigatório; banco e arquivos não expostos publicamente.
-- Restauração de backup demonstrada e dentro dos RPO/RTO definidos.
-- Matriz de acesso e inventário de dados aprovados pelos responsáveis de negócio/privacidade.
-- Revisão de segurança independente sem achados críticos/altos; plano datado para os demais.
+- [x] Artefatos de deploy, preflight, drill, verificação externa e dossiê de liberação disponíveis e cobertos pela suíte.
+- [ ] HTTPS obrigatório, PostgreSQL/rede e criptografia em repouso configurados e evidenciados no ambiente real; banco/arquivos sem exposição pública.
+- [ ] Restauração PostgreSQL demonstrada e dentro dos RPO/RTO formalmente aprovados.
+- [ ] Matriz de acesso, inventário, bases legais, aviso de privacidade e retenção aprovados pelos responsáveis.
+- [ ] Revisão independente sem achados críticos/altos abertos; plano datado e aceito para eventuais médios/baixos.
 
 ### P3 — Regressão contínua e escopo funcional (contínuo)
 
 - [x] Automatizar a regressão RBAC de cada rota/método protegido e os casos conhecidos de API de digitalização, console/debugger, logs, CSRF, cookies e headers; CI roda em push/PR com migrations, suíte completa e verificação de segredos/arquivos de ambiente. `qa-resultados.json` não estava disponível no workspace, então esta cobertura se baseia nos achados já registrados neste roadmap e nos testes existentes.
 - [x] Corrigir as asserções regressivas documentadas para a API exigir 401 antes de validar payload, console/debugger indisponível em configuração de produção e ausência de segredos/PIN nos logs; validar tokens CSRF e flags de segurança.
 - [ ] Reexecutar QA de sistema, alfa, beta, segurança, conformidade e desempenho em ambiente próximo de produção, com dados sintéticos e perfis reais de privilégio.
+- [x] Criar verificador pós-deploy HTTP/HTTPS, relatório JSON sanitizado e testes WSGI para controles presentes/ausentes (`scripts/verify_deployment.py`, `tests/test_verify_deployment.py`).
+- [x] Documentar roteiro integrado de reexecução de QA, SLOs, drill e fluxos Alfa/Beta (`docs/checklist-homologacao-qa.md`).
 - [x] Adicionar benchmark sintético parametrizável (`scripts/load_check.py`) com percentis, taxa/status de erros e cenários de consulta, listagem/exportação e digitalização; execução limitada a loopback/host allowlist e limites conservadores. Testes automatizados exercitam requisições reduzidas, métricas e proteções.
 - [x] Documentar publicação/interpretação de resultados e SLOs iniciais de referência (`docs/performance-slos.md`); metas ainda não validadas em ambiente próximo de produção.
 - [ ] Executar benchmark autorizado próximo de produção com hardware, conjunto sintético representativo, concorrência/duração acordadas e monitoramento; aprovar ou revisar os SLOs com operação.
@@ -105,6 +116,7 @@ Estimativas são indicativas, para uma pessoa familiarizada com o código; não 
 - [ ] Confirmar com a operação quais diferenças de filtro/layout são regressões e quais tipos de lista são necessários; o arquivo comparativo citado no roadmap não está disponível neste workspace.
 - [x] Publicar matriz proposta para módulos atuais, Financeiro, WMS, Telemarketing e paridade não justificada (`docs/escopo-funcional-p3.md`); propostas não equivalem a aprovação de produto.
 - [ ] Aprovar com produto/negócio quais módulos entram em release futura e quais ficam fora do escopo. Não misturar paridade funcional com gate de segurança.
+- [x] Consolidar os gates de produção e quadros de evidência/aprovação em `docs/pacote-liberacao-producao.md`; decisão e assinaturas continuam pendentes.
 
 **Critérios contínuos:** CI verde; nenhum segredo em repositório/log; testes negativos de autorização obrigatórios; reteste dos achados antes de release; aprovação de produto e segurança documentada.
 
@@ -122,7 +134,7 @@ Os resultados incluem alguns casos que não demonstram aquilo que o nome sugere.
 ## Gate de liberação
 
 - **Piloto interno:** **GO (liberado para piloto interno controlado)** no ambiente local validado, com segredos próprios fora do Git e banco piloto isolado. Preferir dados sintéticos; limitar rede e usuários, manter plano de reversão e não expor diretamente o servidor WSGI à internet.
-- **Beta externo:** **NO-GO** até implementar e validar MFA para contas administrativas/privilegiadas, revisar matriz de papéis e operar apenas em HTTPS; então exigir P0/P1 concluídos e testes negativos verdes.
-- **Produção com dados sensíveis:** P0–P2 concluídos; sem achados críticos/altos abertos; revisão independente, backup/restauração testados, processo de incidentes e revisão de privacidade aprovados.
+- **Beta externo:** **CONDICIONAL** — o MFA administrativo está implementado e coberto por testes. A liberação depende somente da operação ponta a ponta em HTTPS e da revisão/aprovação da matriz de papéis.
+- **Produção com dados sensíveis:** **NO-GO** até aprovação dos gates do [pacote de liberação](./pacote-liberacao-producao.md), incluindo evidência de infraestrutura real, drill PostgreSQL, revisão independente, processo de incidentes e aprovações de privacidade/operação.
 
-**Decisão atualizada em 02/12/2026:** P0 passou na suíte e no smoke test local via Waitress; **GO para piloto interno controlado** no ambiente local configurado. Continua **NO-GO** para internet pública e para produção com dados sensíveis até concluir os gates P1/P2 aplicáveis. O piloto funcional não deve ser confundido com autorização para produção.
+**Decisão atualizada em 04/12/2026:** P0 passou na suíte e no smoke test local via Waitress; MFA TOTP obrigatório para administradores foi implementado. Artefatos de deploy, preflight, drill PostgreSQL, verificação pós-deploy, QA e dossiê formal estão no repositório, e a suíte automatizada passou. Isso não demonstra execução contra infraestrutura real nem aprovação dos responsáveis. O beta externo permanece **CONDICIONAL** à operação ponta a ponta em HTTPS e à revisão/aprovação da matriz de papéis. Produção com dados sensíveis permanece **NO-GO** até concluir e assinar os gates do dossiê.
