@@ -1179,7 +1179,7 @@ def postagem_ar():
 @login_required
 def analise_cobertura():
     faixa_id = parse_int(request.form.get("faixa_id") or request.args.get("faixa_id"))
-    raw_ceps = request.form.get("ceps") or request.args.get("cep") or ""
+    raw_ceps = request.form.get("ceps") or ""
     resultados: list[dict[str, object]] = []
 
     if raw_ceps.strip():

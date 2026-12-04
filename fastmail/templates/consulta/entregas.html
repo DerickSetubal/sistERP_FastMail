@@ -20,7 +20,8 @@
 ) }}
 
 <div class="fm-card">
-  <form method="get" id="consultaEntregaForm" class="fm-grid fm-cols-4" style="align-items:end;">
+  <form method="post" id="consultaEntregaForm" class="fm-grid fm-cols-4" style="align-items:end;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="fm-field">
       <label>Cód. Barras (foco inicial)</label>
       <input type="text" name="cod_barras" value="{{ filtro.cod_barras }}" class="fm-input fm-input-barcode" style="padding:7px 10px;font-size:14px;" placeholder="Bipe para consultar..." data-autofocus autocomplete="off">
@@ -29,6 +30,7 @@
       <label>Cód. Entrega</label>
       <input type="text" name="cod_entrega" value="{{ filtro.cod_entrega }}" class="fm-input" placeholder="Ex.: 100001">
     </div>
+    {% if show_recipient_details %}
     <div class="fm-field">
       <label>Nome (Destinatário)</label>
       <input type="text" name="nome" value="{{ filtro.nome }}" class="fm-input" placeholder="Nome do destinatário...">
@@ -37,6 +39,8 @@
       <label>Chave {{ help_tip('Chave', 'Código externo do cliente (boleto, contrato ou matrícula) vinculado à encomenda.') }}</label>
       <input type="text" name="chave" value="{{ filtro.chave }}" class="fm-input" placeholder="Ex.: CHV-UNIAO-001">
     </div>
+    {% endif %}
+    <button type="submit" class="btn btn-primary">Pesquisar</button>
   </form>
 </div>
 
@@ -49,10 +53,12 @@
         <tr>
           <th>Cód. Entrega</th>
           <th>Cód. Barras</th>
+          {% if show_recipient_details %}
           <th>Chave</th>
           <th>Cliente / Produto</th>
           <th>Destinatário</th>
           <th>Cidade / UF</th>
+          {% endif %}
           <th>Dt. Mov.</th>
           <th>Situação</th>
           <th style="text-align:right;">Ação</th>
@@ -66,10 +72,12 @@
             <a href="{{ url_for('consulta.entrega_detalhe', eid=e.id) }}"><strong>{{ e.codigo_barras }}</strong></a>
             {% if e.arquivada_historico %}<span class="badge badge-dark">Histórico</span>{% endif %}
           </td>
+          {% if show_recipient_details %}
           <td><code>{{ e.chave or '-' }}</code></td>
           <td>{{ e.cliente.nome if e.cliente else '-' }}<br><small style="color:var(--fm-muted);">{{ e.produto.nome if e.produto else '-' }}</small></td>
           <td>{{ e.destinatario_nome or '-' }}</td>
           <td>{{ e.cidade }}/{{ e.estado }}</td>
+          {% endif %}
           <td>{{ e.data_movimento.strftime('%d/%m/%Y') }}</td>
           <td>{{ status_badge(e.status_codigo, e.status_label) }}</td>
           <td style="text-align:right;">
@@ -82,9 +90,23 @@
   </div>
   {% if pagination.pages > 1 %}
   <div style="display:flex;justify-content:center;gap:8px;margin-top:14px;">
-    {% if pagination.has_prev %}<a href="{{ url_for('consulta.entregas', page=pagination.prev_num, **filtro) }}" class="btn btn-outline btn-sm">← Anterior</a>{% endif %}
+    {% if pagination.has_prev %}
+    <form method="post" action="{{ url_for('consulta.entregas') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="page" value="{{ pagination.prev_num }}">
+      {% for key, value in filtro.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+      <button type="submit" class="btn btn-outline btn-sm">← Anterior</button>
+    </form>
+    {% endif %}
     <span style="padding:4px 10px;">Página {{ pagination.page }} de {{ pagination.pages }}</span>
-    {% if pagination.has_next %}<a href="{{ url_for('consulta.entregas', page=pagination.next_num, **filtro) }}" class="btn btn-outline btn-sm">Próxima →</a>{% endif %}
+    {% if pagination.has_next %}
+    <form method="post" action="{{ url_for('consulta.entregas') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="page" value="{{ pagination.next_num }}">
+      {% for key, value in filtro.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+      <button type="submit" class="btn btn-outline btn-sm">Próxima →</button>
+    </form>
+    {% endif %}
   </div>
   {% endif %}
   {% else %}

@@ -1,15 +1,99 @@
 from __future__ import annotations
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
 
 from fastmail.blueprints import next_numeric_code, role_required
 from fastmail.extensions import db
-from fastmail.models import AuditLog, Cliente, Distribuidor, Perfil, Usuario
+from fastmail.models import AuditLog, Cliente, Distribuidor, Perfil, Usuario, now_local
 from fastmail.services.audit import log_audit, parse_int
-from fastmail.services.security import password_policy_error
+from fastmail.services.mfa import (
+    decrypt_totp_secret,
+    encrypt_totp_secret,
+    generate_recovery_codes,
+    generate_totp_secret,
+    local_qr_svg_base64,
+    totp_uri,
+    verify_totp_code,
+)
+from fastmail.services.security import password_policy_error, session_auth_fingerprint
 
 seguranca_bp = Blueprint("seguranca", __name__, url_prefix="/seguranca")
+
+
+@seguranca_bp.route("/mfa/ativar", methods=["GET", "POST"])
+@login_required
+@role_required("Administrador")
+def mfa_activate():
+    if current_user.mfa_enabled:
+        return redirect(url_for("main.dashboard"))
+
+    if not current_user.mfa_secret_encrypted:
+        current_user.mfa_secret_encrypted = encrypt_totp_secret(
+            generate_totp_secret()
+        )
+        db.session.commit()
+
+    secret = decrypt_totp_secret(current_user.mfa_secret_encrypted)
+    if request.method == "POST":
+        counter = verify_totp_code(secret, (request.form.get("code") or "").strip())
+        if counter is None:
+            flash("Código inválido. Confirme o código no aplicativo autenticador.", "danger")
+        else:
+            recovery_codes, recovery_hashes = generate_recovery_codes()
+            current_user.mfa_enabled = True
+            current_user.mfa_recovery_codes_hash = recovery_hashes
+            current_user.mfa_enrolled_at = now_local()
+            current_user.mfa_last_counter = counter
+            current_user.auth_version += 1
+            log_audit(
+                "MFA_ENROLL",
+                "Usuario",
+                "Autenticação multifator ativada",
+                current_user.id,
+            )
+            db.session.commit()
+            session["_session_auth_fingerprint"] = session_auth_fingerprint(
+                current_user
+            )
+            return render_template(
+                "seguranca/mfa_ativar.html",
+                recovery_codes=recovery_codes,
+            )
+
+    uri = totp_uri(secret, current_user.username)
+    return render_template(
+        "seguranca/mfa_ativar.html",
+        secret=secret,
+        otpauth_uri=uri,
+        qr_svg_base64=local_qr_svg_base64(uri),
+        recovery_codes=None,
+    )
+
+
+@seguranca_bp.route("/usuarios/<int:uid>/mfa/reset", methods=["POST"])
+@login_required
+@role_required("Administrador")
+def mfa_reset(uid: int):
+    user = Usuario.query.get_or_404(uid)
+    if user.id == current_user.id:
+        abort(403)
+
+    user.mfa_enabled = False
+    user.mfa_secret_encrypted = None
+    user.mfa_recovery_codes_hash = None
+    user.mfa_enrolled_at = None
+    user.mfa_last_counter = None
+    user.auth_version += 1
+    log_audit(
+        "MFA_RESET",
+        "Usuario",
+        "Autenticação multifator reiniciada",
+        user.id,
+    )
+    db.session.commit()
+    flash("MFA reiniciado. O usuário deverá configurá-lo novamente.", "info")
+    return redirect(url_for("seguranca.usuarios"))
 
 
 @seguranca_bp.route("/usuarios", methods=["GET", "POST"])

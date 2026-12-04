@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from datetime import date, datetime
 
-from flask import Blueprint, Response, flash, redirect, render_template, request, url_for
+from flask import Blueprint, Response, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import case, func, or_
 
@@ -20,8 +20,25 @@ from fastmail.models import (
     now_local,
 )
 from fastmail.services.audit import log_audit, parse_int
+from fastmail.services.reports import scope_query
 
 main_bp = Blueprint("main", __name__)
+SAC_MOTIVOS = {
+    "Reagendamento de Entrega",
+    "Confirmação de Endereço",
+    "Atraso na Entrega",
+    "Solicitação de Comprovante / AR",
+    "Avaria / Extravio",
+    "Outros",
+}
+
+
+@main_bp.route("/privacidade")
+def privacy_notice():
+    return render_template(
+        "main/privacy.html",
+        privacy_contact_email=current_app.config["PRIVACY_CONTACT_EMAIL"],
+    )
 
 
 @main_bp.route("/")
@@ -35,15 +52,22 @@ def dashboard():
         else date(today.year, today.month + 1, 1)
     )
     due_date = func.coalesce(Entrega.data_vencimento, Edicao.data_vencimento)
-    produtos_vencimento = (
-        Produto.query.outerjoin(Cliente, Produto.cliente_id == Cliente.id)
-        .filter(
-            Produto.ativo.is_(True),
-            or_(Produto.nome.ilike("%VCT%"), Cliente.nome.ilike("%Vila Rica%")),
-        )
-        .order_by(Cliente.nome.asc(), Produto.nome.asc())
-        .all()
+    produtos_query = Produto.query.outerjoin(Cliente, Produto.cliente_id == Cliente.id).filter(
+        Produto.ativo.is_(True),
+        or_(Produto.nome.ilike("%VCT%"), Cliente.nome.ilike("%Vila Rica%")),
     )
+    if not current_user.has_role("Administrador"):
+        scoped_product_ids = (
+            scope_query(Entrega.query, Entrega)
+            .with_entities(Entrega.produto_id)
+            .filter(Entrega.produto_id.is_not(None))
+            .distinct()
+            .statement
+        )
+        produtos_query = produtos_query.filter(Produto.id.in_(scoped_product_ids))
+    produtos_vencimento = produtos_query.order_by(
+        Cliente.nome.asc(), Produto.nome.asc()
+    ).all()
     produtos_por_cliente = {}
     for produto in produtos_vencimento:
         cliente_nome = produto.cliente.nome if produto.cliente else "Sem cliente"
@@ -57,19 +81,17 @@ def dashboard():
         flash("O vencimento selecionado não foi encontrado.", "warning")
         return redirect(url_for("main.dashboard"))
 
-    periodo_query = Entrega.query
+    periodo_query = scope_query(Entrega.query, Entrega)
+    scoped_delivery_ids = (
+        scope_query(Entrega.query, Entrega).with_entities(Entrega.id).statement
+    )
     agregados_query = db.session.query(
         func.coalesce(Entrega.cliente_id, Produto.cliente_id).label("cliente_id"),
         func.count(Entrega.id).label("total"),
         func.sum(case((Entrega.finalizado.is_(False), 1), else_=0)).label("pendentes"),
     ).outerjoin(Produto, Entrega.produto_id == Produto.id)
     if not current_user.has_role("Administrador"):
-        periodo_query = periodo_query.filter(
-            Entrega.distribuidor_id == current_user.distribuidor_id
-        )
-        agregados_query = agregados_query.filter(
-            Entrega.distribuidor_id == current_user.distribuidor_id
-        )
+        agregados_query = agregados_query.filter(Entrega.id.in_(scoped_delivery_ids))
 
     periodo = (
         periodo_query.outerjoin(Edicao, Entrega.edicao_id == Edicao.id)
@@ -103,15 +125,19 @@ def dashboard():
         .group_by(cliente_id_entrega)
         .subquery()
     )
-    por_cliente = (
+    por_cliente_query = (
         db.session.query(
             Cliente.nome.label("cliente"),
             func.coalesce(agregados_cliente.c.total, 0).label("total"),
             func.coalesce(agregados_cliente.c.pendentes, 0).label("pendentes"),
         )
         .outerjoin(agregados_cliente, agregados_cliente.c.cliente_id == Cliente.id)
-        .all()
     )
+    if not current_user.has_role("Administrador"):
+        por_cliente_query = por_cliente_query.filter(
+            agregados_cliente.c.cliente_id.is_not(None)
+        )
+    por_cliente = por_cliente_query.all()
     clientes = [
         {
             "nome": row.cliente,
@@ -176,22 +202,16 @@ def sac_index():
             prioridade = (request.form.get("prioridade") or "MEDIA").strip()
             descricao = (request.form.get("descricao") or "").strip()
 
-            entrega = Entrega.query.filter(
+            entrega = scope_query(Entrega.query, Entrega).filter(
                 (Entrega.codigo_barras == codigo_busca)
                 | (Entrega.codigo_entrega == codigo_busca)
                 | (Entrega.chave == codigo_busca)
             ).first()
-            if (
-                entrega
-                and not current_user.has_role("Administrador")
-                and entrega.distribuidor_id != current_user.distribuidor_id
-            ):
-                entrega = None
 
             if not entrega:
-                flash(f"Entrega '{codigo_busca}' não encontrada para abertura de SAC.", "danger")
-            elif not motivo:
-                flash("Informe o motivo da ocorrência SAC.", "warning")
+                flash("Entrega não encontrada no seu escopo para abertura de SAC.", "danger")
+            elif motivo not in SAC_MOTIVOS:
+                flash("Selecione um motivo válido para a ocorrência SAC.", "warning")
             else:
                 proto = f"SAC-{datetime.now().strftime('%Y%m%d%H%M%S')}"
                 occ = SacOcorrencia(
@@ -223,11 +243,9 @@ def sac_index():
         elif action == "update":
             occ_id = parse_int(request.form.get("occ_id"))
             occ = SacOcorrencia.query.get(occ_id) if occ_id else None
-            if (
-                occ
-                and not current_user.has_role("Administrador")
-                and (not occ.entrega or occ.entrega.distribuidor_id != current_user.distribuidor_id)
-            ):
+            if occ and not scope_query(
+                Entrega.query, Entrega
+            ).filter_by(id=occ.entrega_id).first():
                 occ = None
             if occ:
                 occ.status = request.form.get("status") or occ.status
@@ -240,16 +258,16 @@ def sac_index():
                 flash(f"Protocolo {occ.protocolo} atualizado!", "success")
                 return redirect(url_for("main.sac_index"))
 
-    status_f = (request.args.get("status") or "").strip()
-    q = (request.args.get("q") or "").strip()
+    filters = (
+        request.form
+        if request.method == "POST" and request.form.get("action") == "search"
+        else {}
+    )
+    status_f = (filters.get("status") or "").strip()
+    q = (filters.get("q") or "").strip()
 
-    query = SacOcorrencia.query
-    if not current_user.has_role("Administrador"):
-        query = query.filter(
-            SacOcorrencia.entrega.has(
-                Entrega.distribuidor_id == current_user.distribuidor_id
-            )
-        )
+    scoped_delivery_ids = scope_query(Entrega.query, Entrega).with_entities(Entrega.id)
+    query = SacOcorrencia.query.filter(SacOcorrencia.entrega_id.in_(scoped_delivery_ids))
     if status_f:
         query = query.filter(SacOcorrencia.status == status_f)
     if q:
@@ -262,13 +280,12 @@ def sac_index():
         )
 
     ocorrencias = query.order_by(SacOcorrencia.created_at.desc()).all()
-    prefill_codigo = request.args.get("codigo", "")
     return render_template(
         "main/sac.html",
         ocorrencias=ocorrencias,
         status_f=status_f,
         q=q,
-        prefill_codigo=prefill_codigo,
+        prefill_codigo="",
     )
 
 

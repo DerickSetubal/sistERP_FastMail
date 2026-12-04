@@ -23,6 +23,12 @@ from fastmail.models import (
     Lista,
     Perfil,
     Usuario,
+    now_local,
+)
+from fastmail.services.mfa import (
+    encrypt_totp_secret,
+    generate_totp_code,
+    generate_totp_secret,
 )
 
 
@@ -41,6 +47,15 @@ def _create_initialized_app(instance_path=None, config_class=TestConfig):
         app.instance_path = str(instance_path)
     result = app.test_cli_runner().invoke(args=["init-db"])
     assert result.exit_code == 0, result.output
+    with app.app_context():
+        admin = Usuario.query.filter_by(username="ANA.SETUBAL").one()
+        app.test_admin_mfa_secret = generate_totp_secret()
+        admin.mfa_secret_encrypted = encrypt_totp_secret(
+            app.test_admin_mfa_secret
+        )
+        admin.mfa_enabled = True
+        admin.mfa_enrolled_at = now_local()
+        db.session.commit()
     return app
 
 
@@ -50,11 +65,24 @@ def _dispose_app(app):
         db.drop_all()
 
 
-def _login(client, username):
+def _login(client, username, password="fastmail123"):
     response = client.post(
         "/auth/login",
-        data={"username": username, "password": "fastmail123"},
+        data={"username": username, "password": password},
     )
+    if "/auth/mfa/verificar" in response.headers.get("Location", ""):
+        with client.application.app_context():
+            admin = Usuario.query.filter_by(username=username).one()
+            admin.mfa_last_counter = None
+            db.session.commit()
+        response = client.post(
+            "/auth/mfa/verificar",
+            data={
+                "code": generate_totp_code(
+                    client.application.test_admin_mfa_secret
+                )
+            },
+        )
     assert response.status_code == 302
 
 
@@ -122,11 +150,7 @@ def test_rbac_matrix_covers_every_protected_route_and_method_without_side_effect
                 if role == "conferente"
                 else "fastmail123"
             )
-            response = clients[role].post(
-                "/auth/login",
-                data={"username": username, "password": password},
-            )
-            assert response.status_code == 302
+            _login(clients[role], username, password)
         anonymous = app.test_client()
 
         with app.app_context():
@@ -435,6 +459,45 @@ def test_csrf_tokens_cookie_flags_and_security_headers(tmp_path):
             },
         )
         assert login_response.status_code == 302
+        challenge_page = client.get(
+            login_response.headers["Location"],
+            base_url="https://localhost",
+            headers={
+                "X-Forwarded-Proto": "https",
+                "Referer": "https://localhost/auth/mfa/verificar",
+            },
+        )
+        challenge_match = re.search(
+            rb'name="csrf_token" value="([^"]+)"', challenge_page.data
+        )
+        assert challenge_match is not None
+        with app.app_context():
+            admin = Usuario.query.filter_by(username="ANA.SETUBAL").one()
+            admin.mfa_last_counter = None
+            db.session.commit()
+        factor_response = client.post(
+            "/auth/mfa/verificar",
+            base_url="https://localhost",
+            headers={
+                "X-Forwarded-Proto": "https",
+                "Referer": "https://localhost/auth/mfa/verificar",
+            },
+            data={
+                "code": generate_totp_code(app.test_admin_mfa_secret),
+                "csrf_token": challenge_match.group(1).decode(),
+            },
+        )
+        assert factor_response.status_code == 302
+        dashboard_page = client.get(
+            "/",
+            base_url="https://localhost",
+            headers={"X-Forwarded-Proto": "https"},
+        )
+        fresh_token_match = re.search(
+            rb'name="csrf_token" value="([^"]+)"', dashboard_page.data
+        )
+        assert fresh_token_match is not None
+        fresh_token = fresh_token_match.group(1).decode()
 
         with app.app_context():
             event_count = EntregaEvento.query.count()
@@ -460,7 +523,7 @@ def test_csrf_tokens_cookie_flags_and_security_headers(tmp_path):
             "/operacao/coleta/bipar",
             base_url="https://localhost",
             headers={
-                "X-CSRFToken": token,
+                "X-CSRFToken": fresh_token,
                 "X-Forwarded-Proto": "https",
                 "Referer": "https://localhost/operacao/coleta",
             },

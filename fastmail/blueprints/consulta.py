@@ -14,6 +14,7 @@ from fastmail.blueprints import role_required
 from fastmail.extensions import csrf, db, limiter
 from fastmail.models import AuditLog, Entrega, EntregaDigitalizacao, EntregaEvento, ListaItem, Produto
 from fastmail.services.audit import get_status_meta, log_audit, parse_int
+from fastmail.services.reports import scope_query
 
 consulta_bp = Blueprint("consulta", __name__, url_prefix="/consulta")
 
@@ -116,17 +117,19 @@ def _save_digitalizacao_bytes(
     return dig
 
 
-@consulta_bp.route("/entregas")
+@consulta_bp.route("/entregas", methods=["GET", "POST"])
 @login_required
 def entregas():
-    cod_entrega = (request.args.get("cod_entrega") or "").strip()
-    cod_barras = (request.args.get("cod_barras") or "").strip().upper()
-    nome = (request.args.get("nome") or "").strip()
-    chave = (request.args.get("chave") or "").strip().upper()
+    filters = request.form if request.method == "POST" else {}
+    cod_entrega = (filters.get("cod_entrega") or "").strip()
+    cod_barras = (filters.get("cod_barras") or "").strip().upper()
+    nome = (filters.get("nome") or "").strip()
+    chave = (filters.get("chave") or "").strip().upper()
+    if current_user.has_role("Atendimento SAC"):
+        nome = ""
+        chave = ""
 
-    query = Entrega.query
-    if not current_user.has_role("Administrador"):
-        query = query.filter(Entrega.distribuidor_id == current_user.distribuidor_id)
+    query = scope_query(Entrega.query, Entrega)
     if cod_barras:
         query = query.filter(Entrega.codigo_barras.ilike(f"%{cod_barras}%"))
     else:
@@ -137,7 +140,7 @@ def entregas():
         if chave:
             query = query.filter(Entrega.chave.ilike(f"%{chave}%"))
 
-    page = parse_int(request.args.get("page"), 1) or 1
+    page = parse_int(filters.get("page"), 1) or 1
     pagination = query.order_by(Entrega.id.desc()).paginate(page=page, per_page=25, error_out=False)
 
     # Se busca exata por código de barras retornar 1 resultado único, usuário pode ver ou clicar direto
@@ -151,25 +154,39 @@ def entregas():
             "nome": nome,
             "chave": chave,
         },
+        show_recipient_details=current_user.has_role(
+            "Administrador", "Operador Logístico", "Conferente / Baixa"
+        ),
     )
 
 
 @consulta_bp.route("/entregas/<int:eid>")
 @login_required
 def entrega_detalhe(eid: int):
-    ent = Entrega.query.get_or_404(eid)
+    ent = scope_query(Entrega.query, Entrega).filter_by(id=eid).first_or_404()
     auditoria = (
         AuditLog.query.filter_by(entidade="Entrega", entidade_id=str(ent.id))
         .order_by(AuditLog.created_at.desc())
         .all()
     )
-    return render_template("consulta/entrega_detalhe.html", entrega=ent, auditoria=auditoria)
+    return render_template(
+        "consulta/entrega_detalhe.html",
+        entrega=ent,
+        auditoria=auditoria,
+        show_delivery_address=current_user.has_role(
+            "Administrador", "Operador Logístico", "Conferente / Baixa"
+        ),
+    )
 
 
 @consulta_bp.route("/entregas/<int:eid>/imprimir-ar")
 @login_required
 def imprimir_ar(eid: int):
-    ent = Entrega.query.get_or_404(eid)
+    if not current_user.has_role(
+        "Administrador", "Operador Logístico", "Conferente / Baixa"
+    ):
+        abort(403)
+    ent = scope_query(Entrega.query, Entrega).filter_by(id=eid).first_or_404()
     return render_template("consulta/imprimir_ar.html", entrega=ent)
 
 

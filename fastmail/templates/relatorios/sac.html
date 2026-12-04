@@ -26,17 +26,19 @@
   {% if ocorrencias %}
   <div class="fm-table-wrap">
     <table class="fm-table">
-      <thead><tr><th>Protocolo</th><th>Cód. Barras</th><th>Cliente</th><th>Motivo</th><th>Prioridade</th><th>Status</th><th>Tratativa</th><th>Data</th></tr></thead>
+      <thead><tr><th>Protocolo</th>{% if show_sac_private_fields %}<th>Cód. Barras</th><th>Cliente</th>{% endif %}<th>Motivo</th><th>Prioridade</th><th>Status</th>{% if show_sac_private_fields %}<th>Tratativa</th>{% endif %}<th>Data</th></tr></thead>
       <tbody>
         {% for o in ocorrencias %}
         <tr>
           <td><strong>{{ o.protocolo }}</strong></td>
+          {% if show_sac_private_fields %}
           <td><a href="{{ url_for('consulta.entrega_detalhe', eid=o.entrega_id) }}">{{ o.entrega.codigo_barras if o.entrega else '-' }}</a></td>
           <td>{{ o.cliente.nome if o.cliente else '-' }}</td>
+          {% endif %}
           <td>{{ o.motivo }}</td>
           <td>{{ o.prioridade }}</td>
           <td><span class="badge {% if o.status=='RESOLVIDO' %}badge-success{% else %}badge-orange{% endif %}">{{ o.status }}</span></td>
-          <td>{{ o.tratativa or '-' }}</td>
+          {% if show_sac_private_fields %}<td>{{ o.tratativa or '-' }}</td>{% endif %}
           <td>{{ o.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
         </tr>
         {% endfor %}

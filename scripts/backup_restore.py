@@ -16,11 +16,12 @@ from pathlib import Path, PurePosixPath
 
 from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy import create_engine, make_url, text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import ArgumentError, SQLAlchemyError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from config import Config
+from fastmail.security.alerts import send_alert
 
 
 _MAGIC = b"FASTMAIL-BACKUP-V1\n"
@@ -54,7 +55,7 @@ def _fernet(key: str) -> Fernet:
 def _database_url(value: str):
     try:
         url = make_url(value)
-    except (TypeError, ValueError) as exc:
+    except (ArgumentError, TypeError, ValueError) as exc:
         raise BackupError("DATABASE_URL inválida.") from exc
     driver = url.drivername
     if driver in {"sqlite", "sqlite+pysqlite"}:
@@ -116,8 +117,7 @@ def _postgres_fingerprint(url) -> str:
     identity = {
         "database": url.database,
         "host": (url.host or "").lower(),
-        "port": url.port,
-        "username": url.username,
+        "port": url.port or 5432,
     }
     return hashlib.sha256(
         json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -133,7 +133,7 @@ def _run_postgres_tool(command: list[str], environment: dict[str, str]) -> bytes
             stderr=subprocess.PIPE,
             env=environment,
         )
-    except FileNotFoundError as exc:
+    except (OSError, subprocess.SubprocessError) as exc:
         raise BackupError("Utilitário PostgreSQL necessário não está instalado.") from exc
     if result.returncode:
         raise BackupError("Operação PostgreSQL falhou; detalhes foram omitidos.")
@@ -196,6 +196,8 @@ def create_backup(
         database_bytes = _run_postgres_tool(
             dump_command, _postgres_environment(url)
         )
+        if not database_bytes:
+            raise BackupError("O dump PostgreSQL está vazio.")
 
     archive = BytesIO()
     metadata = {
@@ -462,7 +464,7 @@ def _parser() -> argparse.ArgumentParser:
     backup.add_argument("--uploads-dir")
     backup.add_argument(
         "--database-url",
-        default=os.environ.get("DATABASE_URL", Config.SQLALCHEMY_DATABASE_URI),
+        default=os.environ.get("DATABASE_URL") or Config.SQLALCHEMY_DATABASE_URI,
     )
     restore = commands.add_parser("restore")
     restore.add_argument("--artifact", required=True)
@@ -475,6 +477,11 @@ def main(argv: list[str] | None = None) -> int:
     arguments = _parser().parse_args(argv)
     key = os.environ.get("BACKUP_ENCRYPTION_KEY", "")
     if not key:
+        send_alert(
+            os.environ.get("ALERT_WEBHOOK_URL"),
+            "backup_failure",
+            action=arguments.action,
+        )
         print("BACKUP_ENCRYPTION_KEY é obrigatória.", file=sys.stderr)
         return 2
     try:
@@ -494,8 +501,23 @@ def main(argv: list[str] | None = None) -> int:
                 key,
                 arguments.database_url,
             )
-    except BackupError as exc:
-        print(f"backup_restore: {exc}", file=sys.stderr)
+    except (
+        BackupError,
+        OSError,
+        SQLAlchemyError,
+        subprocess.SubprocessError,
+    ) as exc:
+        send_alert(
+            os.environ.get("ALERT_WEBHOOK_URL"),
+            "backup_failure",
+            action=arguments.action,
+        )
+        message = (
+            str(exc)
+            if isinstance(exc, BackupError)
+            else "Operação backup/restauração falhou."
+        )
+        print(f"backup_restore: {message}", file=sys.stderr)
         return 1
     print(json.dumps(result, sort_keys=True))
     return 0

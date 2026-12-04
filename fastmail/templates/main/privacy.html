@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Aviso de Privacidade{% endblock %}
+{% block content %}
+<article class="fm-card" style="max-width:900px;margin:24px auto;">
+  <h1>Aviso de Privacidade</h1>
+  <p>
+    O Fast Mail ERP apoia operações de cadastro, postagem, entrega, acompanhamento
+    e atendimento. A organização que utiliza o sistema define as finalidades e
+    os meios do tratamento; o acesso deve ficar limitado às pessoas autorizadas
+    e ao distribuidor/cliente relacionado à atividade.
+  </p>
+
+  <h2>Dados tratados e finalidades</h2>
+  <p>
+    Conforme o fluxo utilizado, podem ser tratados dados de remetentes e
+    destinatários (nome, endereço, CEP, cidade, telefone e identificadores),
+    códigos de entrega/rastreamento, movimentações e comprovantes digitalizados,
+    ocorrências e tratativas de SAC, além de dados de conta e auditoria
+    necessários para autenticação, segurança e responsabilização das ações.
+    Esses dados são usados para cadastrar e encaminhar entregas, comprovar
+    movimentações, resolver ocorrências, prestar contas e proteger o sistema.
+  </p>
+
+  <h2>Compartilhamento e segurança</h2>
+  <p>
+    Os dados devem ser acessados somente por usuários autorizados e podem ser
+    compartilhados com distribuidores, transportadoras e prestadores envolvidos
+    na operação, conforme a instrução da organização responsável e os contratos
+    aplicáveis. O sistema aplica controle de acesso por perfil e escopo; isso
+    não substitui controles de infraestrutura, contratos ou revisão de acesso.
+  </p>
+
+  <h2>Retenção</h2>
+  <p>
+    Registros operacionais, auditoria, comprovantes e backups são mantidos pelo
+    período necessário às finalidades de entrega, atendimento e prestação de
+    contas, observadas as obrigações legais e contratuais. A organização
+    responsável deve definir e aplicar prazos específicos de retenção e descarte;
+    o sistema não configura automaticamente um prazo único para todos esses dados.
+  </p>
+
+  <h2>Direitos e contato</h2>
+  <p>
+    O titular pode solicitar informações sobre o tratamento, acesso e correção
+    dos dados, bem como exercer os demais direitos previstos na legislação
+    aplicável. As solicitações podem exigir confirmação de identidade e serão
+    avaliadas considerando obrigações legais e operacionais.
+  </p>
+  {% if privacy_contact_email %}
+  <p>Canal de privacidade: <a href="mailto:{{ privacy_contact_email }}">{{ privacy_contact_email }}</a></p>
+  {% else %}
+  <p>
+    Canal de privacidade não configurado. A organização responsável deve
+    definir <code>PRIVACY_CONTACT_EMAIL</code> antes de disponibilizar o sistema
+    aos titulares.
+  </p>
+  {% endif %}
+</article>
+{% endblock %}

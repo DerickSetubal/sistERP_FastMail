@@ -28,6 +28,7 @@ from fastmail.services.reports import (
     query_ars_avulsos,
     query_ars_ou_etiquetas,
     rows_to_csv_bytes,
+    minimize_report_for_user,
     scope_query,
 )
 
@@ -35,21 +36,74 @@ relatorios_bp = Blueprint("relatorios", __name__, url_prefix="/relatorios")
 
 
 def _common_filters():
-    distribuidores = Distribuidor.query.filter_by(ativo=True)
-    if not current_user.has_role("Administrador"):
-        distribuidores = distribuidores.filter(
-            Distribuidor.id == current_user.distribuidor_id
+    if current_user.has_role("Administrador"):
+        clientes = Cliente.query.filter_by(ativo=True)
+        produtos = Produto.query.filter_by(ativo=True)
+        edicoes = Edicao.query.filter_by(ativa=True)
+        distribuidores = Distribuidor.query.filter_by(ativo=True)
+        transportadoras = Transportadora.query.filter_by(ativo=True)
+    else:
+        scoped_entregas = scope_query(Entrega.query, Entrega)
+        cliente_ids = (
+            scoped_entregas.with_entities(Entrega.cliente_id)
+            .filter(Entrega.cliente_id.is_not(None))
+            .distinct()
+            .statement
         )
+        produto_ids = (
+            scoped_entregas.with_entities(Entrega.produto_id)
+            .filter(Entrega.produto_id.is_not(None))
+            .distinct()
+            .statement
+        )
+        if current_user.cliente_id:
+            clientes = Cliente.query.filter(Cliente.id == current_user.cliente_id)
+            produtos = Produto.query.filter(Produto.cliente_id == current_user.cliente_id)
+        else:
+            clientes = Cliente.query.filter(Cliente.id.in_(cliente_ids))
+            produtos = Produto.query.filter(Produto.id.in_(produto_ids))
+        edicoes = Edicao.query.filter(
+            Edicao.ativa.is_(True),
+            Edicao.produto_id.in_(
+                produtos.filter(Produto.ativo.is_(True))
+                .with_entities(Produto.id)
+                .statement
+            ),
+        )
+        distribuidor_ids = (
+            scoped_entregas.with_entities(Entrega.distribuidor_id)
+            .filter(Entrega.distribuidor_id.is_not(None))
+            .distinct()
+            .statement
+        )
+        transportadora_ids = (
+            scoped_entregas.with_entities(Entrega.transportadora_id)
+            .filter(Entrega.transportadora_id.is_not(None))
+            .distinct()
+            .statement
+        )
+        if current_user.distribuidor_id is not None:
+            distribuidores = Distribuidor.query.filter(
+                Distribuidor.id == current_user.distribuidor_id
+            )
+        else:
+            distribuidores = Distribuidor.query.filter(
+                Distribuidor.id.in_(distribuidor_ids)
+            )
+        transportadoras = Transportadora.query.filter(
+            Transportadora.id.in_(transportadora_ids)
+        )
+
     return {
-        "clientes": Cliente.query.filter_by(ativo=True).order_by(Cliente.nome.asc()).all(),
-        "produtos": Produto.query.filter_by(ativo=True).order_by(Produto.nome.asc()).all(),
-        "edicoes": Edicao.query.filter_by(ativa=True).order_by(Edicao.data_movimento.desc()).all(),
+        "clientes": clientes.filter_by(ativo=True).order_by(Cliente.nome.asc()).all(),
+        "produtos": produtos.filter_by(ativo=True).order_by(Produto.nome.asc()).all(),
+        "edicoes": edicoes.order_by(Edicao.data_movimento.desc()).all(),
         "distribuidores": distribuidores.order_by(Distribuidor.nome.asc()).all(),
         "entregadores": scope_query(
             Entregador.query.filter_by(ativo=True),
             Entregador,
         ).order_by(Entregador.nome.asc()).all(),
-        "transportadoras": Transportadora.query.filter_by(ativo=True).order_by(Transportadora.nome.asc()).all(),
+        "transportadoras": transportadoras.filter_by(ativo=True).order_by(Transportadora.nome.asc()).all(),
         "lotes": scope_query(
             Lote.query.order_by(Lote.created_at.desc()),
             Lote,
@@ -99,25 +153,35 @@ def relatorio_listas():
 
     listas = query.order_by(Lista.created_at.desc()).all()
 
-    if request.args.get("export") == "csv":
-        cols = ["Código", "Tipo", "Distribuidor", "Entregador/Transp.", "Situação", "Qtd. Itens", "Criada em"]
+    cols = ["Código", "Tipo", "Distribuidor", "Entregador/Transp.", "Situação", "Qtd. Itens", "Criada em"]
+    rows = [
+        {
+            "Código": l.codigo,
+            "Tipo": l.tipo,
+            "Distribuidor": l.distribuidor.nome if l.distribuidor else "-",
+            "Entregador/Transp.": l.entregador.nome if l.entregador else (l.transportadora.nome if l.transportadora else "-"),
+            "Situação": l.situacao,
+            "Qtd. Itens": len(l.itens),
+            "Criada em": l.created_at.strftime("%d/%m/%Y %H:%M"),
+        }
+        for l in listas
+    ]
+    if not current_user.has_role("Administrador"):
+        cols.remove("Entregador/Transp.")
         rows = [
-            {
-                "Código": l.codigo,
-                "Tipo": l.tipo,
-                "Distribuidor": l.distribuidor.nome if l.distribuidor else "-",
-                "Entregador/Transp.": l.entregador.nome if l.entregador else (l.transportadora.nome if l.transportadora else "-"),
-                "Situação": l.situacao,
-                "Qtd. Itens": len(l.itens),
-                "Criada em": l.created_at.strftime("%d/%m/%Y %H:%M"),
-            }
-            for l in listas
+            {key: value for key, value in row.items() if key != "Entregador/Transp."}
+            for row in rows
         ]
-        return Response(rows_to_csv_bytes(cols, rows), mimetype="text/csv", headers={"Content-Disposition": "attachment; filename=relatorio_listas.csv"})
-
+    if request.args.get("export") == "csv":
+        return Response(
+            rows_to_csv_bytes(cols, rows),
+            mimetype="text/csv",
+            headers={"Content-Disposition": "attachment; filename=relatorio_listas.csv"},
+        )
     return render_template(
         "relatorios/listas.html",
         listas=listas,
+        show_driver_names=current_user.has_role("Administrador"),
         **_common_filters(),
         params=request.args,
     )
@@ -141,7 +205,7 @@ PERFORMANCE_TYPES = {
 def performance(tipo: str):
     if tipo not in PERFORMANCE_TYPES:
         tipo = "situacao"
-    data = build_performance_report(tipo, request.args)
+    data = minimize_report_for_user(build_performance_report(tipo, request.args))
     if request.args.get("export") == "csv":
         return Response(
             rows_to_csv_bytes(data["columns"], data["rows"]),
@@ -166,7 +230,7 @@ def performance(tipo: str):
 def entregadores(tipo: str):
     if tipo not in ("pendencias", "pendencias_cliente_produto"):
         tipo = "pendencias"
-    data = build_entregadores_report(tipo, request.args)
+    data = minimize_report_for_user(build_entregadores_report(tipo, request.args))
     if request.args.get("export") == "csv":
         return Response(
             rows_to_csv_bytes(data["columns"], data["rows"]),
@@ -202,7 +266,7 @@ MOVIMENTOS_TYPES = {
 def movimentos(tipo: str):
     if tipo not in MOVIMENTOS_TYPES:
         tipo = "por_data"
-    data = build_movimentos_report(tipo, request.args)
+    data = minimize_report_for_user(build_movimentos_report(tipo, request.args))
     if request.args.get("export") == "csv":
         return Response(
             rows_to_csv_bytes(data["columns"], data["rows"]),
@@ -231,13 +295,12 @@ def relatorio_sac():
     dt_ini = parse_date(request.args.get("dt_inicial"))
     dt_fim = parse_date(request.args.get("dt_final"))
 
-    query = SacOcorrencia.query
-    if not current_user.has_role("Administrador"):
-        query = query.filter(
-            SacOcorrencia.entrega.has(
-                Entrega.distribuidor_id == current_user.distribuidor_id
-            )
-        )
+    scoped_delivery_ids = (
+        scope_query(Entrega.query, Entrega).with_entities(Entrega.id).statement
+    )
+    query = SacOcorrencia.query.filter(
+        SacOcorrencia.entrega_id.in_(scoped_delivery_ids)
+    )
     if status_f:
         query = query.filter(SacOcorrencia.status == status_f)
     if cliente_id:
@@ -250,7 +313,8 @@ def relatorio_sac():
 
     ocorrencias = query.order_by(SacOcorrencia.created_at.desc()).all()
 
-    if request.args.get("export") == "csv":
+    show_sac_private_fields = current_user.has_role("Administrador")
+    if show_sac_private_fields:
         cols = ["Protocolo", "Cód. Barras", "Cliente", "Motivo", "Prioridade", "Status", "Abertura", "Responsável"]
         rows = [
             {
@@ -265,11 +329,26 @@ def relatorio_sac():
             }
             for o in ocorrencias
         ]
+    else:
+        cols = ["Protocolo", "Motivo", "Prioridade", "Status", "Abertura"]
+        rows = [
+            {
+                "Protocolo": o.protocolo,
+                "Motivo": o.motivo,
+                "Prioridade": o.prioridade,
+                "Status": o.status,
+                "Abertura": o.created_at.strftime("%d/%m/%Y %H:%M"),
+            }
+            for o in ocorrencias
+        ]
+
+    if request.args.get("export") == "csv":
         return Response(rows_to_csv_bytes(cols, rows), mimetype="text/csv", headers={"Content-Disposition": "attachment; filename=relatorio_sac.csv"})
 
     return render_template(
         "relatorios/sac.html",
         ocorrencias=ocorrencias,
+        show_sac_private_fields=show_sac_private_fields,
         params=request.args,
         **_common_filters(),
     )
@@ -290,13 +369,17 @@ def outros(tipo: str):
         cols = ["Código do Lote", "Cliente", "Distribuidor", "Situação", "Qtd. Entregas", "Entregues", "Criado por", "Criado em"]
         rows = []
         for lt in lotes:
-            ent = sum(1 for e in lt.entregas if e.status_codigo == "ENTREGUE")
+            scoped_entregas = scope_query(
+                Entrega.query.filter_by(lote_id=lt.id),
+                Entrega,
+            ).all()
+            ent = sum(1 for e in scoped_entregas if e.status_codigo == "ENTREGUE")
             rows.append({
                 "Código do Lote": lt.codigo,
                 "Cliente": lt.cliente.nome if lt.cliente else "-",
                 "Distribuidor": lt.distribuidor.nome if lt.distribuidor else "-",
                 "Situação": lt.situacao,
-                "Qtd. Entregas": len(lt.entregas),
+                "Qtd. Entregas": len(scoped_entregas),
                 "Entregues": ent,
                 "Criado por": lt.criado_por,
                 "Criado em": lt.created_at.strftime("%d/%m/%Y %H:%M"),
@@ -327,13 +410,21 @@ def outros(tipo: str):
             })
 
     if request.args.get("export") == "csv":
+        data = minimize_report_for_user({"columns": cols, "rows": rows})
         return Response(
-            rows_to_csv_bytes(cols, rows),
+            rows_to_csv_bytes(data["columns"], data["rows"]),
             mimetype="text/csv",
             headers={"Content-Disposition": f"attachment; filename=outros_{tipo}.csv"},
         )
 
-    return render_template("relatorios/outros.html", tipo=tipo, title=title, columns=cols, rows=rows)
+    data = minimize_report_for_user({"columns": cols, "rows": rows})
+    return render_template(
+        "relatorios/outros.html",
+        tipo=tipo,
+        title=title,
+        columns=data["columns"],
+        rows=data["rows"],
+    )
 
 
 # =====================================================================

@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-from config import TestConfig, _environment_bool
+from config import TestConfig, _environment_bool, _normalize_database_url
 from fastmail import create_app
 from fastmail.extensions import db
 from fastmail.models import (
@@ -20,19 +20,45 @@ from fastmail.models import (
     EntregaEvento,
     Entregador,
     Lista,
+    ListaItem,
     Lote,
     Perfil,
     Produto,
+    SacOcorrencia,
     Usuario,
+    now_local,
 )
 from fastmail.seed import seed_database
 from fastmail.services.barcode import parse_bulk_codes, render_barcode_svg
 from fastmail.services.coverage import clean_cep, lookup_cep_coverage
+from fastmail.services.mfa import (
+    decrypt_totp_secret,
+    encrypt_totp_secret,
+    generate_totp_code,
+    generate_totp_secret,
+)
+
+
+def initialize_database(app):
+    result = app.test_cli_runner().invoke(args=["init-db"])
+    app.logger.disabled = False
+    if result.exception:
+        raise result.exception
+    if result.exit_code != 0:
+        raise AssertionError(result.output)
 
 
 class FastMailAppTestCase(unittest.TestCase):
     def setUp(self):
         self.app = create_app(TestConfig)
+        initialize_database(self.app)
+        with self.app.app_context():
+            admin = Usuario.query.filter_by(username="ANA.SETUBAL").one()
+            self.admin_mfa_secret = generate_totp_secret()
+            admin.mfa_secret_encrypted = encrypt_totp_secret(self.admin_mfa_secret)
+            admin.mfa_enabled = True
+            admin.mfa_enrolled_at = now_local()
+            db.session.commit()
         self.client = self.app.test_client()
 
     def tearDown(self):
@@ -41,11 +67,118 @@ class FastMailAppTestCase(unittest.TestCase):
             db.drop_all()
 
     def login(self, username: str = "ANA.SETUBAL", password: str = "fastmail123"):
-        return self.client.post(
+        return self.login_with_client(self.client, username, password)
+
+    def login_with_client(
+        self,
+        client,
+        username: str = "ANA.SETUBAL",
+        password: str = "fastmail123",
+        *,
+        next_url: str | None = None,
+        follow_redirects: bool = True,
+    ):
+        response = client.post(
             "/auth/login",
             data={"username": username, "password": password},
-            follow_redirects=True,
+            query_string={"next": next_url} if next_url else None,
+            follow_redirects=False,
         )
+        if (
+            response.status_code == 302
+            and "/auth/mfa/verificar" in response.headers.get("Location", "")
+        ):
+            if username == "ANA.SETUBAL":
+                with self.app.app_context():
+                    admin = Usuario.query.filter_by(username="ANA.SETUBAL").one()
+                    admin.mfa_last_counter = None
+                    db.session.commit()
+            response = client.post(
+                "/auth/mfa/verificar",
+                data={"code": generate_totp_code(self.admin_mfa_secret)},
+                follow_redirects=follow_redirects,
+            )
+        elif follow_redirects and response.status_code == 302:
+            response = client.get(
+                response.headers["Location"], follow_redirects=True
+            )
+        return response
+
+    def test_p2_database_urls_and_explicit_initial_migration(self):
+        from sqlalchemy import create_engine
+
+        self.assertEqual(
+            _normalize_database_url("postgres://user:pass@db.example/fastmail"),
+            "postgresql+psycopg://user:pass@db.example/fastmail",
+        )
+        self.assertEqual(
+            _normalize_database_url("postgresql://user:pass@db.example/fastmail"),
+            "postgresql+psycopg://user:pass@db.example/fastmail",
+        )
+        postgres_engine = create_engine(
+            _normalize_database_url(
+                "postgresql://user:pass@db.example/fastmail"
+            )
+        )
+        try:
+            self.assertEqual(postgres_engine.dialect.name, "postgresql")
+        finally:
+            postgres_engine.dispose()
+
+        class FreshDatabaseConfig(TestConfig):
+            SEED_DEMO_DATA = False
+
+        app = create_app(FreshDatabaseConfig)
+        try:
+            with app.app_context():
+                from sqlalchemy import inspect, text
+
+                self.assertEqual(inspect(db.engine).get_table_names(), [])
+            initialize_database(app)
+            with app.app_context():
+                tables = set(inspect(db.engine).get_table_names())
+                self.assertIn("alembic_version", tables)
+                self.assertIn("entregas", tables)
+                self.assertIn("lote_recebido", {
+                    column["name"] for column in inspect(db.engine).get_columns("entregas")
+                })
+                self.assertEqual(
+                    db.session.execute(text("SELECT count(*) FROM usuarios")).scalar_one(),
+                    1,
+                )
+        finally:
+            with app.app_context():
+                db.session.remove()
+                db.drop_all()
+
+    def test_p2_healthcheck_is_generic_and_never_logs_database_errors(self):
+        import logging
+
+        healthy = self.client.get("/healthz")
+        self.assertEqual(healthy.status_code, 200)
+        self.assertEqual(healthy.get_json(), {"status": "ok"})
+        self.assertNotIn(self.app.config["SECRET_KEY"].encode(), healthy.data)
+        self.assertNotIn(
+            self.app.config["DIGITALIZACAO_API_KEY"].encode(), healthy.data
+        )
+
+        from sqlalchemy.exc import OperationalError
+
+        with self.app.app_context():
+            with patch.object(
+                db.engine,
+                "connect",
+                side_effect=OperationalError(
+                    "SELECT 1", {}, Exception("personal@example.test secret-value")
+                ),
+            ):
+                with self.assertLogs(self.app.logger, level=logging.WARNING) as captured:
+                    failed, status = self.app.view_functions["healthz"]()
+        self.assertEqual(status, 503)
+        self.assertEqual(failed.get_json(), {"status": "unavailable"})
+        logged = "\n".join(captured.output)
+        self.assertNotIn("personal@example.test", logged)
+        self.assertNotIn("secret-value", logged)
 
     def test_p0_external_login_redirects_are_rejected(self):
         for target in (
@@ -56,10 +189,10 @@ class FastMailAppTestCase(unittest.TestCase):
             "http://[",
         ):
             client = self.app.test_client()
-            response = client.post(
-                "/auth/login",
-                query_string={"next": target},
-                data={"username": "ANA.SETUBAL", "password": "fastmail123"},
+            response = self.login_with_client(
+                client,
+                next_url=target,
+                follow_redirects=False,
             )
             self.assertEqual(response.status_code, 302)
             self.assertEqual(response.headers["Location"], "/")
@@ -222,10 +355,10 @@ class FastMailAppTestCase(unittest.TestCase):
     def test_p0_local_login_redirects_are_allowed(self):
         for target in ("/operacao", "/consulta?x=1"):
             client = self.app.test_client()
-            response = client.post(
-                "/auth/login",
-                query_string={"next": target},
-                data={"username": "ANA.SETUBAL", "password": "fastmail123"},
+            response = self.login_with_client(
+                client,
+                next_url=target,
+                follow_redirects=False,
             )
             self.assertEqual(response.status_code, 302)
             self.assertEqual(response.headers["Location"], target)
@@ -296,6 +429,219 @@ class FastMailAppTestCase(unittest.TestCase):
             self.assertFalse(delivery.arquivada_historico)
             self.assertEqual(delivery.status_codigo, "CADASTRADA")
 
+    def test_p2_client_scope_and_minimized_queries_and_exports(self):
+        with self.app.app_context():
+            distributor = Distribuidor.query.filter_by(codigo="1").one()
+            client = Cliente(codigo="P2-SCOPE-CLIENT", nome="P2-PRIVATE-CLIENT")
+            foreign_client = Cliente(
+                codigo="P2-FOREIGN-CLIENT", nome="P2-FOREIGN-CLIENT-NAME"
+            )
+            db.session.add_all([client, foreign_client])
+            db.session.flush()
+            sac_profile = Perfil.query.filter_by(nome="Atendimento SAC").one()
+            operator_profile = Perfil.query.filter_by(nome="Operador Logístico").one()
+            sac_user = Usuario(
+                codigo="P2-SCOPE-SAC",
+                username="P2.SCOPE.SAC",
+                nome_completo="P2 Scope SAC",
+                perfil_id=sac_profile.id,
+                distribuidor_id=distributor.id,
+                cliente_id=client.id,
+            )
+            sac_user.set_password("p2-scope-password")
+            operator_user = Usuario(
+                codigo="P2-SCOPE-OP",
+                username="P2.SCOPE.OP",
+                nome_completo="P2 Scope Operator",
+                perfil_id=operator_profile.id,
+                distribuidor_id=distributor.id,
+                cliente_id=client.id,
+            )
+            operator_user.set_password("p2-scope-password")
+            in_scope = Entrega(
+                codigo_entrega="P2-SCOPE-IN",
+                codigo_barras="P2-SCOPE-IN-BARCODE",
+                cliente_id=client.id,
+                distribuidor_id=distributor.id,
+                destinatario_nome="P2-PRIVATE-RECIPIENT",
+                endereco="P2-PRIVATE-STREET",
+                cep="98765-432",
+                telefone="(11) 95555-1234",
+                recebedor_nome="P2-PRIVATE-RECEIVER",
+                recebedor_doc="P2-PRIVATE-DOCUMENT",
+                status_codigo="PENDENTE",
+                status_label="Pendente",
+                finalizado=False,
+            )
+            out_of_scope = Entrega(
+                codigo_entrega="P2-SCOPE-OUT",
+                codigo_barras="P2-SCOPE-OUT-BARCODE",
+                cliente_id=foreign_client.id,
+                distribuidor_id=distributor.id,
+                destinatario_nome="P2-FOREIGN-RECIPIENT",
+                status_codigo="PENDENTE",
+                status_label="Pendente",
+                finalizado=False,
+            )
+            mixed_list = Lista(
+                codigo="P2-MIXED-SCOPE-LIST",
+                tipo="ENTREGA",
+                distribuidor_id=distributor.id,
+                situacao="ABERTA",
+            )
+            db.session.add_all([sac_user, operator_user, in_scope, out_of_scope])
+            db.session.flush()
+            db.session.add(mixed_list)
+            db.session.flush()
+            db.session.add_all(
+                [
+                    ListaItem(lista_id=mixed_list.id, entrega_id=in_scope.id),
+                    ListaItem(lista_id=mixed_list.id, entrega_id=out_of_scope.id),
+                ]
+            )
+            db.session.add_all(
+                [
+                    EntregaEvento(
+                        entrega_id=in_scope.id,
+                        status_codigo="PENDENTE",
+                        status_label="Pendente",
+                        descricao="P2-PRIVATE-EVENT-NAME",
+                        usuario_nome="P2-PRIVATE-EMPLOYEE",
+                    ),
+                    SacOcorrencia(
+                        protocolo="P2-SAC-IN",
+                        entrega_id=in_scope.id,
+                        cliente_id=client.id,
+                        motivo="Atraso na Entrega",
+                        descricao="P2-PRIVATE-SAC-DESCRIPTION",
+                        prioridade="MEDIA",
+                        status="ABERTO",
+                    ),
+                    SacOcorrencia(
+                        protocolo="P2-SAC-OUT",
+                        entrega_id=out_of_scope.id,
+                        cliente_id=foreign_client.id,
+                        motivo="Atraso na Entrega",
+                        descricao="P2-FOREIGN-SAC-DESCRIPTION",
+                        prioridade="MEDIA",
+                        status="ABERTO",
+                    ),
+                ]
+            )
+            db.session.commit()
+            in_scope_id = in_scope.id
+            mixed_list_id = mixed_list.id
+
+        self.login("P2.SCOPE.SAC", "p2-scope-password")
+        query_response = self.client.post("/consulta/entregas", data={})
+        self.assertEqual(query_response.status_code, 200)
+        self.assertIn(b"P2-SCOPE-IN-BARCODE", query_response.data)
+        self.assertNotIn(b"P2-SCOPE-OUT-BARCODE", query_response.data)
+        self.assertNotIn(b"P2-PRIVATE-RECIPIENT", query_response.data)
+        detail_response = self.client.get(f"/consulta/entregas/{in_scope_id}")
+        self.assertEqual(detail_response.status_code, 200)
+        for marker in (
+            b"P2-PRIVATE-RECIPIENT",
+            b"P2-PRIVATE-STREET",
+            b"98765-432",
+            b"95555-1234",
+            b"P2-PRIVATE-RECEIVER",
+            b"P2-PRIVATE-DOCUMENT",
+            b"P2-PRIVATE-EVENT-NAME",
+            b"P2-PRIVATE-EMPLOYEE",
+        ):
+            self.assertNotIn(marker, detail_response.data)
+        sac_csv = self.client.get("/relatorios/sac?export=csv")
+        self.assertEqual(sac_csv.status_code, 200)
+        self.assertIn(b"P2-SAC-IN", sac_csv.data)
+        self.assertNotIn(b"P2-SAC-OUT", sac_csv.data)
+        self.assertNotIn(b"P2-PRIVATE-SAC-DESCRIPTION", sac_csv.data)
+        self.assertNotIn(b"P2-SCOPE-IN-BARCODE", sac_csv.data)
+
+        self.client.post("/auth/logout")
+        self.login("P2.SCOPE.OP", "p2-scope-password")
+        report_csv = self.client.get(
+            "/relatorios/entregadores/pendencias?export=csv"
+        )
+        self.assertEqual(report_csv.status_code, 200)
+        self.assertIn(b"P2-SCOPE-IN-BARCODE", report_csv.data)
+        self.assertNotIn(b"P2-SCOPE-OUT-BARCODE", report_csv.data)
+        for marker in (
+            b"P2-PRIVATE-RECIPIENT",
+            b"P2-PRIVATE-CLIENT",
+            b"P2-PRIVATE-RECEIVER",
+            b"P2-PRIVATE-DOCUMENT",
+        ):
+            self.assertNotIn(marker, report_csv.data)
+        self.assertEqual(
+            self.client.get(f"/operacao/listas/{mixed_list_id}").status_code,
+            403,
+        )
+        self.assertNotIn(
+            b"P2-MIXED-SCOPE-LIST", self.client.get("/relatorios/listas").data
+        )
+
+    def test_p2_privacy_notice_is_public_and_linked_from_login(self):
+        self.app.config["PRIVACY_CONTACT_EMAIL"] = "privacy@example.test"
+        response = self.client.get("/privacidade")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"privacy@example.test", response.data)
+        self.assertIn(b"Dados tratados e finalidades", response.data)
+
+        login_page = self.client.get("/auth/login")
+        self.assertEqual(login_page.status_code, 200)
+        self.assertIn(b'href="/privacidade"', login_page.data)
+        self.assertIn(b"Aviso de Privacidade", login_page.data)
+        self.login()
+        authenticated_page = self.client.get("/")
+        self.assertIn(b'href="/privacidade"', authenticated_page.data)
+
+    def test_p2_error_responses_and_application_logs_do_not_expose_sensitive_data(self):
+        import logging
+
+        from fastmail.security.logging import SensitiveDataFilter
+
+        self.app.config["PROPAGATE_EXCEPTIONS"] = False
+        self.app.add_url_rule(
+            "/p2-test-error",
+            "p2_test_error",
+            lambda: (_ for _ in ()).throw(
+                RuntimeError(
+                    "alice@example.test 123.456.789-09 98765-432 "
+                    "(11) 95555-1234 AB1234567BR api_key=secret-token"
+                )
+            ),
+        )
+        with self.assertLogs(self.app.logger, level="ERROR") as captured:
+            response = self.client.get("/p2-test-error?cep=98765-432")
+        self.assertEqual(response.status_code, 500)
+        self.assertNotIn(b"Traceback", response.data)
+        self.assertNotIn(b"alice@example.test", response.data)
+        self.assertNotIn(b"secret-token", response.data)
+        logged = "\n".join(captured.output)
+        for sensitive_value in (
+            "alice@example.test",
+            "123.456.789-09",
+            "98765-432",
+            "95555-1234",
+            "AB1234567BR",
+            "secret-token",
+        ):
+            self.assertNotIn(sensitive_value, logged)
+
+        record = logging.LogRecord(
+            "test",
+            logging.ERROR,
+            __file__,
+            1,
+            "recipient=%s Authorization: Bearer %s",
+            ("alice@example.test", "secret-token"),
+            None,
+        )
+        SensitiveDataFilter().filter(record)
+        self.assertNotIn("alice@example.test", record.getMessage())
+        self.assertNotIn("secret-token", record.getMessage())
+
     def test_p0_non_admin_roles_are_denied_sensitive_routes_and_backup_is_audited(self):
         self.login("SAC.FASTMAIL", "fastmail123")
         for path in ("/cadastro/clientes", "/operacao/coleta"):
@@ -322,9 +668,16 @@ class FastMailAppTestCase(unittest.TestCase):
         with self.app.app_context():
             denials = AuditLog.query.filter_by(acao="BACKUP_EXPORTAR_NEGADO").all()
             self.assertEqual(len(denials), 2)
+            denied_users = {
+                user.username: user.id
+                for user in Usuario.query.filter(
+                    Usuario.username.in_(("SAC.FASTMAIL", "OPERADOR.FSA"))
+                )
+            }
             for denial in denials:
                 self.assertIn('"resultado": "negado"', denial.detalhes_json)
-                self.assertIn(denial.usuario_nome, {"SAC.FASTMAIL", "OPERADOR.FSA"})
+                self.assertIn(denial.usuario_id, denied_users.values())
+                self.assertEqual(denial.usuario_nome, f"ID:{denial.usuario_id}")
                 self.assertIsNotNone(denial.created_at)
 
         self.client.post("/auth/logout")
@@ -335,7 +688,9 @@ class FastMailAppTestCase(unittest.TestCase):
             success = AuditLog.query.filter_by(acao="BACKUP_EXPORTAR").first()
             self.assertIsNotNone(success)
             self.assertIn('"resultado": "sucesso"', success.detalhes_json)
-            self.assertEqual(success.usuario_nome, "ANA.SETUBAL")
+            admin = Usuario.query.filter_by(username="ANA.SETUBAL").one()
+            self.assertEqual(success.usuario_id, admin.id)
+            self.assertEqual(success.usuario_nome, f"ID:{admin.id}")
             self.assertIsNotNone(success.created_at)
             self.assertNotIn("destinatario", success.detalhes_json.lower())
             self.assertNotIn("SCOPE-FOREIGN-BARCODE", success.detalhes_json)
@@ -422,16 +777,40 @@ class FastMailAppTestCase(unittest.TestCase):
             },
         )
         self.assertEqual(login_response.status_code, 302)
+        challenge_page = self.client.get(login_response.headers["Location"])
+        challenge_token_match = re.search(
+            rb'name="csrf_token" value="([^"]+)"', challenge_page.data
+        )
+        self.assertIsNotNone(challenge_token_match)
+        challenge_token = challenge_token_match.group(1).decode()
+        with self.app.app_context():
+            admin = Usuario.query.filter_by(username="ANA.SETUBAL").one()
+            admin.mfa_last_counter = None
+            db.session.commit()
+        factor_response = self.client.post(
+            "/auth/mfa/verificar",
+            data={
+                "code": generate_totp_code(self.admin_mfa_secret),
+                "csrf_token": challenge_token,
+            },
+        )
+        self.assertEqual(factor_response.status_code, 302)
+        dashboard_page = self.client.get("/")
+        fresh_token_match = re.search(
+            rb'name="csrf_token" value="([^"]+)"', dashboard_page.data
+        )
+        self.assertIsNotNone(fresh_token_match)
+        fresh_token = fresh_token_match.group(1).decode()
 
         ajax_response = self.client.post(
             "/operacao/coleta/bipar",
-            headers={"X-CSRFToken": token},
+            headers={"X-CSRFToken": fresh_token},
             json={"codigo": "CSRF-UNKNOWN-CODE"},
         )
         self.assertEqual(ajax_response.status_code, 404)
         backup_response = self.client.post(
             "/backup-exportar",
-            headers={"X-CSRFToken": token},
+            headers={"X-CSRFToken": fresh_token},
         )
         self.assertEqual(backup_response.status_code, 200)
 
@@ -488,12 +867,23 @@ class FastMailAppTestCase(unittest.TestCase):
         self.assertEqual(self.client.get("/console").status_code, 404)
 
     def test_p0_empty_database_requires_initial_admin_password(self):
+        def assert_initialization_fails(config_class, message):
+            app = create_app(config_class)
+            try:
+                with self.assertRaisesRegex(RuntimeError, message):
+                    initialize_database(app)
+            finally:
+                with app.app_context():
+                    db.session.remove()
+                    db.drop_all()
+
         class MissingInitialPasswordConfig(TestConfig):
             INITIAL_ADMIN_PASSWORD = None
             SEED_DEMO_DATA = False
 
-        with self.assertRaisesRegex(RuntimeError, "INITIAL_ADMIN_PASSWORD"):
-            create_app(MissingInitialPasswordConfig)
+        assert_initialization_fails(
+            MissingInitialPasswordConfig, "INITIAL_ADMIN_PASSWORD"
+        )
 
         class WeakInitialPasswordConfig(TestConfig):
             TESTING = False
@@ -503,14 +893,14 @@ class FastMailAppTestCase(unittest.TestCase):
             INITIAL_ADMIN_PASSWORD = "fastmail123"
             SEED_DEMO_DATA = False
 
-        with self.assertRaisesRegex(RuntimeError, "INITIAL_ADMIN_PASSWORD"):
-            create_app(WeakInitialPasswordConfig)
+        assert_initialization_fails(
+            WeakInitialPasswordConfig, "INITIAL_ADMIN_PASSWORD"
+        )
 
         class MissingDemoPasswordConfig(TestConfig):
             DEMO_USER_PASSWORD = None
 
-        with self.assertRaisesRegex(RuntimeError, "DEMO_USER_PASSWORD"):
-            create_app(MissingDemoPasswordConfig)
+        assert_initialization_fails(MissingDemoPasswordConfig, "DEMO_USER_PASSWORD")
 
         class WeakDemoPasswordConfig(TestConfig):
             TESTING = False
@@ -520,8 +910,7 @@ class FastMailAppTestCase(unittest.TestCase):
             INITIAL_ADMIN_PASSWORD = "StrongInitialAdmin!2026"
             DEMO_USER_PASSWORD = "fastmail123"
 
-        with self.assertRaisesRegex(RuntimeError, "DEMO_USER_PASSWORD"):
-            create_app(WeakDemoPasswordConfig)
+        assert_initialization_fails(WeakDemoPasswordConfig, "DEMO_USER_PASSWORD")
 
     def test_p0_default_seed_credential_does_not_authenticate(self):
         class StrongBootstrapConfig(TestConfig):
@@ -529,6 +918,7 @@ class FastMailAppTestCase(unittest.TestCase):
             SEED_DEMO_DATA = False
 
         app = create_app(StrongBootstrapConfig)
+        initialize_database(app)
         client = app.test_client()
         try:
             response = client.post(
@@ -577,9 +967,8 @@ class FastMailAppTestCase(unittest.TestCase):
         for expired_key in ("_session_last_seen", "_session_created_at"):
             with self.subTest(expired_key=expired_key):
                 client = self.app.test_client()
-                login_response = client.post(
-                    "/auth/login",
-                    data={"username": "ANA.SETUBAL", "password": "fastmail123"},
+                login_response = self.login_with_client(
+                    client, follow_redirects=False
                 )
                 self.assertEqual(login_response.status_code, 302)
                 with client.session_transaction() as browser_session:
@@ -599,9 +988,8 @@ class FastMailAppTestCase(unittest.TestCase):
 
     def test_logout_clears_authenticated_session(self):
         client = self.app.test_client()
-        login_response = client.post(
-            "/auth/login",
-            data={"username": "ANA.SETUBAL", "password": "fastmail123"},
+        login_response = self.login_with_client(
+            client, follow_redirects=False
         )
         self.assertEqual(login_response.status_code, 302)
         with client.session_transaction() as browser_session:
@@ -736,6 +1124,7 @@ class FastMailAppTestCase(unittest.TestCase):
             SCAN_API_RATE_LIMIT = "2 per minute"
 
         app = create_app(RateLimitedConfig)
+        initialize_database(app)
         try:
             login_client = app.test_client()
             login_client.environ_base["REMOTE_ADDR"] = "203.0.113.10"
@@ -1400,7 +1789,10 @@ class FastMailAppTestCase(unittest.TestCase):
     def test_consulta_historico_e_cancelamento_auditado(self):
         self.login()
         # Busca no histórico integrado
-        r = self.client.get("/consulta/entregas?cod_barras=FM000100010BR&nome=nome-inexistente")
+        r = self.client.post(
+            "/consulta/entregas",
+            data={"cod_barras": "FM000100010BR", "nome": "nome-inexistente"},
+        )
         self.assertEqual(r.status_code, 200)
         self.assertIn(b"FM000100010BR", r.data)
         for removed_filter in [
@@ -1409,10 +1801,10 @@ class FastMailAppTestCase(unittest.TestCase):
             b'name="status_codigo"',
             b'name="dt_inicial"',
             b'name="dt_final"',
-            b">Pesquisar<",
             b">Limpar<",
         ]:
             self.assertNotIn(removed_filter, r.data)
+        self.assertIn(b'<form method="post" id="consultaEntregaForm"', r.data)
         self.assertIn(b"requestSubmit()", r.data)
 
         # Cancelamento auditado
@@ -1593,6 +1985,7 @@ class EmptyConfig(TestConfig):
 class EmptyDatabaseTestCase(unittest.TestCase):
     def setUp(self):
         self.app = create_app(EmptyConfig)
+        initialize_database(self.app)
         self.client = self.app.test_client()
 
     def tearDown(self):
@@ -1611,9 +2004,20 @@ class EmptyDatabaseTestCase(unittest.TestCase):
         r = self.client.post(
             "/auth/login",
             data={"username": "ANA.SETUBAL", "password": "fastmail123"},
-            follow_redirects=True,
+            follow_redirects=False,
         )
-        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r.headers["Location"].endswith("/seguranca/mfa/ativar"))
+        setup_page = self.client.get(r.headers["Location"])
+        self.assertEqual(setup_page.status_code, 200)
+        with self.app.app_context():
+            admin = Usuario.query.filter_by(username="ANA.SETUBAL").one()
+            secret = decrypt_totp_secret(admin.mfa_secret_encrypted)
+        activation = self.client.post(
+            "/seguranca/mfa/ativar",
+            data={"code": generate_totp_code(secret)},
+        )
+        self.assertEqual(activation.status_code, 200)
 
         for url in [
             "/",
@@ -1650,6 +2054,187 @@ class EmptyDatabaseTestCase(unittest.TestCase):
         ]:
             resp = self.client.get(url)
             self.assertEqual(resp.status_code, 200, f"Erro em base vazia na rota {url}")
+
+
+class BackupRestoreTestCase(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+
+        from cryptography.fernet import Fernet
+
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp_dir.name)
+        self.key = Fernet.generate_key().decode("ascii")
+        self.database = self.root / "source.sqlite"
+        import sqlite3
+
+        connection = sqlite3.connect(self.database)
+        try:
+            connection.execute("CREATE TABLE records (value TEXT NOT NULL)")
+            connection.execute(
+                "INSERT INTO records (value) VALUES (?)",
+                ("private-recipient@example.test",),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+        self.uploads = self.root / "authorized-uploads"
+        (self.uploads / "digitalizacoes").mkdir(parents=True)
+        (self.uploads / "digitalizacoes" / "sample.txt").write_text(
+            "authorized upload bytes", encoding="utf-8"
+        )
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def test_backup_encrypts_and_restores_database_and_authorized_uploads(self):
+        import io
+        import json
+        import os
+        from contextlib import redirect_stdout
+
+        from scripts.backup_restore import create_backup, main, restore_backup
+
+        artifact = self.root / "backup.fmb"
+        database_url = "sqlite:///" + self.database.as_posix()
+        result = create_backup(database_url, artifact, self.key, self.uploads)
+        encrypted = artifact.read_bytes()
+        self.assertTrue(encrypted.startswith(b"FASTMAIL-BACKUP-V1\n"))
+        self.assertNotIn(b"private-recipient@example.test", encrypted)
+        self.assertNotIn(self.key.encode("ascii"), encrypted)
+        self.assertNotIn("private-recipient@example.test", str(result))
+
+        target = self.root / "isolated-restore"
+        restored = restore_backup(artifact, target, self.key)
+        self.assertEqual(restored["database_kind"], "sqlite")
+        self.assertTrue(restored["database_restored"])
+        self.assertGreaterEqual(restored["backup_age_seconds"], 0)
+        import sqlite3
+
+        connection = sqlite3.connect(target / "database.sqlite")
+        try:
+            row = connection.execute("SELECT value FROM records").fetchone()
+        finally:
+            connection.close()
+        self.assertEqual(row[0], "private-recipient@example.test")
+        self.assertEqual(
+            (target / "uploads" / "digitalizacoes" / "sample.txt").read_text(
+                encoding="utf-8"
+            ),
+            "authorized upload bytes",
+        )
+        self.assertNotIn("private-recipient@example.test", str(restored))
+
+        cli_artifact = self.root / "cli-backup.fmb"
+        cli_target = self.root / "cli-restore"
+        output = io.StringIO()
+        with patch.dict(
+            os.environ,
+            {
+                "BACKUP_ENCRYPTION_KEY": self.key,
+                "DATABASE_URL": database_url,
+            },
+        ):
+            with redirect_stdout(output):
+                self.assertEqual(
+                    main(
+                        [
+                            "backup",
+                            "--output",
+                            str(cli_artifact),
+                            "--uploads-dir",
+                            str(self.uploads),
+                        ]
+                    ),
+                    0,
+                )
+                self.assertEqual(
+                    main(
+                        [
+                            "restore",
+                            "--artifact",
+                            str(cli_artifact),
+                            "--target",
+                            str(cli_target),
+                        ]
+                    ),
+                    0,
+                )
+        self.assertNotIn("private-recipient@example.test", output.getvalue())
+        self.assertNotIn(self.key, output.getvalue())
+        self.assertTrue(json.loads(output.getvalue().splitlines()[0])["artifact_bytes"])
+        self.assertTrue(json.loads(output.getvalue().splitlines()[1])["database_restored"])
+
+    def test_restore_rejects_bad_key_path_traversal_and_nonempty_target(self):
+        import io
+        import json
+        import zipfile
+
+        from contextlib import redirect_stderr
+        from cryptography.fernet import Fernet
+        from scripts.backup_restore import (
+            BackupError,
+            main,
+            restore_backup,
+        )
+
+        artifact = self.root / "backup.fmb"
+        database_url = "sqlite:///" + self.database.as_posix()
+        from scripts.backup_restore import create_backup
+
+        create_backup(database_url, artifact, self.key)
+        target = self.root / "bad-key-target"
+        with self.assertRaisesRegex(BackupError, "Chave incorreta"):
+            restore_backup(artifact, target, Fernet.generate_key().decode("ascii"))
+        self.assertFalse(target.exists())
+
+        malicious_archive = io.BytesIO()
+        metadata = {
+            "created_at": "2026-12-03T00:00:00+00:00",
+            "database": "database.sqlite",
+            "database_fingerprint": None,
+            "database_kind": "sqlite",
+            "format": 1,
+        }
+        with zipfile.ZipFile(malicious_archive, "w") as bundle:
+            bundle.writestr("metadata.json", json.dumps(metadata))
+            bundle.writestr("database.sqlite", b"SQLite snapshot")
+            bundle.writestr("uploads/../../escape.txt", b"outside")
+        malicious_path = self.root / "malicious.fmb"
+        malicious_path.write_bytes(
+            b"FASTMAIL-BACKUP-V1\n"
+            + Fernet(self.key.encode("ascii")).encrypt(malicious_archive.getvalue())
+        )
+        escape = self.root / "escape.txt"
+        malicious_target = self.root / "malicious-target"
+        with self.assertRaisesRegex(BackupError, "caminhos"):
+            restore_backup(malicious_path, malicious_target, self.key)
+        self.assertFalse(escape.exists())
+        self.assertFalse(malicious_target.exists())
+
+        nonempty_target = self.root / "not-empty"
+        nonempty_target.mkdir()
+        sentinel = nonempty_target / "keep.txt"
+        sentinel.write_text("unchanged", encoding="utf-8")
+        with self.assertRaisesRegex(BackupError, "pasta nova"):
+            restore_backup(artifact, nonempty_target, self.key)
+        self.assertEqual(sentinel.read_text(encoding="utf-8"), "unchanged")
+
+        captured = io.StringIO()
+        with patch.dict("os.environ", {"BACKUP_ENCRYPTION_KEY": "wrong-key"}):
+            with redirect_stderr(captured):
+                exit_code = main(
+                    [
+                        "restore",
+                        "--artifact",
+                        str(artifact),
+                        "--target",
+                        str(self.root / "cli-target"),
+                    ]
+                )
+        self.assertEqual(exit_code, 1)
+        self.assertNotIn(self.key, captured.getvalue())
+        self.assertNotIn("private-recipient@example.test", captured.getvalue())
 
 
 if __name__ == "__main__":

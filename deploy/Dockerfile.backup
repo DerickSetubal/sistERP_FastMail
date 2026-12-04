@@ -1,0 +1,22 @@
+FROM postgres:16
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH=/opt/venv/bin:$PATH
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3 python3-venv \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 10001 fastmail \
+    && useradd --uid 10001 --gid fastmail --create-home fastmail
+
+WORKDIR /app
+COPY requirements.txt .
+RUN python3 -m venv /opt/venv \
+    && /opt/venv/bin/pip install --no-cache-dir -r requirements.txt
+
+COPY --chown=10001:10001 . /app
+RUN mkdir -p /app/instance /backups \
+    && chown -R 10001:10001 /app/instance /backups
+
+USER 10001:10001

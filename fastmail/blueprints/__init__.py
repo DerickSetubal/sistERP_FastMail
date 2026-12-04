@@ -28,7 +28,35 @@ def _record_is_in_user_scope() -> bool:
 
     if record is None:
         return True
-    return record.distribuidor_id == current_user.distribuidor_id
+
+    if isinstance(record, Lista):
+        from fastmail.services.reports import scope_query
+
+        return (
+            scope_query(Lista.query.filter_by(id=record.id), Lista).first()
+            is not None
+        )
+
+    distributor_id = getattr(record, "distribuidor_id", None)
+    client_id = getattr(record, "cliente_id", None)
+    user_distributor_id = current_user.distribuidor_id
+    user_client_id = current_user.cliente_id
+
+    if hasattr(record, "distribuidor_id"):
+        if user_distributor_id is not None:
+            if distributor_id != user_distributor_id:
+                return False
+        elif user_client_id is None or not hasattr(record, "cliente_id"):
+            return False
+
+    if hasattr(record, "cliente_id") and user_client_id is not None:
+        if client_id != user_client_id:
+            return False
+
+    return (
+        user_distributor_id is not None
+        or user_client_id is not None
+    )
 
 
 def register_role_policy(app):
@@ -56,7 +84,7 @@ def register_role_policy(app):
         elif endpoint.startswith("operacao."):
             roles = ("Administrador", "Operador Logístico", "Conferente / Baixa")
         elif endpoint.startswith("consulta."):
-            if request.method in {"GET", "HEAD", "OPTIONS"}:
+            if request.method in {"GET", "HEAD", "OPTIONS"} or endpoint == "consulta.entregas":
                 roles = (
                     "Administrador",
                     "Operador Logístico",
@@ -99,14 +127,18 @@ def role_required(*roles: str):
 
 
 def get_active_distribuidor() -> Distribuidor | None:
+    if current_user.is_authenticated and not current_user.has_role("Administrador"):
+        dist = current_user.distribuidor
+        return dist if dist and dist.ativo else None
+
     dist_id = session.get("active_distribuidor_id")
     if dist_id:
         dist = db.session.get(Distribuidor, dist_id)
         if dist and dist.ativo:
             return dist
-    if current_user.is_authenticated and current_user.distribuidor:
-        return current_user.distribuidor
-    return Distribuidor.query.filter_by(ativo=True).order_by(Distribuidor.id.asc()).first()
+    if current_user.is_authenticated and current_user.has_role("Administrador"):
+        return Distribuidor.query.filter_by(ativo=True).order_by(Distribuidor.id.asc()).first()
+    return None
 
 
 def next_numeric_code(model_cls, field_name: str = "codigo", start: int = 1) -> str:

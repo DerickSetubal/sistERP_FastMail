@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Verificação MFA{% endblock %}
+{% block content %}
+<div style="max-width:440px;margin:40px auto;">
+  <div class="fm-card" style="padding:28px;">
+    <h1 class="fm-page-title">Verificação em duas etapas</h1>
+    <p>Informe o código de 6 dígitos do aplicativo autenticador ou um código de recuperação ainda não utilizado.</p>
+    <form method="post" class="fm-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="fm-field">
+        <label for="code">Código</label>
+        <input type="text" id="code" name="code" class="fm-input"
+               inputmode="numeric" autocomplete="one-time-code"
+               maxlength="39" required autofocus>
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">Verificar</button>
+    </form>
+    <form method="post" action="{{ url_for('auth.mfa_cancel') }}" style="margin-top:18px;text-align:center;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-outline">Cancelar e voltar ao login</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

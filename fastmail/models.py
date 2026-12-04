@@ -71,6 +71,12 @@ class Usuario(UserMixin, db.Model):
     cliente_id = db.Column(db.Integer, db.ForeignKey("clientes.id"), nullable=True)
     ativo = db.Column(db.Boolean, default=True, nullable=False)
     last_login = db.Column(db.DateTime, nullable=True)
+    mfa_enabled = db.Column(db.Boolean, default=False, nullable=False)
+    mfa_secret_encrypted = db.Column(db.Text, nullable=True)
+    mfa_recovery_codes_hash = db.Column(db.Text, nullable=True)
+    mfa_enrolled_at = db.Column(db.DateTime, nullable=True)
+    mfa_last_counter = db.Column(db.Integer, nullable=True)
+    auth_version = db.Column(db.Integer, default=0, nullable=False)
     created_at = db.Column(db.DateTime, default=now_local, nullable=False)
 
     perfil = db.relationship("Perfil", back_populates="usuarios")

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import ipaddress
+import re
 from datetime import date, datetime
 from typing import Any
 
@@ -9,6 +11,7 @@ from flask_login import current_user
 
 from fastmail.extensions import db
 from fastmail.models import AuditLog
+from fastmail.security.logging import sanitize_sensitive_text
 
 
 STATUS_DEFINITIONS: dict[str, tuple[str, str, bool]] = {
@@ -74,22 +77,31 @@ def log_audit(
     ip_origem = ""
 
     if has_request_context():
-        ip_origem = request.remote_addr or ""
-        try:
-            if current_user and current_user.is_authenticated:
-                usuario_id = current_user.id
-                usuario_nome = current_user.username
-        except Exception:
-            pass
+        raw_ip = request.remote_addr or ""
+        if raw_ip:
+            try:
+                address = ipaddress.ip_address(raw_ip)
+                prefix = 24 if address.version == 4 else 64
+                ip_origem = str(ipaddress.ip_network(f"{address}/{prefix}", strict=False))
+            except ValueError:
+                ip_origem = ""
+        if current_user.is_authenticated:
+            usuario_id = current_user.id
+            usuario_nome = f"ID:{current_user.id}"
 
+    safe_acao = re.sub(r"[^A-Za-z0-9_-]", "", sanitize_sensitive_text(acao))[:40]
+    safe_entidade = re.sub(r"[^A-Za-z0-9_-]", "", sanitize_sensitive_text(entidade))[:60]
+    safe_details = {}
+    if detalhes and detalhes.get("resultado") in {"sucesso", "negado", "falha"}:
+        safe_details["resultado"] = detalhes["resultado"]
     entry = AuditLog(
         usuario_id=usuario_id,
         usuario_nome=usuario_nome,
-        acao=acao,
-        entidade=entidade,
-        entidade_id=str(entidade_id) if entidade_id is not None else "",
-        resumo=resumo[:255],
-        detalhes_json=json.dumps(detalhes, ensure_ascii=False, default=str) if detalhes else "",
+        acao=safe_acao or "EVENTO",
+        entidade=safe_entidade or "Sistema",
+        entidade_id=sanitize_sensitive_text(entidade_id)[:40] if entidade_id is not None else "",
+        resumo=f"{safe_acao or 'EVENTO'} — {safe_entidade or 'Sistema'}"[:255],
+        detalhes_json=json.dumps(safe_details, ensure_ascii=False) if safe_details else "",
         ip_origem=ip_origem,
     )
     db.session.add(entry)

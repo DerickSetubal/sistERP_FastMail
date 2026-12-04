@@ -1,0 +1,113 @@
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB}
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/run/postgresql/server.crt
+      - -c
+      - ssl_key_file=/run/postgresql/server.key
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ${POSTGRES_TLS_CERT_FILE:?set POSTGRES_TLS_CERT_FILE}:/run/postgresql/server.crt:ro
+      - ${POSTGRES_TLS_KEY_FILE:?set POSTGRES_TLS_KEY_FILE}:/run/postgresql/server.key:ro
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+    command:
+      - /bin/sh
+      - -ec
+      - exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    user: "10001:10001"
+    env_file:
+      - ../.env.production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - app_instance:/app/instance
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+    networks:
+      - backend
+      - egress
+
+  backup:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backup
+    restart: unless-stopped
+    user: "10001:10001"
+    env_file:
+      - ../.env.production
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        while true; do
+          artifact="/backups/fastmail-$$(date -u +%Y%m%dT%H%M%SZ).fmb"
+          if python scripts/backup_restore.py backup --output "$$artifact" --uploads-dir /app/instance/uploads; then
+            if python scripts/retention_purge.py --uploads-dir /app/instance/uploads/digitalizacoes --backup-dir /backups --execute; then
+              sleep 86400
+            else
+              sleep 300
+            fi
+          else
+            sleep 300
+          fi
+        done
+    volumes:
+      - app_instance:/app/instance
+      - backup_data:/backups
+    networks:
+      - backend
+      - egress
+
+networks:
+  backend:
+    internal: true
+  egress:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  app_instance:
+  backup_data:

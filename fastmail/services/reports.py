@@ -17,6 +17,7 @@ from fastmail.models import (
     Entrega,
     Entregador,
     Lista,
+    ListaItem,
     Lote,
     Produto,
     SacOcorrencia,
@@ -31,13 +32,67 @@ def scope_query(query, model):
         and current_user.is_authenticated
         and not current_user.has_role("Administrador")
     ):
-        return query.filter(
-            or_(
-                model.distribuidor_id == current_user.distribuidor_id,
-                model.distribuidor_id.is_(None),
+        distributor_column = getattr(model, "distribuidor_id", None)
+        client_column = getattr(model, "cliente_id", None)
+        distributor_id = current_user.distribuidor_id
+        client_id = current_user.cliente_id
+
+        if distributor_column is not None:
+            if distributor_id is not None:
+                query = query.filter(distributor_column == distributor_id)
+            elif client_id is None or client_column is None:
+                return query.filter(False)
+
+        if client_column is not None and client_id is not None:
+            query = query.filter(client_column == client_id)
+        elif distributor_column is None and client_id is None:
+            return query.filter(False)
+
+        if model is Lista and client_id is not None:
+            scoped_delivery_ids = (
+                scope_query(Entrega.query, Entrega)
+                .with_entities(Entrega.id)
+                .statement
             )
-        )
+            has_scoped_item = ListaItem.query.filter(
+                ListaItem.lista_id == Lista.id,
+                ListaItem.entrega_id.in_(scoped_delivery_ids),
+            ).exists()
+            has_out_of_scope_item = ListaItem.query.filter(
+                ListaItem.lista_id == Lista.id,
+                ~ListaItem.entrega_id.in_(scoped_delivery_ids),
+            ).exists()
+            query = query.filter(has_scoped_item, ~has_out_of_scope_item)
+        return query
     return query
+
+
+def minimize_report_for_user(report: dict[str, Any]) -> dict[str, Any]:
+    if not current_user.is_authenticated or current_user.has_role("Administrador"):
+        return report
+
+    personal_columns = {
+        "Cliente",
+        "Destinatário",
+        "Cidade/UF",
+        "Entregador",
+        "Entregador/Transp.",
+        "Criado por",
+        "Responsável",
+        "Motivo da Devolução",
+        "Status / Motivo Pendência",
+    }
+    columns = [column for column in report["columns"] if column not in personal_columns]
+    rows = [
+        {key: value for key, value in row.items() if key not in personal_columns}
+        for row in report["rows"]
+    ]
+    return {
+        **report,
+        "columns": columns,
+        "rows": rows,
+        "chart_labels": [str(row.get(columns[0], "")) for row in rows] if columns else [],
+    }
 
 
 def base_entrega_query(params: dict[str, Any]):
@@ -376,7 +431,10 @@ def build_movimentos_report(report_type: str, params: dict[str, Any]) -> dict[st
         ).all()
         rows = []
         for lt in lotes:
-            its = lt.entregas
+            its = scope_query(
+                Entrega.query.filter_by(lote_id=lt.id),
+                Entrega,
+            ).all()
             ent = sum(1 for i in its if i.status_codigo == "ENTREGUE")
             pend = len(its) - ent
             rows.append({

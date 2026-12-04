@@ -47,14 +47,14 @@
   {% if listas %}
   <div class="fm-table-wrap">
     <table class="fm-table">
-      <thead><tr><th>Código</th><th>Tipo</th><th>Distribuidor</th><th>Entregador / Transp.</th><th>Itens</th><th>Situação</th><th>Criada em</th></tr></thead>
+      <thead><tr><th>Código</th><th>Tipo</th><th>Distribuidor</th>{% if show_driver_names %}<th>Entregador / Transp.</th>{% endif %}<th>Itens</th><th>Situação</th><th>Criada em</th></tr></thead>
       <tbody>
         {% for l in listas %}
         <tr>
           <td><a href="{{ url_for('operacao.lista_detalhe', lid=l.id) }}"><strong>{{ l.codigo }}</strong></a></td>
           <td><span class="badge badge-indigo">{{ l.tipo }}</span></td>
           <td>{{ l.distribuidor.nome if l.distribuidor else '-' }}</td>
-          <td>{{ l.entregador.nome if l.entregador else (l.transportadora.nome if l.transportadora else '-') }}</td>
+          {% if show_driver_names %}<td>{{ l.entregador.nome if l.entregador else (l.transportadora.nome if l.transportadora else '-') }}</td>{% endif %}
           <td><strong>{{ l.itens|length }}</strong></td>
           <td><span class="badge {% if l.situacao in ('LIBERADA', 'FECHADA') %}badge-success{% else %}badge-warning{% endif %}">{{ l.situacao }}</span></td>
           <td>{{ l.created_at.strftime('%d/%m/%Y %H:%M') }}</td>

@@ -82,12 +82,14 @@
     <button type="button" class="legacy-tab-btn active" data-tab="tab-entrega">Entrega</button>
     <button type="button" class="legacy-tab-btn" data-tab="tab-movimentacao">Movimentação do Documento</button>
     <button type="button" class="legacy-tab-btn" data-tab="tab-digitalizacao">Digitalização</button>
-    <button type="button" class="legacy-tab-btn" data-tab="tab-mapa">Mapa</button>
+    {% if show_delivery_address %}<button type="button" class="legacy-tab-btn" data-tab="tab-mapa">Mapa</button>{% endif %}
     <button type="button" class="legacy-tab-btn" data-tab="tab-sac">Sac</button>
     <button type="button" class="legacy-tab-btn" data-tab="tab-lancamentos">Lançamentos</button>
   </div>
   <div style="display:flex;gap:6px;padding-bottom:6px;">
+    {% if show_delivery_address %}
     <a href="{{ url_for('consulta.imprimir_ar', eid=entrega.id) }}" class="btn btn-primary btn-sm">{{ icon_img('print') }} Imprimir A.R</a>
+    {% endif %}
     <a href="{{ url_for('consulta.entregas') }}" class="btn btn-outline btn-sm">← Voltar</a>
   </div>
 </div>
@@ -145,9 +147,12 @@
       <tr>
         <td style="width:18%;"><span class="legacy-lbl">Cod. Entrega:</span> <span class="legacy-val">{{ entrega.codigo_entrega }}</span></td>
         <td colspan="2" style="width:28%;"><span class="legacy-lbl">Cod. Barras:</span> <span class="legacy-val">{{ entrega.codigo_barras }}</span></td>
+        {% if current_user.has_role('Administrador') %}
         <td style="width:20%;"><span class="legacy-lbl">Cod. Externo:</span> <span class="legacy-val">{{ entrega.identificacao or '' }}</span></td>
-        <td colspan="2" style="width:34%;"><span class="legacy-lbl">Destinatário:</span> <span class="legacy-val">{{ entrega.destinatario_nome or '' }}</span></td>
+        {% endif %}
+        {% if show_delivery_address %}<td colspan="2" style="width:34%;"><span class="legacy-lbl">Destinatário:</span> <span class="legacy-val">{{ entrega.destinatario_nome or '' }}</span></td>{% endif %}
       </tr>
+      {% if show_delivery_address %}
       <tr>
         <td colspan="2"><span class="legacy-lbl">Empresa:</span> <span class="legacy-val"></span></td>
         <td colspan="2"><span class="legacy-lbl">Tratamento:</span> <span class="legacy-val"></span></td>
@@ -172,6 +177,16 @@
       <tr>
         <td colspan="6"><span class="legacy-lbl">Telefone:</span> <span class="legacy-val">{{ entrega.telefone or '' }}</span></td>
       </tr>
+      {% else %}
+      <tr>
+        <td colspan="6"><span class="legacy-lbl">Destinatário:</span> <span class="legacy-val">Dados pessoais restritos ao perfil operacional.</span></td>
+      </tr>
+      {% endif %}
+      {% if current_user.has_role('Administrador') %}
+      <tr>
+        <td colspan="6"><span class="legacy-lbl">Chave:</span> <span class="legacy-val">{{ entrega.chave or '' }}</span></td>
+      </tr>
+      {% endif %}
     </table>
 
     <!-- SITUAÇÃO DA ENCOMENDA -->
@@ -291,8 +306,8 @@
         <td style="text-align:center;">{{ entrega.data_baixa.strftime('%d/%m/%Y') if entrega.data_baixa else (entrega.updated_at.strftime('%d/%m/%Y') if entrega.updated_at else '') }}</td>
         <td>{{ entrega.status_label }}</td>
         <td>{{ entrega.motivo_ocorrencia or '' }}</td>
-        <td>{{ entrega.recebedor_nome or '' }}</td>
-        <td>{{ entrega.recebedor_doc or '' }}</td>
+        <td>{{ entrega.recebedor_nome or '' if show_delivery_address else 'Restrito' }}</td>
+        <td>{{ entrega.recebedor_doc or '' if show_delivery_address else 'Restrito' }}</td>
         <td></td>
       </tr>
       {% else %}
@@ -354,8 +369,8 @@
       {% for ev in entrega.eventos|reverse %}
       <tr>
         <td>{{ entrega.distribuidor.nome if entrega.distribuidor else 'Fast Mail' }}</td>
-        <td>{{ ev.usuario_nome }}</td>
-        <td>{{ ev.descricao or ev.status_label }}</td>
+        <td>{{ ev.usuario_nome if show_delivery_address else 'Usuário autorizado' }}</td>
+        <td>{{ (ev.descricao or ev.status_label) if show_delivery_address else ev.status_label }}</td>
         <td>{{ ev.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
       </tr>
       {% endfor %}
@@ -396,15 +411,16 @@
   </div>
 
   <!-- ABA 4: MAPA -->
+  {% if show_delivery_address %}
   <div id="tab-mapa" class="legacy-tab-pane">
-    <h3 style="margin:0 0 10px;">{{ icon_img('map') }} Localização do Destinatário</h3>
+    <h3 style="margin:0 0 10px;">{{ icon_img('map') }} Endereço do Destinatário</h3>
     <p>
-      <strong>Endereço:</strong> {{ entrega.endereco }} {{ entrega.numero }} {{ entrega.complemento }}<br>
-      <strong>Bairro:</strong> {{ entrega.bairro or '-' }} • <strong>Cidade/UF:</strong> {{ entrega.cidade }}/{{ entrega.estado }} • <strong>CEP:</strong> {{ entrega.cep or '-' }}
+      {{ entrega.endereco }} {{ entrega.numero }} {{ entrega.complemento }}<br>
+      {{ entrega.bairro or '-' }} • {{ entrega.cidade }}/{{ entrega.estado }} • {{ entrega.cep or '-' }}
     </p>
-    {% set map_q = (entrega.endereco ~ ' ' ~ entrega.numero ~ ' ' ~ entrega.cidade ~ ' ' ~ entrega.estado ~ ' ' ~ entrega.cep)|urlencode %}
-    <a href="https://www.google.com/maps/search/?api=1&query={{ map_q }}" target="_blank" rel="noopener" class="btn btn-primary">{{ icon_img('map') }} Abrir Endereço no Google Maps</a>
+    <p class="text-muted">O endereço não é enviado a serviços externos de mapas.</p>
   </div>
+  {% endif %}
 
   <!-- ABA 5: SAC -->
   <div id="tab-sac" class="legacy-tab-pane">
@@ -442,7 +458,7 @@
       {% for ev in entrega.eventos|reverse %}
       <tr>
         <td style="text-align:center;">{{ ev.id }}</td>
-        <td>{{ ev.usuario_nome }}</td>
+        <td>{{ ev.usuario_nome if show_delivery_address else 'Usuário autorizado' }}</td>
         <td style="text-align:center;">{{ ev.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
         <td>
           {% if ev.lista_id %}LISTA DE ENTREGA (#{{ ev.lista.codigo if ev.lista else ev.lista_id }})

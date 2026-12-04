@@ -60,6 +60,8 @@ def session_auth_fingerprint(user: Usuario) -> str:
             user.cliente_id,
             profile.nome if profile else None,
             profile.permissoes if profile else None,
+            user.mfa_enabled,
+            user.auth_version,
         ],
         ensure_ascii=False,
         separators=(",", ":"),

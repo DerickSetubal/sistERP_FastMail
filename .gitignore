@@ -5,5 +5,7 @@ instance/
 venv/
 .pytest_cache/
 .env
+.env.production
 .env.*
 !.env.example
+!.env.*.example

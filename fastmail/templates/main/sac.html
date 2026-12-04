@@ -58,7 +58,9 @@
   <div class="fm-card" style="grid-column:span 2;">
     <div class="fm-card-title">
       <span>{{ icon_img('list') }} Chamados Registrados ({{ ocorrencias|length }})</span>
-      <form method="get" style="display:flex;gap:8px;flex-wrap:wrap;">
+      <form method="post" style="display:flex;gap:8px;flex-wrap:wrap;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="search">
         <input type="text" name="q" value="{{ q }}" class="fm-input" style="width:190px;" placeholder="Protocolo, código, motivo...">
         <select name="status" class="fm-select" style="width:140px;">
           <option value="">Todos Status</option>
@@ -88,8 +90,12 @@
           <tr>
             <td><strong>{{ o.protocolo }}</strong><br><small style="color:var(--fm-muted);">{{ o.created_at.strftime('%d/%m/%Y %H:%M') }}</small></td>
             <td>
+              {% if current_user.has_role('Administrador') %}
               <a href="{{ url_for('consulta.entrega_detalhe', eid=o.entrega_id) }}"><strong>{{ o.entrega.codigo_barras }}</strong></a><br>
               <small>{{ o.cliente.nome if o.cliente else '-' }}</small>
+              {% else %}
+              <span>Entrega vinculada</span>
+              {% endif %}
             </td>
             <td><strong>{{ o.motivo }}</strong><br><small>{{ o.descricao }}</small></td>
             <td>

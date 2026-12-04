@@ -53,9 +53,12 @@ def lookup_cep_coverage(cep: str | None, faixa_id: int | None = None) -> FaixaCe
     return item
 
 
-def _http_get_json(url: str, timeout: float = 2.5) -> dict | None:
+def _http_get_json(url: str, timeout: float = 4.0) -> dict | None:
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "FastMail-ERP/1.0"})
+        req = urllib.request.Request(
+            url,
+            headers={"User-Agent": "FastMail-ERP/1.0", "Accept": "application/json"},
+        )
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             if resp.status == 200:
                 return json.loads(resp.read().decode("utf-8"))
@@ -74,10 +77,11 @@ def resolve_cep_details(cep: str | None, allow_external: bool = True) -> dict[st
     bairro = ""
     cidade = ""
     estado = ""
+    formatted = format_cep(digits)
 
     # 1. Verifica histórico local (Entregas / Destinatários já cadastrados com este CEP)
     ent = (
-        Entrega.query.filter(Entrega.cep == digits, Entrega.endereco != "")
+        Entrega.query.filter(Entrega.cep.in_([digits, formatted]), Entrega.endereco != "")
         .order_by(Entrega.id.desc())
         .first()
     )
@@ -88,7 +92,7 @@ def resolve_cep_details(cep: str | None, allow_external: bool = True) -> dict[st
         estado = ent.estado or ""
     else:
         dest = (
-            Destinatario.query.filter(Destinatario.cep.in_([digits, format_cep(digits)]), Destinatario.endereco != "")
+            Destinatario.query.filter(Destinatario.cep.in_([digits, formatted]), Destinatario.endereco != "")
             .order_by(Destinatario.id.desc())
             .first()
         )
@@ -98,7 +102,7 @@ def resolve_cep_details(cep: str | None, allow_external: bool = True) -> dict[st
             cidade = dest.cidade or ""
             estado = dest.estado or ""
 
-    # 2. Consulta serviços públicos brasileiros (ViaCEP / BrasilAPI) se faltar endereço/bairro
+    # 2. Consulta serviços públicos brasileiros (ViaCEP -> AwesomeAPI -> OpenCEP -> BrasilAPI)
     if allow_external and (not endereco or not bairro or not cidade):
         via = _http_get_json(f"https://viacep.com.br/ws/{digits}/json/")
         if via and not via.get("erro"):
@@ -106,8 +110,25 @@ def resolve_cep_details(cep: str | None, allow_external: bool = True) -> dict[st
             bairro = bairro or (via.get("bairro") or "").strip()
             cidade = cidade or (via.get("localidade") or "").strip()
             estado = estado or (via.get("uf") or "").strip().upper()
-        else:
-            br = _http_get_json(f"https://brasilapi.com.br/api/cep/v1/{digits}")
+
+        if not endereco or not bairro or not cidade:
+            aw = _http_get_json(f"https://cep.awesomeapi.com.br/json/{digits}")
+            if aw and aw.get("city"):
+                endereco = endereco or (aw.get("address") or "").strip()
+                bairro = bairro or (aw.get("district") or "").strip()
+                cidade = cidade or (aw.get("city") or "").strip()
+                estado = estado or (aw.get("state") or "").strip().upper()
+
+        if not endereco or not bairro or not cidade:
+            oc = _http_get_json(f"https://opencep.com/v1/{digits}")
+            if oc and oc.get("localidade"):
+                endereco = endereco or (oc.get("logradouro") or "").strip()
+                bairro = bairro or (oc.get("bairro") or "").strip()
+                cidade = cidade or (oc.get("localidade") or "").strip()
+                estado = estado or (oc.get("uf") or "").strip().upper()
+
+        if not endereco or not bairro or not cidade:
+            br = _http_get_json(f"https://brasilapi.com.br/api/cep/v2/{digits}")
             if br and not br.get("errors"):
                 endereco = endereco or (br.get("street") or "").strip()
                 bairro = bairro or (br.get("neighborhood") or "").strip()
